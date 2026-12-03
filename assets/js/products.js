@@ -135,7 +135,7 @@ window.PM_PRODUCTS = [
     price: 120000,
     stock: 3,
     status: 'available',
-    image: '/assets/img/products/staurogyne-subglabra.jpg?v=3'
+    image: '/assets/img/products/staurogyne-subglabra.jpg?v=4'
   },
   {
     id: 'thichi-bucotsu-bowl-long-4',
