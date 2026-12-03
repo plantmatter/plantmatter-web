@@ -8,7 +8,7 @@
 alter table public.shop_products add column if not exists code text;
 alter table public.shop_products drop constraint if exists shop_products_code_check;
 alter table public.shop_products add constraint shop_products_code_check
-  check (code is null or code ~ '^[A-Za-z0-9][A-Za-z0-9 ._#+/_-]{0,39}$');   -- _ 허용 (예: LA0022-05z)
+  check (code is null or code ~ '^[A-Za-z0-9][A-Za-z0-9 ._#+/_-]{0,39}$');   -- 영문 · 숫자 · - _ . # + / (예: LA0515-05, LA0022-05z)
 
 -- 피커스 sp. '무룽 라야' → LA0515-05
 update public.shop_products set code = 'LA0515-05', updated_at = now() where id = 'ficus-murung-raya';
