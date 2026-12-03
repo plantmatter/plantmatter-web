@@ -218,7 +218,7 @@ button, input, select { font: inherit; color: inherit; }
 
 /* ---------- 제품 상세 (/product/) — 왼쪽 큰 사진, 오른쪽 정보 ---------- */
 .pd { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-top: var(--gnb-h); }
-.pd__media { display: grid; gap: 12px; padding: 24px 0 24px var(--side); }
+.pd__media { display: grid; gap: 0; padding: 24px 0 24px var(--side); }   /* 사진끼리 딱 붙여 첫 장 그라데이션에서 이어지게 */
 .pd__img {
   position: relative; margin: 0 auto; overflow: hidden; background: #f4f4f2;
   width: min(100%, calc((100vh - var(--gnb-h) - 48px) * .75)); aspect-ratio: 3 / 4;
