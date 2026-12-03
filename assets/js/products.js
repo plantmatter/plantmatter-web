@@ -138,6 +138,15 @@ window.PM_PRODUCTS = [
     image: '/assets/img/products/staurogyne-subglabra.jpg?v=4'
   },
   {
+    id: 'culcasia-rotundifolia',
+    category: 'tropical',
+    name: { ko: '쿨카시아 로툰디폴리아', en: 'Culcasia rotundifolia', ja: 'クルカシア・ロツンディフォリア' },
+    sci: ['Culcasia rotundifolia', ''],
+    price: null,   // 가격 미정 → 가격 문의
+    status: 'available',
+    image: '/assets/img/products/culcasia-rotundifolia.jpg?v=1'
+  },
+  {
     id: 'thichi-bucotsu-bowl-long-4',
     collab: 'thichi-yuiitsumuni',
     name: { ko: 'THICHIのBUCOTSU鉢', en: 'THICHIのBUCOTSU鉢', ja: 'THICHIのBUCOTSU鉢' },
