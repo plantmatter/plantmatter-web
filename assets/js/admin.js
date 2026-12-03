@@ -267,7 +267,7 @@
     if (!editing && products.some((p) => p.id === id)) { showFormErr('이미 있는 ID 입니다. 다른 ID 를 써 주세요.'); F.id.focus(); return; }
     if (!F.name_ko.value.trim()) { showFormErr('이름(한국어)을 써 주세요.'); F.name_ko.focus(); return; }
     const code = F.code.value.trim().replace(/\s+/g, ' ');
-    if (code && !/^[A-Za-z0-9][A-Za-z0-9 ._#+/-]{0,39}$/.test(code)) { showFormErr('계통 코드는 영문 · 숫자 · - . # / 로 40자까지 써 주세요. (예: LA0515-05)'); F.code.focus(); return; }
+    if (code && !/^[A-Za-z0-9][A-Za-z0-9 ._#+/_-]{0,39}$/.test(code)) { showFormErr('계통 코드는 영문 · 숫자 · - _ . # / 로 40자까지 써 주세요. (예: LA0515-05, LA0022_05z)'); F.code.focus(); return; }
     if (!editing && !pendingImage) { showFormErr('제품 사진을 골라 주세요. (맨 위 [사진 고르기])'); imgPreview.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
     const [kind, place] = F.where.value.split(':');
     const nm = { ko: F.name_ko.value.trim() };
