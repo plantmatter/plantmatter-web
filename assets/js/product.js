@@ -125,7 +125,7 @@
         <div class="pd__cta"><button class="btn-buy" type="button" disabled>${esc(sold ? t('soldOut') : t('priceAsk'))}</button></div>`}
         <div class="acc">
           <details class="acc__item">
-            <summary>${esc(t('infoTitle'))}${CHEV}</summary>
+            <summary>${esc(t(p.sub || col ? 'infoTitle' : 'specimenTitle'))}${CHEV}</summary>
             <dl class="acc__body">
               <dt>${esc(t(p.sub ? 'modelLabel' : 'sciLabel'))}</dt><dd>${S.sciHtml(p, false)}</dd>
               ${p.code && !p.sub ? `<dt>${esc(t('codeLabel'))}</dt><dd>${S.codeHtml(p)}</dd>` : ''}
