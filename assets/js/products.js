@@ -131,7 +131,7 @@ window.PM_PRODUCTS = [
     id: 'staurogyne-subglabra',
     category: 'tropical',
     name: { ko: '스트로징 서브글라브라', en: 'Staurogyne subglabra', ja: 'スタウロギネ・サブグラブラ' },
-    sci: ['Staurogyne subglabra', 'C.B.Clarke'],   // 유통명 (이름 아래 둘째 줄)
+    sci: ['Staurogyne subglabra', ''],   // 유통명 (이름 아래 둘째 줄 · 명명자 없음)
     sciName: ['Staurogyne subglabra', 'C.B.Clarke'],   // 학명 (개체 정보 · 명명자는 여기에만)
     price: 120000,
     stock: 3,

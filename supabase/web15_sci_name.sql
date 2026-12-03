@@ -7,9 +7,9 @@
 
 alter table public.shop_products add column if not exists sci_name jsonb;
 
--- 스트로징 서브글라브라: 유통명 · 학명 모두 C.B.Clarke
+-- 스트로징 서브글라브라: 유통명에는 명명자 없이, 학명에만 C.B.Clarke
 update public.shop_products set
-  sci = '["Staurogyne subglabra", "C.B.Clarke"]'::jsonb,
+  sci = '["Staurogyne subglabra", ""]'::jsonb,
   sci_name = '["Staurogyne subglabra", "C.B.Clarke"]'::jsonb,
   updated_at = now()
 where id = 'staurogyne-subglabra';
