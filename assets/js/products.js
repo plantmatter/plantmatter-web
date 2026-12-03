@@ -117,6 +117,17 @@ window.PM_PRODUCTS = [
   },
   /* ───── COLLABORATION · THICHI YUIITSUMUNI — 협업 화분 (식물이 아니라 PLANT 목록에는 나오지 않음) ───── */
   {
+    id: 'biophytum-dendroides',
+    category: 'tropical',
+    name: { ko: '비오피툼 덴드로이디스', en: 'Biophytum dendroides', ja: 'ビオフィツム・デンドロイデス' },
+    sci: ['Biophytum dendroides', ''],
+    price: null,   // 가격 미정 → 가격 문의
+    stock: 1,
+    exact: true,
+    status: 'available',
+    image: '/assets/img/products/biophytum-dendroides.jpg?v=1'
+  },
+  {
     id: 'thichi-bucotsu-bowl-long-4',
     collab: 'thichi-yuiitsumuni',
     name: { ko: 'THICHIのBUCOTSU鉢', en: 'THICHIのBUCOTSU鉢', ja: 'THICHIのBUCOTSU鉢' },

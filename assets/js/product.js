@@ -57,6 +57,12 @@
     const list = genus ? (window.PM_PRODUCTS || []).filter((y) => y.status !== 'hidden' && genusOf(y) === genus) : [];
     return list.length < 2 ? [] : list;
   };
+  /* 사진 줄 이름 한 칸: 끝의 개체 번호(#1)는 아랫줄로 따로 → 긴 종명이 잘려도 번호는 보임 */
+  const sibName = (text) => {
+    const m = String(text).match(/^(.*?)\s*(#\S+)$/);
+    if (!m || !m[1]) return `<span class="pd-sib__name">${esc(text)}</span>`;
+    return `<span class="pd-sib__name">${esc(m[1])}</span><span class="pd-sib__tag">${esc(m[2])}</span>`;
+  };
   const siblingsHtml = (lang) => {
     const genus = genusOf(p);
     const list = siblingsOf(p);
@@ -77,7 +83,7 @@
             const rest = short.get(x.id);
             return `<li><a class="pd-sib__item${here ? ' is-here' : ''}${x.status === 'soldout' ? ' is-sold' : ''}" href="/product/?id=${encodeURIComponent(x.id)}"${here ? ' aria-current="page"' : ''} title="${esc(full)}">
               <span class="pd-sib__img">${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy">` : ''}</span>
-              <span class="pd-sib__name">${esc(rest || full)}</span>
+              ${sibName(rest || full)}
             </a></li>`;
           }).join('')}</ul>
         </nav>`;

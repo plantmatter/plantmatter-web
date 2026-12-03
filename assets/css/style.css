@@ -252,6 +252,8 @@ button, input, select { font: inherit; color: inherit; }
 .pd-sib__item:hover .pd-sib__img { border-color: #c8c8c8; }
 .pd-sib__item.is-here .pd-sib__img { border-color: var(--text); }
 .pd-sib__item.is-here .pd-sib__name { color: var(--text); }
+.pd-sib__tag { display: block; margin-top: 1px; font-size: 11px; line-height: 1.4; color: var(--muted); }   /* 개체 번호 (#1) */
+.pd-sib__item.is-here .pd-sib__tag { color: var(--text); }
 .pd-sib__item.is-sold .pd-sib__img img { opacity: .45; }
 /* 같은 속 식물로 넘어갈 때 (product.js) — 나가는 쪽은 누른 반대쪽으로, 새 것은 누른 쪽에서 들어옴 · --pd-dir: 1(오른쪽 식물) / -1(왼쪽 식물) */
 .page-pd :is(.pd__media, .pd__name, .pd__sci, .pd__price, .pd__exact, .pd__desc) { transition: opacity .34s var(--ease), transform .48s var(--ease); }
