@@ -2,6 +2,7 @@
    왼쪽 큰 사진 · 오른쪽 이름 · 학명 · 가격 · 수량 · 총 금액 · 장바구니에 담기 / 구매하기 · 제품 정보 (탬버린즈 · 무지개맨션 참고)
    장바구니에 담기는 assets/js/cart.js 가 처리합니다 ([data-cart-add] · data-qty = 고른 수량).
    내용은 assets/js/products.js 에서 읽습니다. 사진 여러 장은 products.js 에 images: ['…', '…'] 로 넣으면 차례로 보입니다.
+   아래쪽 그라데이션은 첫 장(목록 썸네일과 같은 사진)에만 · 둘째 장부터는 흰 배경 그대로
    설명 문구는 desc: { ko: '…', en: '…', ja: '…' } 로 넣으면 가격 아래에 보입니다.
    같은 속(屬) 식물: 학명 첫 단어(예: Ficus)가 같은 PLANT 식물의 종마다 사진 한 칸씩 줄로 (탬버린즈 참고 · 지금 종은 테두리),
    같은 종의 여러 개체(#1 · #2 · #3)는 그 아래 '개체' 단추로 고름 (탬버린즈 사이즈 단추처럼)
@@ -144,7 +145,7 @@
 
     main.innerHTML = `
       <div class="pd__media">
-        ${images.map((src, i) => `<figure class="pd__img${p.plain ? ' is-plain' : ''}"><img src="${esc(src)}" alt="${i ? '' : esc(name)}" width="750" height="1000"${i ? ' loading="lazy"' : ''}></figure>`).join('')}
+        ${images.map((src, i) => `<figure class="pd__img${p.plain || i ? ' is-plain' : ''}"><img src="${esc(src)}" alt="${i ? '' : esc(name)}" width="750" height="1000"${i ? ' loading="lazy"' : ''}></figure>`).join('')}
       </div>
       <div class="pd__info"><div class="pd__inner">
         <h1 class="pd__name">${esc(name)}</h1>

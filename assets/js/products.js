@@ -136,7 +136,8 @@ window.PM_PRODUCTS = [
     price: 120000,
     stock: 3,
     status: 'available',
-    image: '/assets/img/products/staurogyne-subglabra.jpg?v=4'
+    image: '/assets/img/products/staurogyne-subglabra.jpg?v=4',
+    images: ['/assets/img/products/staurogyne-subglabra.jpg?v=4', '/assets/img/products/staurogyne-subglabra-2.jpg?v=1', '/assets/img/products/staurogyne-subglabra-3.jpg?v=1']
   },
   {
     id: 'culcasia-rotundifolia',
