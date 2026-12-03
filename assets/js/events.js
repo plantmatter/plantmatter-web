@@ -5,6 +5,8 @@
    - 분류 탭: ALL · 각 묶음(layout.js 의 MATTERS, 예: THE BOTANICAL) — 주소 /matter/?c=the-botanical
      행사 이름이 묶음의 match 로 시작하면 그 묶음 (예: 'THE BOTANICAL VOL.03'). 목록은 예정 · 진행 중(가까운 순) 다음에 지난 행사(최근 순)
    - 포스터는 자르지 않고 전체가 보이게 (세로 포스터 그대로)
+   - [지도] 버튼: 관리자가 넣은 지도 링크(사이트 전용 표 matter_event_extras · supabase/web11_event_map.sql)가 있으면 그 주소,
+     없으면 장소의 주소 부분('·' 뒤)으로 네이버 지도 검색
    PC(plantmatter-web)와 모바일(plantmatter-mobile) 저장소에 같은 파일이 있으니 둘 다 고쳐 주세요. */
 (() => {
   const PM = window.PM;
@@ -46,7 +48,24 @@
   const seriesOf = (e) => SERIES.find((x) => norm(e.title).startsWith(norm(x.match || x.name))) || null;
   const load = () => fetch(`${SUPA}/rest/v1/matter_events?select=*&order=starts_on.desc`, { headers: { apikey: KEY } })
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))));
-  window.PM_EVENTS = { posterUrl, stateOf, dateRange, todayKst, seriesOf };
+  /* 지도 링크: 네이버 지도 장소 주소는 뒤에 붙는 긴 꼬리(?c=…)를 떼고 https://map.naver.com/p/entry/place/<번호> 로 */
+  const cleanMap = (url) => {
+    const u = String(url || '').trim();
+    if (!/^https:\/\/\S+$/i.test(u)) return '';
+    const m = u.match(/^https:\/\/map\.naver\.com\/p\/(?:entry|search\/[^/?#]+)\/place\/(\d+)/i)
+      || u.match(/^https:\/\/(?:m|pcmap)\.place\.naver\.com\/(?:[a-z]+\/)?(\d+)/i);
+    return m ? `https://map.naver.com/p/entry/place/${m[1]}` : u.slice(0, 500);
+  };
+  const extrasOf = (e) => { const x = e && e.matter_event_extras; return (Array.isArray(x) ? x[0] : x) || {}; };
+  const mapUrl = (e) => {
+    const own = cleanMap(extrasOf(e).map_url);
+    if (own) return own;
+    const venue = String((e && e.venue) || '').trim();
+    if (!venue) return '';
+    const addr = venue.includes('·') ? venue.split('·').pop().trim() : venue;   // '풀집 PULLZIP · 서울 구로구 …' → 주소 부분
+    return `https://map.naver.com/p/search/${encodeURIComponent(addr.replace(/,?\s*\d+층.*$/, '') || venue)}`;
+  };
+  window.PM_EVENTS = { posterUrl, stateOf, dateRange, todayKst, seriesOf, cleanMap, extrasOf, mapUrl };
 
   /* ---------- 목록 (/matter/) ---------- */
   const listMain = document.querySelector('[data-events]');
@@ -168,7 +187,7 @@
       }
       document.title = `${ev.title} — PLANT MATTER`;
       const posters = ev.poster_paths || [];
-      const map = ev.venue ? `https://map.naver.com/p/search/${encodeURIComponent(ev.venue)}` : '';
+      const map = ev.venue ? mapUrl(ev) : '';
       const link = /^https?:\/\//i.test(ev.link_url || '') ? ev.link_url : '';
       detail.innerHTML = `
         <div class="pd__media ev__media">
@@ -202,7 +221,7 @@
     PM.onLang(render);
     if (!/^[0-9a-f-]{36}$/i.test(id)) { state = 'none'; render(); }
     else {
-      fetch(`${SUPA}/rest/v1/matter_events?select=*&id=eq.${encodeURIComponent(id)}`, { headers: { apikey: KEY } })
+      fetch(`${SUPA}/rest/v1/matter_events?select=*,matter_event_extras(map_url)&id=eq.${encodeURIComponent(id)}`, { headers: { apikey: KEY } })
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
         .then((rows) => { ev = rows && rows[0]; state = ev ? 'ok' : 'none'; render(); })
         .catch((err) => { console.error(err); state = 'none'; render(); });

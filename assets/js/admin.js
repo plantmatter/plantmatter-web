@@ -364,7 +364,8 @@
   });
 
   /* ---------- 행사 (MATTER) — 앱과 같은 표 matter_events · 포스터는 공개 저장소 matter-media 의 events/<행사 id>/ ----------
-     앱 규칙과 같게: 이름 80자 · 한 줄 소개 80자 · 장소 160자 · 소개 글 2000자 · 포스터 6장 · 링크는 http(s) */
+     앱 규칙과 같게: 이름 80자 · 한 줄 소개 80자 · 장소 160자 · 소개 글 2000자 · 포스터 6장 · 링크는 http(s)
+     지도 링크는 사이트 전용 옆 표 matter_event_extras (앱 표는 그대로 · supabase/web11_event_map.sql) */
   const EV_BUCKET = 'matter-media';
   const EV_MAX = 6;
   const EVX = () => window.PM_EVENTS;
@@ -385,7 +386,7 @@
 
   const loadEvents = async () => {
     evList.innerHTML = '<p class="adm__empty">불러오는 중…</p>';
-    const { data, error } = await db.from('matter_events').select('*').order('starts_on', { ascending: false });
+    const { data, error } = await db.from('matter_events').select('*, matter_event_extras(map_url)').order('starts_on', { ascending: false });
     if (error) { evList.innerHTML = `<p class="adm__err">불러오지 못했습니다. ${esc(errText(error))}</p>`; return; }
     evRows = data || [];
     evCount.textContent = `${evRows.length}개의 행사`;
@@ -430,6 +431,7 @@
     EF.venue.value = (e && e.venue) || '';
     EF.description.value = (e && e.description) || '';
     EF.link_url.value = (e && e.link_url) || '';
+    EF.map_url.value = (e && EVX().extrasOf(e).map_url) || '';
     evDel.hidden = !e;
     evDel.dataset.armed = '';
     evDel.textContent = '행사 삭제';
@@ -495,11 +497,16 @@
     if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) { showEvErr('시작일을 골라 주세요.'); EF.starts_on.focus(); return; }
     if (end && end < start) { showEvErr('종료일이 시작일보다 앞입니다.'); EF.ends_on.focus(); return; }
     if (link && !/^https?:\/\/\S+$/i.test(link)) { showEvErr('링크는 https:// 로 시작하는 주소로 써 주세요.'); EF.link_url.focus(); return; }
+    const mapRaw = EF.map_url.value.trim();
+    const map = EVX().cleanMap(mapRaw);
+    if (mapRaw && !map) { showEvErr('지도 링크는 https:// 로 시작하는 주소로 써 주세요. (네이버 지도에서 장소를 열고 주소창 주소 복사)'); EF.map_url.focus(); return; }
+    const mapBefore = (evEditing && EVX().extrasOf(evEditing).map_url) || '';
     evSave.disabled = true;
     evSave.textContent = '저장하는 중…';
     const id = evEditing ? evEditing.id : crypto.randomUUID();
     const before = evEditing && evEditing.poster_paths ? [...evEditing.poster_paths] : [];   // 저장 전 포스터 (빠진 것은 저장소에서 지움)
     const uploaded = [];
+    let saved = false;   // 행사 표 저장까지 끝났는지 (그 뒤 지도 링크만 실패하면 올린 포스터는 지우지 않음)
     try {
       const paths = [];
       for (let i = 0; i < evPosters.length; i += 1) {
@@ -517,14 +524,29 @@
       };
       const { error } = evEditing ? await db.from('matter_events').update(row).eq('id', id) : await db.from('matter_events').insert(row);
       if (error) throw error;
+      saved = true;
       const dropped = before.filter((x) => !paths.includes(x));
       if (dropped.length) await db.storage.from(EV_BUCKET).remove(dropped);
+      evEditing = { ...row, matter_event_extras: { map_url: mapBefore } };   // 지도 링크만 실패해도 다시 [저장]하면 수정으로
+      evPosters = paths.map((path) => ({ path }));
+      if (map !== mapBefore) {
+        const { error: mapErr } = map
+          ? await db.from('matter_event_extras').upsert({ event_id: id, map_url: map, updated_at: new Date().toISOString() }, { onConflict: 'event_id' })
+          : await db.from('matter_event_extras').delete().eq('event_id', id);
+        if (mapErr) throw mapErr;
+      }
       setEvEditor(false);
       PM.toast('행사를 저장했습니다.');
       loadEvents();
     } catch (err) {
-      if (uploaded.length) await db.storage.from(EV_BUCKET).remove(uploaded).catch(() => {});
-      showEvErr(`저장하지 못했습니다. ${errText(err)}`);
+      if (!saved && uploaded.length) await db.storage.from(EV_BUCKET).remove(uploaded).catch(() => {});
+      if (saved) {
+        $('[data-adm-ev-title]').textContent = '행사 편집';
+        evDel.hidden = false;
+        renderPosters();
+        loadEvents();
+      }
+      showEvErr(saved ? `행사는 저장했지만 지도 링크를 저장하지 못했습니다. 다시 [저장]을 눌러 주세요. ${errText(err)}` : `저장하지 못했습니다. ${errText(err)}`);
     } finally {
       evSave.disabled = false;
       evSave.textContent = '저장';
