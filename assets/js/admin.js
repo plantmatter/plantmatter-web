@@ -36,7 +36,7 @@
     const m = matters().find((x) => x.id === p.matter);
     return m ? `MATTER · ${m.name}` : '—';
   };
-  const secondLine = (p) => (p.sub ? esc(p.sub) : p.sci ? `<i>${esc(p.sci[0] || '')}</i>${p.sci[1] ? ' ' + esc(p.sci[1]) : ''}` : '');
+  const secondLine = (p) => (p.sub ? esc(p.sub) : p.sci ? `<i>${esc(p.sci[0] || '')}</i>${p.sci[1] ? ' ' + esc(p.sci[1]) : ''}${p.code ? ' ' + esc(p.code) : ''}` : '');
 
   const stateEl = $('[data-adm-state]');
   const app = $('[data-adm-app]');
@@ -192,6 +192,7 @@
       F.sci_i.value = (p.sci && p.sci[0]) || '';
       F.sci_r.value = (p.sci && p.sci[1]) || '';
       F.sub.value = p.sub || '';
+      F.code.value = p.code || '';
       F.price.value = p.price ?? '';
       F.stock.value = p.stock ?? '';
       F.status.value = p.status || 'available';
@@ -254,6 +255,8 @@
     if (!/^[a-z0-9][a-z0-9-]{1,79}$/.test(id)) { showFormErr('ID 는 영문 소문자 · 숫자 · - 로 2자 이상 써 주세요. (예: ficus-punctata)'); F.id.focus(); return; }
     if (!editing && products.some((p) => p.id === id)) { showFormErr('이미 있는 ID 입니다. 다른 ID 를 써 주세요.'); F.id.focus(); return; }
     if (!F.name_ko.value.trim()) { showFormErr('이름(한국어)을 써 주세요.'); F.name_ko.focus(); return; }
+    const code = F.code.value.trim().replace(/\s+/g, ' ');
+    if (code && !/^[A-Za-z0-9][A-Za-z0-9 ._#+/-]{0,39}$/.test(code)) { showFormErr('계통 코드는 영문 · 숫자 · - . # / 로 40자까지 써 주세요. (예: LA0515-05)'); F.code.focus(); return; }
     if (!editing && !pendingImage) { showFormErr('제품 사진을 골라 주세요. (맨 위 [사진 고르기])'); imgPreview.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
     const [kind, place] = F.where.value.split(':');
     const nm = { ko: F.name_ko.value.trim() };
@@ -270,6 +273,7 @@
       name: nm,
       sci: F.sci_i.value.trim() || F.sci_r.value.trim() ? [F.sci_i.value.trim(), F.sci_r.value.trim()] : null,
       sub: F.sub.value.trim() || null,
+      code: code || null,
       price: numOrNull(F.price.value),
       stock: numOrNull(F.stock.value),
       status: F.status.value,

@@ -29,11 +29,13 @@
   const shippingFor = (subtotal) =>
     config.shippingFee > 0 && !(config.freeShippingOver != null && subtotal >= config.freeShippingOver) ? config.shippingFee : 0;
   const isTest = () => /^test_/.test(config.clientKey);
-  /* 이름 아래 둘째 줄: 식물은 학명(앞부분 이탤릭), 협업 제품은 sub (예: BOWL LONG - 4) */
-  const sciHtml = (p) => {
+  /* 이름 아래 둘째 줄: 식물은 학명(앞부분 이탤릭) + 계통 코드(있으면 · 예: LA0515-05), 협업 제품은 sub (예: BOWL LONG - 4)
+     withCode = false 면 학명만 (제품 정보의 '학명' 줄 · 계통 코드는 따로 한 줄) */
+  const codeHtml = (p) => (p && p.code ? `<span class="sci-code">${esc(p.code)}</span>` : '');
+  const sciHtml = (p, withCode = true) => {
     if (p.sub) return esc(p.sub);
     const [italic = '', rest = ''] = p.sci || [];
-    return `<i>${esc(italic)}</i>${rest ? ' ' + esc(rest) : ''}`;
+    return `<i>${esc(italic)}</i>${rest ? ' ' + esc(rest) : ''}${withCode && p.code ? ' ' + codeHtml(p) : ''}`;
   };
   const collabOf = (p) => (p && p.collab && (window.PM_COLLABS || []).find((c) => c.id === p.collab)) || null;
   /* 제품이 속한 묶음: COLLABORATION · PRODUCT · MATTER → { section, base, id, name } (PLANT 분류 제품이면 null) */
@@ -81,5 +83,5 @@
   const saveOrder = (o) => { try { sessionStorage.setItem(ORDER_KEY, JSON.stringify(o)); } catch (e) {} };
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
-  window.PM_SHOP = { config, esc, won, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, isTest, sciHtml, cardHtml, payCall, saveOrder, loadOrder };
+  window.PM_SHOP = { config, esc, won, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, isTest, sciHtml, codeHtml, cardHtml, payCall, saveOrder, loadOrder };
 })();

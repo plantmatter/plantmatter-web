@@ -34,6 +34,7 @@ window.PM_PRODUCTS = [
     category: 'tropical',
     name: { ko: '피커스 sp. ‘무룽 라야’', en: 'Ficus sp. ‘Murung Raya’', ja: 'フィカス sp.「ムルン・ラヤ」' },
     sci: ['Ficus', 'sp. ‘Murung Raya’'],
+    code: 'LA0515-05',   // 계통 코드 (일본 LIFE+aq 채집 편 · supabase/web12_product_code.sql)
     price: 22000,
     status: 'available',
     image: '/assets/img/products/ficus-murung-raya.jpg?v=3'
@@ -125,6 +126,7 @@ window.PM_PRODUCTS = [
     if (r.matter) p.matter = r.matter;
     if (r.sci) p.sci = r.sci;
     if (r.sub) p.sub = r.sub;
+    if (r.code) p.code = r.code;
     if (r.stock != null) p.stock = r.stock;
     if (r.exact) p.exact = true;
     if (r.plain) p.plain = true;
