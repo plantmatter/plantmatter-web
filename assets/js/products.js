@@ -35,6 +35,8 @@ window.PM_PRODUCTS = [
     name: { ko: '피커스 sp. ‘무룽 라야’', en: 'Ficus sp. ‘Murung Raya’', ja: 'フィカス sp.「ムルン・ラヤ」' },
     sci: ['Ficus', 'sp. ‘Murung Raya’'],
     code: 'LA0515-05',   // 계통 코드 (일본 LIFE+aq 채집 편 · supabase/web12_product_code.sql)
+    origin: { ko: '인도네시아 보르네오섬, 중앙칼리만탄 무룽 라야', en: 'Murung Raya, Central Kalimantan, Borneo, Indonesia', ja: 'インドネシア・ボルネオ島、中部カリマンタン州ムルン・ラヤ' },
+    habitat: { ko: '해발 1,400m 내외의 고산 지대 운무림', en: 'Montane cloud forest at around 1,400 m above sea level', ja: '標高1,400m前後の高地の雲霧林' },
     price: 22000,
     status: 'available',
     image: '/assets/img/products/ficus-murung-raya.jpg?v=3'
@@ -127,6 +129,8 @@ window.PM_PRODUCTS = [
     if (r.sci) p.sci = r.sci;
     if (r.sub) p.sub = r.sub;
     if (r.code) p.code = r.code;
+    if (r.origin) p.origin = r.origin;     // 원산지 { ko, en, ja } (web13)
+    if (r.habitat) p.habitat = r.habitat;  // 자생지 { ko, en, ja }
     if (r.stock != null) p.stock = r.stock;
     if (r.exact) p.exact = true;
     if (r.plain) p.plain = true;

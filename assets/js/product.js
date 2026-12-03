@@ -4,7 +4,7 @@
    내용은 assets/js/products.js 에서 읽습니다. 사진 여러 장은 products.js 에 images: ['…', '…'] 로 넣으면 차례로 보입니다.
    설명 문구는 desc: { ko: '…', en: '…', ja: '…' } 로 넣으면 가격 아래에 보입니다.
    같은 속(屬) 식물: 학명 첫 단어(예: Ficus)가 같은 PLANT 식물이 2개 이상이면 설명 아래에 사진 줄로 모아 보임 (탬버린즈 참고 · 지금 식물은 테두리)
-   이름 아래 둘째 줄은 학명만 (계통 코드는 '개체 정보' 안에만)
+   이름 아래 둘째 줄은 학명만. 계통 코드 · 원산지 · 자생지는 '개체 정보'를 펼쳤을 때만 보임 (Supabase code · origin · habitat)
    줄에서 다른 식물을 누르면 새로고침 없이 사진 · 이름 · 가격이 옆으로 밀리며 바뀜 (주소도 바뀌어 뒤로 가기 됨 · 움직임 줄이기 설정이면 바로 바뀜) */
 /* 제품 목록(products.js → Supabase)을 다 읽은 뒤 시작 */
 (window.PM_PRODUCTS_READY || Promise.resolve()).then(() => {
@@ -101,7 +101,7 @@
       </div>
       <div class="pd__info"><div class="pd__inner">
         <h1 class="pd__name">${esc(name)}</h1>
-        <p class="pd__sci">${S.sciHtml(p, false)}</p>
+        <p class="pd__sci">${S.sciHtml(p)}</p>
         <p class="pd__price">${esc(p.price == null ? t('priceAsk') : won(p.price))}</p>
         ${p.exact ? `<p class="pd__exact"><span>${esc(t('exactShip'))}</span>${esc(t('exactShipText'))}</p>` : ''}
         ${desc ? `<p class="pd__desc">${esc(desc)}</p>` : ''}
@@ -128,8 +128,10 @@
           <details class="acc__item">
             <summary>${esc(t(p.sub || col ? 'infoTitle' : 'specimenTitle'))}${CHEV}</summary>
             <dl class="acc__body">
-              <dt>${esc(t(p.sub ? 'modelLabel' : 'sciLabel'))}</dt><dd>${S.sciHtml(p, false)}</dd>
+              <dt>${esc(t(p.sub ? 'modelLabel' : 'sciLabel'))}</dt><dd>${S.sciHtml(p)}</dd>
               ${p.code && !p.sub ? `<dt>${esc(t('codeLabel'))}</dt><dd>${S.codeHtml(p)}</dd>` : ''}
+              ${S.textOf(p.origin, lang) ? `<dt>${esc(t('originLabel'))}</dt><dd>${esc(S.textOf(p.origin, lang))}</dd>` : ''}
+              ${S.textOf(p.habitat, lang) ? `<dt>${esc(t('habitatLabel'))}</dt><dd>${esc(S.textOf(p.habitat, lang))}</dd>` : ''}
               ${cat ? `<dt>${esc(t('catLabel'))}</dt><dd><a href="/plant/?c=${esc(cat.id)}">${esc(cat.name)}</a></dd>` : ''}
               ${col ? `<dt>${esc(col.section === 'COLLAB' ? t('collabLabel') : col.section)}</dt><dd><a href="${col.base}?c=${esc(col.id)}">${esc(col.name)}</a></dd>` : ''}
             </dl>

@@ -62,11 +62,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://qssrtzvipwvxcfszxomo.supabase.co" crossorigin>   <!-- 제품 목록(Supabase)을 빨리 읽도록 미리 연결 -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;0,700;0,800;1,300;1,700&family=Noto+Sans+KR:wght@300;700&family=Noto+Sans+JP:wght@300;700&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261204g">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261204h">
 </head>
 <body class="page-sub page-adm">
   <!-- 상단 바 · PLANT 메뉴 (공통: assets/js/layout.js) -->
-  <script src="/assets/js/layout.js?v=20261204g"></script>
+  <script src="/assets/js/layout.js?v=20261204h"></script>
   <script>PM_LAYOUT.top()</script>
 
   <!-- ───────── 관리자 페이지 — assets/js/admin.js (관리자 명단 public.app_admins 의 계정만) ───────── -->
@@ -139,6 +139,13 @@
         <div class="field"><label for="a-desc-ko">설명 (한국어, 선택)</label><textarea id="a-desc-ko" name="desc_ko" rows="3" maxlength="2000"></textarea></div>
         <div class="field"><label for="a-desc-en">설명 (English, 선택)</label><textarea id="a-desc-en" name="desc_en" rows="3" maxlength="2000"></textarea></div>
         <div class="field"><label for="a-desc-ja">설명 (日本語, 선택)</label><textarea id="a-desc-ja" name="desc_ja" rows="3" maxlength="2000"></textarea></div>
+        <p class="field__hint">아래는 식물만 · 상세 페이지 '개체 정보'를 펼치면 학명 · 계통 코드 다음에 보입니다.</p>
+        <div class="field"><label for="a-origin-ko">원산지 (한국어, 선택)</label><input id="a-origin-ko" name="origin_ko" maxlength="200" autocomplete="off" placeholder="예: 인도네시아 보르네오섬, 중앙칼리만탄 무룽 라야"></div>
+        <div class="field"><label for="a-origin-en">원산지 (English, 비우면 한국어)</label><input id="a-origin-en" name="origin_en" maxlength="200" autocomplete="off"></div>
+        <div class="field"><label for="a-origin-ja">원산지 (日本語, 비우면 한국어)</label><input id="a-origin-ja" name="origin_ja" maxlength="200" autocomplete="off"></div>
+        <div class="field"><label for="a-habitat-ko">자생지 (한국어, 선택)</label><input id="a-habitat-ko" name="habitat_ko" maxlength="200" autocomplete="off" placeholder="예: 해발 1,400m 내외의 고산 지대 운무림"></div>
+        <div class="field"><label for="a-habitat-en">자생지 (English, 비우면 한국어)</label><input id="a-habitat-en" name="habitat_en" maxlength="200" autocomplete="off"></div>
+        <div class="field"><label for="a-habitat-ja">자생지 (日本語, 비우면 한국어)</label><input id="a-habitat-ja" name="habitat_ja" maxlength="200" autocomplete="off"></div>
         <p class="auth__err" data-adm-form-err role="alert" hidden></p>
         <button class="btn-buy" type="submit">저장</button>
         <button class="adm-editor__del" type="button" data-adm-delete hidden>제품 삭제</button>
@@ -178,14 +185,14 @@
   <!-- 하단 · 검색 · 언어 창 (공통: assets/js/layout.js) -->
   <script>PM_LAYOUT.bottom()</script>
 
-  <script src="/assets/js/i18n.js?v=20261204g" defer></script>
-  <script src="/assets/js/main.js?v=20261204g" defer></script>
-  <script src="/assets/js/products.js?v=20261204g" defer></script>
-  <script src="/assets/js/shop.js?v=20261204g" defer></script>
-  <script src="/assets/js/cart.js?v=20261204g" defer></script>
+  <script src="/assets/js/i18n.js?v=20261204h" defer></script>
+  <script src="/assets/js/main.js?v=20261204h" defer></script>
+  <script src="/assets/js/products.js?v=20261204h" defer></script>
+  <script src="/assets/js/shop.js?v=20261204h" defer></script>
+  <script src="/assets/js/cart.js?v=20261204h" defer></script>
   <script src="/assets/vendor/supabase-2.118.0.js" defer></script>
-  <script src="/assets/js/auth.js?v=20261204g" defer></script>
-  <script src="/assets/js/events.js?v=20261204g" defer></script>
-  <script src="/assets/js/admin.js?v=20261204g" defer></script>
+  <script src="/assets/js/auth.js?v=20261204h" defer></script>
+  <script src="/assets/js/events.js?v=20261204h" defer></script>
+  <script src="/assets/js/admin.js?v=20261204h" defer></script>
 </body>
 </html>

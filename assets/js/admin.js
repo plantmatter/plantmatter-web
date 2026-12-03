@@ -201,6 +201,10 @@
       F.desc_ko.value = (p.description && p.description.ko) || '';
       F.desc_en.value = (p.description && p.description.en) || '';
       F.desc_ja.value = (p.description && p.description.ja) || '';
+      ['ko', 'en', 'ja'].forEach((l) => {
+        F[`origin_${l}`].value = (p.origin && p.origin[l]) || '';
+        F[`habitat_${l}`].value = (p.habitat && p.habitat[l]) || '';
+      });
     }
     showPreview(p && p.image);
     setEditor(true);
@@ -264,6 +268,8 @@
     if (F.name_ja.value.trim()) nm.ja = F.name_ja.value.trim();
     const desc = {};
     ['ko', 'en', 'ja'].forEach((l) => { if (F[`desc_${l}`].value.trim()) desc[l] = F[`desc_${l}`].value.trim(); });
+    /* 원산지 · 자생지 { ko, en, ja } (비운 언어는 빼고 · 모두 비면 null) */
+    const byLang = (k) => { const o = {}; ['ko', 'en', 'ja'].forEach((l) => { const v = F[`${k}_${l}`].value.trim(); if (v) o[l] = v.slice(0, 200); }); return Object.keys(o).length ? o : null; };
     const row = {
       id,
       category: kind === 'category' ? place : null,
@@ -280,6 +286,8 @@
       exact: F.exact.checked,
       plain: F.plain.checked,
       description: Object.keys(desc).length ? desc : null,
+      origin: byLang('origin'),
+      habitat: byLang('habitat'),
     };
     const btn = form.querySelector('[type=submit]');
     btn.disabled = true;
