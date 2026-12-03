@@ -128,6 +128,15 @@ window.PM_PRODUCTS = [
     image: '/assets/img/products/biophytum-dendroides.jpg?v=1'
   },
   {
+    id: 'staurogyne-subglabra',
+    category: 'tropical',
+    name: { ko: '스트로징 서브글라브라', en: 'Staurogyne subglabra', ja: 'スタウロギネ・サブグラブラ' },
+    sci: ['Staurogyne subglabra', 'C.B.Clarke'],   // 학명 + 명명자 (명명자는 이탤릭 아님)
+    price: null,   // 가격 미정 → 가격 문의
+    status: 'available',
+    image: '/assets/img/products/staurogyne-subglabra.jpg?v=1'
+  },
+  {
     id: 'thichi-bucotsu-bowl-long-4',
     collab: 'thichi-yuiitsumuni',
     name: { ko: 'THICHIのBUCOTSU鉢', en: 'THICHIのBUCOTSU鉢', ja: 'THICHIのBUCOTSU鉢' },
