@@ -88,6 +88,14 @@
     let events = null;   // 아직 못 읽음
     let failed = false;
     if (window.PM_TITLE_FOLLOW) window.PM_TITLE_FOLLOW(headEl, listMain.querySelector('.list__bar'));
+    /* 썸네일: A 판형(1:√2)에 거의 맞는 포스터는 칸을 꽉 채움 → 몇 px 어긋남으로 위아래에 생기는 회색 줄 없앰.
+       판형이 많이 다른 포스터(정사각형 등)만 자르지 않고 전체를 보여 줌 */
+    gridEl.addEventListener('load', (e) => {
+      const img = e.target;
+      if (!img.matches || !img.matches('.ev-card__img img') || !img.naturalWidth) return;
+      const r = img.naturalWidth / img.naturalHeight;
+      img.classList.toggle('is-fill', Math.abs(r / (420 / 594) - 1) < 0.04);
+    }, true);
 
     const card = (e, lang) => {
       const s = stateOf(e);
