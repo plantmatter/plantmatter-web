@@ -132,7 +132,8 @@ window.PM_PRODUCTS = [
     category: 'tropical',
     name: { ko: '스트로징 서브글라브라', en: 'Staurogyne subglabra', ja: 'スタウロギネ・サブグラブラ' },
     sci: ['Staurogyne subglabra', 'C.B.Clarke'],   // 학명 + 명명자 (명명자는 이탤릭 아님)
-    price: null,   // 가격 미정 → 가격 문의
+    price: 120000,
+    stock: 3,
     status: 'available',
     image: '/assets/img/products/staurogyne-subglabra.jpg?v=1'
   },
