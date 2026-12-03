@@ -225,6 +225,7 @@ button, input, select { font: inherit; color: inherit; }
 }
 .pd__img::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to bottom, rgba(23, 23, 23, 0) 68%, rgba(23, 23, 23, .055) 100%); }
 .pd__img img { width: 100%; height: 100%; object-fit: cover; }
+.pd__img.is-wide { aspect-ratio: 16 / 9; }   /* 가로 사진은 제 비율로 (product.js) */
 .pd__info { padding: 24px var(--side) 80px clamp(40px, 6vw, 120px); }
 .pd__inner { position: sticky; top: calc(var(--gnb-h) + 40px); max-width: 500px; padding-top: 32px; }
 .pd__name { margin: 0; font-size: 26px; font-weight: 300; line-height: 1.35; letter-spacing: .01em; }
