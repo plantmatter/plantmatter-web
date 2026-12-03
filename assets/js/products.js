@@ -143,6 +143,7 @@ window.PM_PRODUCTS = [
     category: 'tropical',
     name: { ko: '쿨카시아 로툰디폴리아', en: 'Culcasia rotundifolia', ja: 'クルカシア・ロツンディフォリア' },
     sci: ['Culcasia rotundifolia', ''],
+    sciName: ['Culcasia rotundifolia', 'Bogner'],
     code: 'LA0022-05z',
     price: null,   // 가격 미정 → 가격 문의
     status: 'available',

@@ -14,4 +14,8 @@ update public.shop_products set
   updated_at = now()
 where id = 'staurogyne-subglabra';
 
+-- 쿨카시아 로툰디폴리아: 학명에만 Bogner
+update public.shop_products set sci_name = '["Culcasia rotundifolia", "Bogner"]'::jsonb, updated_at = now()
+where id = 'culcasia-rotundifolia';
+
 -- 확인: select id, sci, sci_name from public.shop_products where sci_name is not null;
