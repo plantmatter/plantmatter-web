@@ -2,7 +2,8 @@
    PLANT MATTER 앱과 같은 표(public.matter_events)와 공개 사진 저장소(matter-media)를 씁니다.
    → 앱에서 올린 행사가 사이트에도, 사이트 관리자 페이지(/admin/ › EVENTS)에서 올린 행사가 앱에도 나옵니다.
    - 예정 · 진행 중 · 종료는 날짜(한국 시간)로 자동 (종료일이 비어 있으면 하루 행사)
-   - 분류 탭: ALL · UPCOMING(예정 · 진행 중, 가까운 순) · PAST(지난 행사, 최근 순) — 주소 /matter/?c=upcoming
+   - 분류 탭: ALL · 각 묶음(layout.js 의 MATTERS, 예: THE BOTANICAL) — 주소 /matter/?c=the-botanical
+     행사 이름이 묶음의 match 로 시작하면 그 묶음 (예: 'THE BOTANICAL VOL.03'). 목록은 예정 · 진행 중(가까운 순) 다음에 지난 행사(최근 순)
    - 포스터는 자르지 않고 전체가 보이게 (세로 포스터 그대로)
    PC(plantmatter-web)와 모바일(plantmatter-mobile) 저장소에 같은 파일이 있으니 둘 다 고쳐 주세요. */
 (() => {
@@ -40,21 +41,27 @@
   const stateHtml = (e) => { const s = stateOf(e); return `<span class="ev-state ev-state--${s}">${esc(t(STATE_KEY[s]))}</span>`; };
   const upcoming = (list) => list.filter((e) => stateOf(e) !== 'past').sort((a, b) => a.starts_on.localeCompare(b.starts_on));
   const past = (list) => list.filter((e) => stateOf(e) === 'past').sort((a, b) => b.starts_on.localeCompare(a.starts_on));
+  const SERIES = window.PM_MATTERS || [];
+  const norm = (v) => String(v || '').replace(/\s+/g, ' ').trim().toUpperCase();
+  const seriesOf = (e) => SERIES.find((x) => norm(e.title).startsWith(norm(x.match || x.name))) || null;
   const load = () => fetch(`${SUPA}/rest/v1/matter_events?select=*&order=starts_on.desc`, { headers: { apikey: KEY } })
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))));
-  window.PM_EVENTS = { posterUrl, stateOf, dateRange, todayKst };
+  window.PM_EVENTS = { posterUrl, stateOf, dateRange, todayKst, seriesOf };
 
   /* ---------- 목록 (/matter/) ---------- */
   const listMain = document.querySelector('[data-events]');
   if (listMain) {
-    const TABS = { all: 'ALL', upcoming: 'UPCOMING', past: 'PAST' };
+    const TABS = { all: 'ALL' };
+    SERIES.forEach((x) => { TABS[x.id] = x.name; });
     const ORDER = Object.keys(TABS);
     const titleEl = listMain.querySelector('[data-title]');
     const headEl = listMain.querySelector('.list__head');
     const countEl = listMain.querySelector('[data-count]');
     const gridEl = listMain.querySelector('[data-grid]');
     const emptyEl = listMain.querySelector('[data-empty]');
-    const tabs = [...listMain.querySelectorAll('[data-ev-tab]')];
+    const pillsEl = listMain.querySelector('[data-pills]');
+    pillsEl.innerHTML = ORDER.map((c) => `<a class="pill" href="${c === 'all' ? '/matter/' : `/matter/?c=${encodeURIComponent(c)}`}" data-ev-tab="${esc(c)}">${esc(TABS[c])}</a>`).join('');
+    const tabs = [...pillsEl.querySelectorAll('[data-ev-tab]')];
     const valid = (c) => (TABS[c] ? c : 'all');
     const fromUrl = () => valid(new URLSearchParams(location.search).get('c'));
     const urlFor = (c) => (c === 'all' ? '/matter/' : `/matter/?c=${c}`);
@@ -88,10 +95,11 @@
       document.title = `MATTER · ${TABS[cur]} — PLANT MATTER`;
       if (failed) { gridEl.innerHTML = ''; countEl.textContent = ''; emptyEl.textContent = t('evLoadFail'); emptyEl.hidden = false; return; }
       if (!events) { gridEl.innerHTML = ''; countEl.textContent = ''; emptyEl.hidden = true; return; }
-      const list = cur === 'upcoming' ? upcoming(events) : cur === 'past' ? past(events) : [...upcoming(events), ...past(events)];
+      const mine = cur === 'all' ? events : events.filter((e) => { const x = seriesOf(e); return x && x.id === cur; });
+      const list = [...upcoming(mine), ...past(mine)];
       countEl.textContent = list.length ? (list.length === 1 ? t('evCountOne') : t('evCount', { n: list.length })) : '';
       gridEl.innerHTML = list.map((e) => card(e, lang)).join('');
-      emptyEl.textContent = t(cur === 'upcoming' ? 'evNoneUpcoming' : cur === 'past' ? 'evNonePast' : 'evNone');
+      emptyEl.textContent = t(cur === 'all' ? 'evNone' : 'evNoneSeries');
       emptyEl.hidden = list.length > 0;
     };
 
@@ -124,11 +132,15 @@
       renderTabs();
       slideTo(from);
     };
-    listMain.addEventListener('click', (e) => {
-      const a = e.target.closest('[data-ev-tab]');
-      if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    /* 탭 · 상단 MATTER 메뉴의 묶음 링크(/matter/…)는 이 페이지 안에서 바로 바꿈 */
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('a[href^="/matter/"]');
+      if (!a || a.hasAttribute('data-menu') || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;   // 상단 MATTER 탭 자체는 메뉴 열기 그대로
       e.preventDefault();
-      if (a.dataset.evTab !== cur) go(a.dataset.evTab);
+      if (PM.closeMenu) PM.closeMenu();
+      const next = valid(new URL(a.href, location.href).searchParams.get('c'));
+      if (next !== cur) go(next);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     });
     window.addEventListener('popstate', () => go(fromUrl(), false));
     renderTabs();
@@ -181,7 +193,10 @@
         </div>`;
       if (crumb) {
         crumb.hidden = false;
-        crumb.innerHTML = `<a href="/">HOME</a><span aria-hidden="true">/</span><a href="/matter/">MATTER</a><span aria-hidden="true">/</span><span aria-current="page">${esc(ev.title)}</span>`;
+        const x = seriesOf(ev);
+        crumb.innerHTML = `<a href="/">HOME</a><span aria-hidden="true">/</span><a href="/matter/">MATTER</a><span aria-hidden="true">/</span>`
+          + (x ? `<a href="/matter/?c=${encodeURIComponent(x.id)}">${esc(x.name)}</a><span aria-hidden="true">/</span>` : '')
+          + `<span aria-current="page">${esc(ev.title)}</span>`;
       }
     };
     PM.onLang(render);

@@ -61,15 +61,15 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://qssrtzvipwvxcfszxomo.supabase.co" crossorigin>   <!-- 제품 목록(Supabase)을 빨리 읽도록 미리 연결 -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;0,700;0,800;1,300;1,700&family=Noto+Sans+KR:wght@300;700&family=Noto+Sans+JP:wght@300;700&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261203b">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261203d">
 </head>
 <body class="page-sub">
   <!-- 상단 바 · PLANT 메뉴 (공통: assets/js/layout.js) -->
-  <script src="/assets/js/layout.js?v=20261203b"></script>
+  <script src="/assets/js/layout.js?v=20261203d"></script>
   <script>PM_LAYOUT.top()</script>
 
   <!-- ───────── MATTER · 행사 소식 ─────────
-       assets/js/events.js 가 앱과 같은 표(matter_events)를 읽어 채웁니다. 분류 탭: ALL · UPCOMING · PAST (주소 /matter/?c=…) -->
+       assets/js/events.js 가 앱과 같은 표(matter_events)를 읽어 채웁니다. 분류 탭: ALL · 묶음(layout.js 의 MATTERS) (주소 /matter/?c=…) -->
   <main class="list ev-list" id="main" data-events>
     <!-- 제목 + 분류 탭 (PC: 한 줄 · 모바일: 위아래) -->
     <div class="list__top">
@@ -77,11 +77,7 @@
         <h1 class="list__title" data-title>ALL</h1>
       </div>
       <div class="list__bar">
-        <nav class="pills" aria-label="MATTER" data-pills>
-          <a class="pill is-active" href="/matter/" data-ev-tab="all" aria-current="page">ALL</a>
-          <a class="pill" href="/matter/?c=upcoming" data-ev-tab="upcoming">UPCOMING</a>
-          <a class="pill" href="/matter/?c=past" data-ev-tab="past">PAST</a>
-        </nav>
+        <nav class="pills" aria-label="MATTER" data-pills></nav>
         <p class="list__count" data-count></p>
       </div>
     </div>
@@ -92,11 +88,11 @@
   <!-- 하단 · 검색 · 언어 창 (공통: assets/js/layout.js) -->
   <script>PM_LAYOUT.bottom()</script>
 
-  <script src="/assets/js/i18n.js?v=20261203b" defer></script>
-  <script src="/assets/js/main.js?v=20261203b" defer></script>
-  <script src="/assets/js/products.js?v=20261203b" defer></script>
-  <script src="/assets/js/shop.js?v=20261203b" defer></script>
-  <script src="/assets/js/cart.js?v=20261203b" defer></script>
-  <script src="/assets/js/events.js?v=20261203b" defer></script>
+  <script src="/assets/js/i18n.js?v=20261203d" defer></script>
+  <script src="/assets/js/main.js?v=20261203d" defer></script>
+  <script src="/assets/js/products.js?v=20261203d" defer></script>
+  <script src="/assets/js/shop.js?v=20261203d" defer></script>
+  <script src="/assets/js/cart.js?v=20261203d" defer></script>
+  <script src="/assets/js/events.js?v=20261203d" defer></script>
 </body>
 </html>

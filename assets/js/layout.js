@@ -105,9 +105,12 @@ window.PM_TITLE_FOLLOW = function (headEl, barEl) {
   ];
   window.PM_PRODUCT_LINES = PRODUCT_LINES;
 
-  /* MATTER 하위 항목 — 지금은 없음 (MATTER 페이지는 행사 소식: assets/js/events.js, 앱과 같은 표 matter_events).
-     항목을 넣으면 상단 MATTER 탭에 내려오는 메뉴만 생김 */
-  var MATTERS = [];
+  /* MATTER 묶음 (행사 시리즈) — 순서 · 이름 · 메뉴 썸네일(세로 3:4) · match
+     행사 이름이 match 로 시작하면 그 묶음에 들어감 (예: 'THE BOTANICAL VOL.03' → THE BOTANICAL).
+     항목을 더하면 상단 MATTER 메뉴와 /matter/ 페이지 탭에 함께 생김. 행사는 앱과 같은 표 matter_events (assets/js/events.js) */
+  var MATTERS = [
+    { id: 'the-botanical', name: 'THE BOTANICAL', match: 'THE BOTANICAL', img: '/assets/img/menu/the-botanical.jpg' }
+  ];
   window.PM_MATTERS = MATTERS;
 
   var plantHere = PM_PATH().indexOf('/plant/') === 0 ? ' class="is-here" aria-current="page"' : '';
