@@ -14,7 +14,7 @@
   const OUT_W = 750;
   const OUT_H = 1000;
   const STATUS = { available: '판매 중', soldout: '품절', hidden: '숨김' };
-  const TABS = { products: 'PRODUCTS', orders: 'ORDERS', b2b: 'B2B', collab: 'COLLAB' };
+  const TABS = { products: 'PRODUCTS', orders: 'ORDERS', events: 'EVENTS', b2b: 'B2B', collab: 'COLLAB' };
   const B2B_TYPES = { shop: '식물 매장·꽃집', space: '카페·쇼룸 등 공간', landscape: '조경·인테리어', online: '온라인 판매', other: '기타' };
 
   const $ = (sel, el = document) => el.querySelector(sel);
@@ -60,6 +60,7 @@
     titleEl.textContent = TABS[tab];
     document.title = `ADMIN · ${TABS[tab]} — PLANT MATTER`;
     if (tab === 'orders') loadOrders();
+    if (tab === 'events') loadEvents();
     if (tab === 'b2b') loadB2B();
     if (tab === 'collab') loadCollab();
   };
@@ -360,6 +361,184 @@
     if (error) { btn.disabled = false; PM.toast(`바꾸지 못했습니다: ${errText(error)}`); return; }
     PM.toast(btn.dataset.ship === 'shipped' ? '발송 완료로 표시했습니다.' : '발송 전으로 되돌렸습니다.');
     loadOrders();
+  });
+
+  /* ---------- 행사 (MATTER) — 앱과 같은 표 matter_events · 포스터는 공개 저장소 matter-media 의 events/<행사 id>/ ----------
+     앱 규칙과 같게: 이름 80자 · 한 줄 소개 80자 · 장소 160자 · 소개 글 2000자 · 포스터 6장 · 링크는 http(s) */
+  const EV_BUCKET = 'matter-media';
+  const EV_MAX = 6;
+  const EVX = () => window.PM_EVENTS;
+  const evList = $('[data-adm-events]');
+  const evCount = $('[data-adm-ev-count]');
+  const evEditor = $('[data-adm-ev-editor]');
+  const evForm = $('[data-adm-ev-form]');
+  const EF = evForm.elements;
+  const evErr = $('[data-adm-ev-err]');
+  const evDel = $('[data-adm-ev-delete]');
+  const evSave = $('[data-adm-ev-save]');
+  const evPostersEl = $('[data-adm-ev-posters]');
+  const EV_STATE = { now: '진행 중', soon: '예정', past: '종료' };
+  let evRows = [];
+  let evEditing = null;
+  let evPosters = [];   // [{ path }] 이미 올린 것 · [{ blob, url }] 새로 고른 것
+  const posterSrc = (p) => (p.path ? EVX().posterUrl(p.path) : p.url);
+
+  const loadEvents = async () => {
+    evList.innerHTML = '<p class="adm__empty">불러오는 중…</p>';
+    const { data, error } = await db.from('matter_events').select('*').order('starts_on', { ascending: false });
+    if (error) { evList.innerHTML = `<p class="adm__err">불러오지 못했습니다. ${esc(errText(error))}</p>`; return; }
+    evRows = data || [];
+    evCount.textContent = `${evRows.length}개의 행사`;
+    evList.innerHTML = evRows.length ? `<ul class="adm-evs">${evRows.map((e) => {
+      const first = (e.poster_paths || [])[0];
+      return `<li class="adm-ev" data-id="${esc(e.id)}">
+        <span class="adm-ev__img">${first ? `<img src="${esc(EVX().posterUrl(first))}" alt="" loading="lazy">` : ''}</span>
+        <span class="adm-ev__text">
+          <span class="adm-ev__meta">${esc(EV_STATE[EVX().stateOf(e)])} · ${esc(EVX().dateRange(e, 'ko'))}</span>
+          <span class="adm-ev__title">${esc(e.title)}</span>
+          ${e.venue ? `<span class="adm-ev__venue">${esc(e.venue)}</span>` : ''}
+        </span>
+        <span class="adm-ev__btns"><a class="btn-line" href="/event/?id=${encodeURIComponent(e.id)}" target="_blank" rel="noopener">보기</a><button class="btn-line" type="button" data-ev-edit>편집</button></span>
+      </li>`;
+    }).join('')}</ul>` : '<p class="adm__empty">아직 행사가 없습니다. [+ 새 행사]로 첫 행사를 올려 보세요.</p>';
+  };
+
+  const setEvEditor = (open) => {
+    evEditor.classList.toggle('is-open', open);
+    evEditor.setAttribute('aria-hidden', String(!open));
+    if (PM.lockScroll) PM.lockScroll();
+    if (open) setTimeout(() => EF.title.focus({ preventScroll: true }), 300);
+  };
+  evEditor.querySelectorAll('[data-adm-ev-close]').forEach((el) => el.addEventListener('click', () => setEvEditor(false)));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && evEditor.classList.contains('is-open')) setEvEditor(false); });
+  const showEvErr = (text) => { evErr.textContent = text; evErr.hidden = !text; };
+  const renderPosters = () => {
+    evPostersEl.innerHTML = evPosters.length ? evPosters.map((p, i) => `<span class="adm-evp__item" data-i="${i}">
+        <img src="${esc(posterSrc(p))}" alt="">
+        ${i === 0 ? '<em class="adm-evp__main">대표</em>' : ''}
+        <span class="adm-evp__btns">${i ? '<button type="button" data-p-first aria-label="대표로">대표로</button>' : ''}<button type="button" data-p-del aria-label="빼기">빼기</button></span>
+      </span>`).join('') : '<span class="adm-evp__none">포스터 없음</span>';
+  };
+  const openEv = (e) => {
+    evEditing = e || null;
+    evPosters = (e && e.poster_paths ? e.poster_paths : []).map((path) => ({ path }));
+    $('[data-adm-ev-title]').textContent = e ? '행사 편집' : '새 행사';
+    EF.title.value = (e && e.title) || '';
+    EF.subtitle.value = (e && e.subtitle) || '';
+    EF.starts_on.value = (e && e.starts_on) || '';
+    EF.ends_on.value = (e && e.ends_on) || '';
+    EF.venue.value = (e && e.venue) || '';
+    EF.description.value = (e && e.description) || '';
+    EF.link_url.value = (e && e.link_url) || '';
+    evDel.hidden = !e;
+    evDel.dataset.armed = '';
+    evDel.textContent = '행사 삭제';
+    showEvErr('');
+    renderPosters();
+    setEvEditor(true);
+  };
+  $('[data-adm-ev-new]').addEventListener('click', () => openEv(null));
+  evList.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-ev-edit]')) return;
+    const li = e.target.closest('.adm-ev');
+    openEv(evRows.find((x) => x.id === li.dataset.id));
+  });
+
+  /* 포스터: 자르지 않고 긴 쪽 2000px 로 줄인 JPEG (저장소가 JPEG 만 받음) */
+  const toFit = (file, max = 2000) => new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k);
+      c.height = Math.round(img.naturalHeight * k);
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob((b) => (b ? resolve(b) : reject(new Error('image'))), 'image/jpeg', 0.88);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image')); };
+    img.src = url;
+  });
+  EF.posters.addEventListener('change', async () => {
+    const files = [...EF.posters.files];
+    EF.posters.value = '';
+    showEvErr('');
+    for (const f of files) {
+      if (evPosters.length >= EV_MAX) { showEvErr(`포스터는 ${EV_MAX}장까지 올릴 수 있습니다.`); break; }
+      try { const blob = await toFit(f); evPosters.push({ blob, url: URL.createObjectURL(blob) }); }
+      catch (err) { showEvErr('사진을 읽지 못했습니다. JPG · PNG 파일로 다시 골라 주세요.'); }
+    }
+    renderPosters();
+  });
+  evPostersEl.addEventListener('click', (e) => {
+    const item = e.target.closest('.adm-evp__item');
+    if (!item) return;
+    const i = Number(item.dataset.i);
+    if (e.target.closest('[data-p-del]')) evPosters.splice(i, 1);
+    else if (e.target.closest('[data-p-first]')) evPosters.unshift(evPosters.splice(i, 1)[0]);
+    else return;
+    renderPosters();
+  });
+
+  evForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    showEvErr('');
+    const title = EF.title.value.trim();
+    const start = EF.starts_on.value;
+    const end = EF.ends_on.value;
+    const link = EF.link_url.value.trim();
+    if (!title) { showEvErr('행사 이름을 써 주세요.'); EF.title.focus(); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) { showEvErr('시작일을 골라 주세요.'); EF.starts_on.focus(); return; }
+    if (end && end < start) { showEvErr('종료일이 시작일보다 앞입니다.'); EF.ends_on.focus(); return; }
+    if (link && !/^https?:\/\/\S+$/i.test(link)) { showEvErr('링크는 https:// 로 시작하는 주소로 써 주세요.'); EF.link_url.focus(); return; }
+    evSave.disabled = true;
+    evSave.textContent = '저장하는 중…';
+    const id = evEditing ? evEditing.id : crypto.randomUUID();
+    const before = evEditing && evEditing.poster_paths ? [...evEditing.poster_paths] : [];   // 저장 전 포스터 (빠진 것은 저장소에서 지움)
+    const uploaded = [];
+    try {
+      const paths = [];
+      for (let i = 0; i < evPosters.length; i += 1) {
+        const p = evPosters[i];
+        if (p.path) { paths.push(p.path); continue; }
+        const path = `events/${id}/${Date.now().toString(36)}${i}.jpg`;
+        const { error } = await db.storage.from(EV_BUCKET).upload(path, p.blob, { contentType: 'image/jpeg', upsert: true });
+        if (error) throw error;
+        uploaded.push(path);
+        paths.push(path);
+      }
+      const row = {
+        id, title: title.slice(0, 80), subtitle: EF.subtitle.value.trim().slice(0, 80), starts_on: start, ends_on: end || null,
+        venue: EF.venue.value.trim().slice(0, 160), description: EF.description.value.trim().slice(0, 2000), link_url: link, poster_paths: paths,
+      };
+      const { error } = evEditing ? await db.from('matter_events').update(row).eq('id', id) : await db.from('matter_events').insert(row);
+      if (error) throw error;
+      const dropped = before.filter((x) => !paths.includes(x));
+      if (dropped.length) await db.storage.from(EV_BUCKET).remove(dropped);
+      setEvEditor(false);
+      PM.toast('행사를 저장했습니다.');
+      loadEvents();
+    } catch (err) {
+      if (uploaded.length) await db.storage.from(EV_BUCKET).remove(uploaded).catch(() => {});
+      showEvErr(`저장하지 못했습니다. ${errText(err)}`);
+    } finally {
+      evSave.disabled = false;
+      evSave.textContent = '저장';
+    }
+  });
+  evDel.addEventListener('click', async () => {
+    if (!evEditing) return;
+    if (!evDel.dataset.armed) { evDel.dataset.armed = '1'; evDel.textContent = '한 번 더 누르면 삭제 (앱에서도 사라짐)'; setTimeout(() => { evDel.dataset.armed = ''; evDel.textContent = '행사 삭제'; }, 4000); return; }
+    const { error } = await db.from('matter_events').delete().eq('id', evEditing.id);
+    if (error) { showEvErr(`삭제하지 못했습니다. ${errText(error)}`); return; }
+    if ((evEditing.poster_paths || []).length) await db.storage.from(EV_BUCKET).remove(evEditing.poster_paths);
+    setEvEditor(false);
+    PM.toast('행사를 삭제했습니다.');
+    loadEvents();
   });
 
   /* ---------- B2B 도매 문의 ---------- */

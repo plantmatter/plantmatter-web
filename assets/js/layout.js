@@ -105,15 +105,15 @@ window.PM_TITLE_FOLLOW = function (headEl, barEl) {
   ];
   window.PM_PRODUCT_LINES = PRODUCT_LINES;
 
-  /* MATTER 하위 항목 — 지금은 없음. 항목을 넣으면 상단 MATTER 탭에 내려오는 메뉴가 생기고
-     /matter/ 페이지에 탭이 생김 (제품은 관리자 페이지에서 구분 → MATTER, DB shop_products.matter) */
+  /* MATTER 하위 항목 — 지금은 없음 (MATTER 페이지는 행사 소식: assets/js/events.js, 앱과 같은 표 matter_events).
+     항목을 넣으면 상단 MATTER 탭에 내려오는 메뉴만 생김 */
   var MATTERS = [];
   window.PM_MATTERS = MATTERS;
 
   var plantHere = PM_PATH().indexOf('/plant/') === 0 ? ' class="is-here" aria-current="page"' : '';
   var contactHere = PM_PATH().indexOf('/contact/') === 0 ? ' class="is-here" aria-current="page"' : '';
   var collabHere = PM_PATH().indexOf('/collaboration/') === 0 ? ' class="is-here" aria-current="page"' : '';
-  var matterHere = PM_PATH().indexOf('/matter/') === 0 ? ' class="is-here" aria-current="page"' : '';
+  var matterHere = PM_PATH().indexOf('/matter/') === 0 || PM_PATH().indexOf('/event/') === 0 ? ' class="is-here" aria-current="page"' : '';   // 행사 상세(/event/)도 MATTER
   var productHere = PM_PATH().indexOf('/products/') === 0 ? ' class="is-here" aria-current="page"' : '';
   /* MATTER 항목이 없으면 MATTER 탭은 내려오는 메뉴 없이 /matter/ 로 바로 이동 */
   var matterMenu = MATTERS.length ? ' data-menu="matter" aria-controls="menu-matter" aria-expanded="false"' : '';

@@ -153,11 +153,14 @@
 - 항목은 `assets/js/layout.js` 의 `PRODUCT_LINES`, 제품은 관리자 페이지에서 **구분 → PRODUCT › BASE Series / ORIGIN** 으로 등록 (표의 `line` 칸 — `supabase/web09_product_lines.sql`)
 - ALL 은 모든 PRODUCT 제품. 제품이 없으면 '제품을 준비하고 있습니다'
 
-## MATTER (/matter/)
+## MATTER — 행사 소식 (/matter/ · /event/?id=…)
 
-- 지금은 하위 항목 없음 (BASE Series · ORIGIN 은 PRODUCT 로 옮김). 상단 MATTER 탭은 내려오는 메뉴 없이 `/matter/` 로 바로 이동하고, 페이지는 제목 MATTER · '준비하고 있습니다'
-- `assets/js/layout.js` 의 `MATTERS` 에 항목을 넣으면 내려오는 메뉴와 페이지 탭이 다시 생김 (제품은 관리자 페이지 구분 → MATTER, 표의 `matter` 칸)
-- PRODUCT · MATTER · COLLABORATION 페이지는 같은 스크립트 `assets/js/group.js` 를 씀 (`<main data-group="product | matter | collab">`)
+- **앱과 같은 데이터**: PLANT MATTER 앱의 MATTER 행사 표 `public.matter_events` 와 공개 사진 저장소 `matter-media` 를 그대로 씀
+  → 앱에서 올린 행사가 사이트에, 사이트 관리자 페이지에서 올린 행사가 앱에 함께 나옴 (표 구조: 앱 저장소 `supabase/schema.sql`)
+- 목록 `/matter/`: 큰 제목 + 탭 **ALL · UPCOMING · PAST** (주소 `?c=upcoming`), 포스터 카드(자르지 않음) · 상태(예정 / 진행 중 / 종료, 날짜로 자동) · 기간 · 장소. PC 3열 · 모바일 2열. 지난 행사는 살짝 흐리게
+- 상세 `/event/?id=…`: 포스터 전체(여러 장이면 차례로) · 기간 · 장소 + 네이버 지도 · 소개 글 · 링크 버튼(신청 · 예약 · 인스타그램 등)
+- 올리기: **관리자 페이지 › EVENTS › + 새 행사** — 포스터(최대 6장, 첫 장이 대표 · 자르지 않고 긴 쪽 2000px), 이름, 한 줄 소개, 시작일 · 종료일, 장소, 소개 글, 링크
+- 코드: `assets/js/events.js` (목록 · 상세), 관리자 `assets/js/admin.js` 의 '행사' 부분
 
 ## COLLABORATION (/collaboration/)
 

@@ -62,11 +62,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://qssrtzvipwvxcfszxomo.supabase.co" crossorigin>   <!-- 제품 목록(Supabase)을 빨리 읽도록 미리 연결 -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;0,700;0,800;1,300;1,700&family=Noto+Sans+KR:wght@300;700&family=Noto+Sans+JP:wght@300;700&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261127b">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261203b">
 </head>
 <body class="page-sub page-adm">
   <!-- 상단 바 · PLANT 메뉴 (공통: assets/js/layout.js) -->
-  <script src="/assets/js/layout.js?v=20261127b"></script>
+  <script src="/assets/js/layout.js?v=20261203b"></script>
   <script>PM_LAYOUT.top()</script>
 
   <!-- ───────── 관리자 페이지 — assets/js/admin.js (관리자 명단 public.app_admins 의 계정만) ───────── -->
@@ -80,6 +80,7 @@
         <nav class="pills" aria-label="ADMIN">
           <a class="pill is-active" href="/admin/" data-adm-tab="products" aria-current="page">PRODUCTS</a>
           <a class="pill" href="/admin/?t=orders" data-adm-tab="orders">ORDERS</a>
+          <a class="pill" href="/admin/?t=events" data-adm-tab="events">EVENTS</a>
           <a class="pill" href="/admin/?t=b2b" data-adm-tab="b2b">B2B</a>
           <a class="pill" href="/admin/?t=collab" data-adm-tab="collab">COLLAB</a>
         </nav>
@@ -92,6 +93,11 @@
       <section data-adm-panel="orders" hidden>
         <p class="adm__note">결제가 끝난 주문입니다 (결제창에서 그만둔 주문은 보이지 않음). 보낸 뒤 [발송 완료]를 눌러 표시해 두세요. 환불 · 결제 취소는 토스페이먼츠 상점관리자에서 합니다.</p>
         <div data-adm-orders></div>
+      </section>
+      <section data-adm-panel="events" hidden>
+        <div class="adm__tools"><p class="list__count" data-adm-ev-count></p><button class="btn-buy adm__new" type="button" data-adm-ev-new>+ 새 행사</button></div>
+        <p class="adm__note">MATTER 페이지의 행사 소식입니다. 앱의 MATTER 행사와 같은 목록이라 여기서 올리면 앱에도 나옵니다. 예정 · 진행 중 · 종료는 날짜로 자동으로 나뉩니다.</p>
+        <div data-adm-events></div>
       </section>
       <section data-adm-panel="b2b" hidden><div data-adm-b2b></div></section>
       <section data-adm-panel="collab" hidden><div data-adm-collab></div></section>
@@ -139,16 +145,45 @@
     </section>
   </div>
 
+  <!-- 행사 편집 · 새 행사 (MATTER — 앱과 같은 표 matter_events, 포스터는 공개 저장소 matter-media) -->
+  <div class="drawer adm-editor" data-adm-ev-editor aria-hidden="true">
+    <div class="drawer__dim" data-adm-ev-close></div>
+    <section class="drawer__panel adm-editor__panel" role="dialog" aria-modal="true" aria-labelledby="adm-ev-title">
+      <header class="drawer__head">
+        <h2 id="adm-ev-title" data-adm-ev-title>행사 편집</h2>
+        <button class="icon-btn drawer__close" type="button" data-adm-ev-close aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+      </header>
+      <form class="adm-editor__body" data-adm-ev-form novalidate>
+        <div class="adm-evp" data-adm-ev-posters></div>
+        <label class="btn-line adm-editor__pick">포스터 · 사진 추가<input type="file" name="posters" accept="image/jpeg,image/png,image/webp" multiple></label>
+        <p class="field__hint adm-evp__hint">최대 6장 · 첫 장이 목록과 앱 HOME 에 나오는 대표 포스터입니다. 자르지 않고 그대로 올립니다(긴 쪽 2000px 로 줄임). 누구나 볼 수 있는 공개 사진입니다.</p>
+        <div class="field"><label for="e-title">행사 이름</label><input id="e-title" name="title" maxlength="80" autocomplete="off"></div>
+        <div class="field"><label for="e-sub">한 줄 소개 (선택)</label><input id="e-sub" name="subtitle" maxlength="80" autocomplete="off"></div>
+        <div class="adm-editor__two">
+          <div class="field"><label for="e-start">시작일</label><input id="e-start" name="starts_on" type="date"></div>
+          <div class="field"><label for="e-end">종료일 (하루 행사면 비움)</label><input id="e-end" name="ends_on" type="date"></div>
+        </div>
+        <div class="field"><label for="e-venue">장소 (지도 버튼이 이 글자로 검색)</label><input id="e-venue" name="venue" maxlength="160" autocomplete="off" placeholder="예: 풀집 PULLZIP · 서울 구로구 고척로27길 42"></div>
+        <div class="field"><label for="e-desc">소개 글 (선택 · 줄바꿈 그대로 보임)</label><textarea id="e-desc" name="description" rows="7" maxlength="2000"></textarea></div>
+        <div class="field"><label for="e-link">링크 (선택 · 신청 · 예약 · 인스타그램 등)</label><input id="e-link" name="link_url" type="url" maxlength="500" autocomplete="off" placeholder="https://"></div>
+        <p class="auth__err" data-adm-ev-err role="alert" hidden></p>
+        <button class="btn-buy" type="submit" data-adm-ev-save>저장</button>
+        <button class="adm-editor__del" type="button" data-adm-ev-delete hidden>행사 삭제</button>
+      </form>
+    </section>
+  </div>
+
   <!-- 하단 · 검색 · 언어 창 (공통: assets/js/layout.js) -->
   <script>PM_LAYOUT.bottom()</script>
 
-  <script src="/assets/js/i18n.js?v=20261127b" defer></script>
-  <script src="/assets/js/main.js?v=20261127b" defer></script>
-  <script src="/assets/js/products.js?v=20261127b" defer></script>
-  <script src="/assets/js/shop.js?v=20261127b" defer></script>
-  <script src="/assets/js/cart.js?v=20261127b" defer></script>
+  <script src="/assets/js/i18n.js?v=20261203b" defer></script>
+  <script src="/assets/js/main.js?v=20261203b" defer></script>
+  <script src="/assets/js/products.js?v=20261203b" defer></script>
+  <script src="/assets/js/shop.js?v=20261203b" defer></script>
+  <script src="/assets/js/cart.js?v=20261203b" defer></script>
   <script src="/assets/vendor/supabase-2.118.0.js" defer></script>
-  <script src="/assets/js/auth.js?v=20261127b" defer></script>
-  <script src="/assets/js/admin.js?v=20261127b" defer></script>
+  <script src="/assets/js/auth.js?v=20261203b" defer></script>
+  <script src="/assets/js/events.js?v=20261203b" defer></script>
+  <script src="/assets/js/admin.js?v=20261203b" defer></script>
 </body>
 </html>

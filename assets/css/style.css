@@ -724,3 +724,46 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
   .bar.is-active .bar__fill { width: 100%; }
   *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
 }
+
+/* ---------- MATTER 행사 소식 (assets/js/events.js) — 목록 카드 · 상세 ---------- */
+.ev-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 56px 20px; }
+@media (max-width: 1100px) { .ev-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ev-card__img img { object-fit: contain; }   /* 포스터는 자르지 않고 전체가 보이게 */
+.ev-card.is-past .ev-card__img img { opacity: .7; }   /* 지난 행사는 살짝 흐리게 */
+.ev-card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12px; letter-spacing: .02em; color: var(--muted); }
+.ev-state { display: inline-block; padding: 2px 8px; border: 1px solid currentColor; font-size: 11px; line-height: 1.5; letter-spacing: .04em; }
+.ev-state--now { border-color: #88a479; background: #88a479; color: #fff; }
+.ev-state--soon { color: var(--text); }
+.ev-state--past { color: var(--muted); }
+.ev__poster { margin: 0; background: #f4f4f2; }
+.ev__poster img { display: block; width: auto; max-width: 100%; height: auto; max-height: calc(100vh - var(--gnb-h) - 48px); margin: 0 auto; }
+.ev__poster--empty { aspect-ratio: 3 / 4; }
+.ev__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+.ev__sub { margin-top: 8px; }
+.ev__dl { margin: 28px 0 0; border-top: 1px solid var(--line); }
+.ev__dl div { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 1.7; }
+.ev__dl dt { color: var(--muted); }
+.ev__dl dd { margin: 0; }
+.ev__map { margin-left: 8px; font-size: 13px; color: var(--mid); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.ev__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 32px; }
+.ev__actions .btn-buy, .ev__actions .btn-line { flex: 1 1 200px; width: auto; height: 52px; }
+
+/* 관리자 · 행사 (EVENTS 탭) */
+.adm-evs { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.adm-ev { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.adm-ev__img { display: block; aspect-ratio: 3 / 4; overflow: hidden; background: #f4f4f2; }
+.adm-ev__img img { width: 100%; height: 100%; object-fit: contain; }
+.adm-ev__text { display: grid; gap: 2px; min-width: 0; }
+.adm-ev__meta, .adm-ev__venue { font-size: 12px; color: var(--muted); }
+.adm-ev__title { font-size: 15px; }
+.adm-ev__btns { display: flex; gap: 8px; }
+.adm-ev__btns .btn-line { height: 40px; padding: 0 16px; font-size: 13px; }
+.adm-evp { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.adm-evp__item { position: relative; display: block; width: 96px; aspect-ratio: 3 / 4; background: #f4f4f2; }
+.adm-evp__item img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.adm-evp__main { position: absolute; top: 4px; left: 4px; padding: 1px 6px; background: var(--text); color: #fff; font-size: 10px; font-style: normal; }
+.adm-evp__btns { position: absolute; right: 0; bottom: 0; left: 0; display: flex; }
+.adm-evp__btns button { flex: 1; padding: 4px 0; border: 0; background: rgba(23, 23, 23, .72); color: #fff; font-size: 11px; cursor: pointer; }
+.adm-evp__btns button + button { border-left: 1px solid rgba(255, 255, 255, .25); }
+.adm-evp__none { display: grid; place-items: center; width: 96px; aspect-ratio: 3 / 4; background: #f4f4f2; font-size: 11px; color: var(--muted); }
+.adm-evp__hint { margin: 8px 0 22px; }

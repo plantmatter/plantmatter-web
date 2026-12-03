@@ -1,0 +1,196 @@
+/* PLANT MATTER — MATTER 행사 소식: 목록 (/matter/) · 상세 (/event/?id=…)
+   PLANT MATTER 앱과 같은 표(public.matter_events)와 공개 사진 저장소(matter-media)를 씁니다.
+   → 앱에서 올린 행사가 사이트에도, 사이트 관리자 페이지(/admin/ › EVENTS)에서 올린 행사가 앱에도 나옵니다.
+   - 예정 · 진행 중 · 종료는 날짜(한국 시간)로 자동 (종료일이 비어 있으면 하루 행사)
+   - 분류 탭: ALL · UPCOMING(예정 · 진행 중, 가까운 순) · PAST(지난 행사, 최근 순) — 주소 /matter/?c=upcoming
+   - 포스터는 자르지 않고 전체가 보이게 (세로 포스터 그대로)
+   PC(plantmatter-web)와 모바일(plantmatter-mobile) 저장소에 같은 파일이 있으니 둘 다 고쳐 주세요. */
+(() => {
+  const PM = window.PM;
+  if (!PM) return;
+  const { t } = PM;
+  const SUPA = 'https://qssrtzvipwvxcfszxomo.supabase.co';
+  const KEY = 'sb_publishable_qJhjHRcc95Ew7bYRs3Qt4A_N0nQw9hu';   // 공개 키 (products.js 와 같음)
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+  /* ---------- 공통 ---------- */
+  const posterUrl = (path) => `${SUPA}/storage/v1/object/public/matter-media/${String(path).split('/').map(encodeURIComponent).join('/')}`;
+  const todayKst = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const endOf = (e) => e.ends_on || e.starts_on;
+  const stateOf = (e, d = todayKst()) => (endOf(e) < d ? 'past' : e.starts_on > d ? 'soon' : 'now');
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const parts = (s) => { const [y, m, d] = String(s).split('-').map(Number); return { y, m, d }; };
+  const dayLabel = (s, lang) => {
+    const a = parts(s);
+    if (lang === 'en') return `${MONTHS[a.m - 1]} ${a.d}, ${a.y}`;
+    if (lang === 'ja') return `${a.y}年${a.m}月${a.d}日`;
+    return `${a.y}. ${a.m}. ${a.d}`;
+  };
+  /* 기간: 2026. 9. 12~13 · Sep 12–13, 2026 · 2026年9月12日〜13日 (앱과 같은 표기) */
+  const dateRange = (e, lang) => {
+    const a = parts(e.starts_on);
+    const b = e.ends_on && e.ends_on !== e.starts_on ? parts(e.ends_on) : null;
+    if (!b) return dayLabel(e.starts_on, lang);
+    const sameMonth = b.y === a.y && b.m === a.m;
+    if (lang === 'en') return sameMonth ? `${MONTHS[a.m - 1]} ${a.d}–${b.d}, ${a.y}` : `${MONTHS[a.m - 1]} ${a.d}, ${a.y} – ${MONTHS[b.m - 1]} ${b.d}, ${b.y}`;
+    if (lang === 'ja') return sameMonth ? `${a.y}年${a.m}月${a.d}日〜${b.d}日` : `${a.y}年${a.m}月${a.d}日〜${b.y !== a.y ? `${b.y}年` : ''}${b.m}月${b.d}日`;
+    return sameMonth ? `${a.y}. ${a.m}. ${a.d}~${b.d}` : `${a.y}. ${a.m}. ${a.d} ~ ${b.y !== a.y ? `${b.y}. ` : ''}${b.m}. ${b.d}`;
+  };
+  const STATE_KEY = { now: 'evNow', soon: 'evSoon', past: 'evPast' };
+  const stateHtml = (e) => { const s = stateOf(e); return `<span class="ev-state ev-state--${s}">${esc(t(STATE_KEY[s]))}</span>`; };
+  const upcoming = (list) => list.filter((e) => stateOf(e) !== 'past').sort((a, b) => a.starts_on.localeCompare(b.starts_on));
+  const past = (list) => list.filter((e) => stateOf(e) === 'past').sort((a, b) => b.starts_on.localeCompare(a.starts_on));
+  const load = () => fetch(`${SUPA}/rest/v1/matter_events?select=*&order=starts_on.desc`, { headers: { apikey: KEY } })
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))));
+  window.PM_EVENTS = { posterUrl, stateOf, dateRange, todayKst };
+
+  /* ---------- 목록 (/matter/) ---------- */
+  const listMain = document.querySelector('[data-events]');
+  if (listMain) {
+    const TABS = { all: 'ALL', upcoming: 'UPCOMING', past: 'PAST' };
+    const ORDER = Object.keys(TABS);
+    const titleEl = listMain.querySelector('[data-title]');
+    const headEl = listMain.querySelector('.list__head');
+    const countEl = listMain.querySelector('[data-count]');
+    const gridEl = listMain.querySelector('[data-grid]');
+    const emptyEl = listMain.querySelector('[data-empty]');
+    const tabs = [...listMain.querySelectorAll('[data-ev-tab]')];
+    const valid = (c) => (TABS[c] ? c : 'all');
+    const fromUrl = () => valid(new URLSearchParams(location.search).get('c'));
+    const urlFor = (c) => (c === 'all' ? '/matter/' : `/matter/?c=${c}`);
+    let cur = fromUrl();
+    let events = null;   // 아직 못 읽음
+    let failed = false;
+    if (window.PM_TITLE_FOLLOW) window.PM_TITLE_FOLLOW(headEl, listMain.querySelector('.list__bar'));
+
+    const card = (e, lang) => {
+      const s = stateOf(e);
+      const poster = (e.poster_paths || [])[0];
+      return `<li class="card ev-card is-${s}">
+        <a class="card__link" href="/event/?id=${encodeURIComponent(e.id)}">
+          <span class="card__img ev-card__img is-plain">${poster ? `<img src="${esc(posterUrl(poster))}" alt="${esc(e.title)}" loading="lazy">` : ''}</span>
+          <span class="card__body">
+            <span class="ev-card__meta">${stateHtml(e)}<span>${esc(dateRange(e, lang))}</span></span>
+            <span class="card__name">${esc(e.title)}</span>
+            ${e.venue ? `<span class="card__sci">${esc(e.venue)}</span>` : ''}
+          </span>
+        </a>
+      </li>`;
+    };
+    const renderTabs = () => tabs.forEach((a) => {
+      const on = a.dataset.evTab === cur;
+      a.classList.toggle('is-active', on);
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    const renderContent = () => {
+      const lang = PM.getLang();
+      titleEl.textContent = TABS[cur];
+      document.title = `MATTER · ${TABS[cur]} — PLANT MATTER`;
+      if (failed) { gridEl.innerHTML = ''; countEl.textContent = ''; emptyEl.textContent = t('evLoadFail'); emptyEl.hidden = false; return; }
+      if (!events) { gridEl.innerHTML = ''; countEl.textContent = ''; emptyEl.hidden = true; return; }
+      const list = cur === 'upcoming' ? upcoming(events) : cur === 'past' ? past(events) : [...upcoming(events), ...past(events)];
+      countEl.textContent = list.length ? (list.length === 1 ? t('evCountOne') : t('evCount', { n: list.length })) : '';
+      gridEl.innerHTML = list.map((e) => card(e, lang)).join('');
+      emptyEl.textContent = t(cur === 'upcoming' ? 'evNoneUpcoming' : cur === 'past' ? 'evNonePast' : 'evNone');
+      emptyEl.hidden = list.length > 0;
+    };
+
+    /* 탭을 바꿀 때 옆으로 넘기는 애니메이션 (PLANT 목록과 같은 거리 · 시간 · 곡선) */
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let running = [];
+    const slideTo = (from) => {
+      const dir = Math.sign(ORDER.indexOf(cur) - ORDER.indexOf(from));
+      running.forEach((a) => a.cancel());
+      running = [];
+      if (!dir || reduceMotion.matches || !gridEl.animate) { renderContent(); return; }
+      const targets = [headEl, countEl, gridEl, emptyEl];
+      const dist = Math.round(Math.min(72, window.innerWidth * 0.08));
+      const outs = targets.map((el) => el.animate(
+        [{ transform: 'none', opacity: 1 }, { transform: `translateX(${-dir * dist}px)`, opacity: 0 }],
+        { duration: 220, easing: 'cubic-bezier(.55, 0, .75, .3)', fill: 'forwards' }));
+      running = outs;
+      Promise.all(outs.map((a) => a.finished)).then(() => {
+        renderContent();
+        outs.forEach((a) => a.cancel());
+        running = targets.map((el, i) => el.animate(
+          [{ transform: `translateX(${dir * dist}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
+          { duration: 560, delay: i >= 2 ? 40 : 0, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'backwards' }));
+      }, () => {});
+    };
+    const go = (next, push = true) => {
+      const from = cur;
+      cur = valid(next);
+      if (push) history.pushState(null, '', urlFor(cur));
+      renderTabs();
+      slideTo(from);
+    };
+    listMain.addEventListener('click', (e) => {
+      const a = e.target.closest('[data-ev-tab]');
+      if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+      e.preventDefault();
+      if (a.dataset.evTab !== cur) go(a.dataset.evTab);
+    });
+    window.addEventListener('popstate', () => go(fromUrl(), false));
+    renderTabs();
+    renderContent();
+    PM.onLang(renderContent);
+    load().then((rows) => { events = Array.isArray(rows) ? rows : []; renderContent(); })
+      .catch((err) => { console.error(err); failed = true; renderContent(); });
+  }
+
+  /* ---------- 상세 (/event/?id=…) ---------- */
+  const detail = document.querySelector('[data-event]');
+  if (detail) {
+    const id = new URLSearchParams(location.search).get('id') || '';
+    const crumb = document.querySelector('[data-ev-crumb]');
+    let ev = null;
+    let state = 'loading';   // loading | ok | none
+    const render = () => {
+      const lang = PM.getLang();
+      if (state === 'loading') { detail.innerHTML = ''; return; }
+      if (state === 'none') {
+        document.title = 'MATTER — PLANT MATTER';
+        detail.innerHTML = `<div class="pd-none"><p>${esc(t('evNotFound'))}</p><a class="btn-line" href="/matter/">${esc(t('evBack'))}</a></div>`;
+        if (crumb) crumb.hidden = true;
+        return;
+      }
+      document.title = `${ev.title} — PLANT MATTER`;
+      const posters = ev.poster_paths || [];
+      const map = ev.venue ? `https://map.naver.com/p/search/${encodeURIComponent(ev.venue)}` : '';
+      const link = /^https?:\/\//i.test(ev.link_url || '') ? ev.link_url : '';
+      detail.innerHTML = `
+        <div class="pd__media ev__media">
+          ${posters.length ? posters.map((p, i) => `<figure class="ev__poster"><img src="${esc(posterUrl(p))}" alt="${esc(i ? `${ev.title} ${i + 1}` : ev.title)}"${i ? ' loading="lazy"' : ''}></figure>`).join('')
+            : '<figure class="ev__poster ev__poster--empty"></figure>'}
+        </div>
+        <div class="pd__info">
+          <div class="pd__inner">
+            <p class="ev__meta">${stateHtml(ev)}<span>${esc(dateRange(ev, lang))}</span></p>
+            <h1 class="pd__name">${esc(ev.title)}</h1>
+            ${ev.subtitle ? `<p class="pd__sci ev__sub">${esc(ev.subtitle)}</p>` : ''}
+            <dl class="ev__dl">
+              <div><dt>${esc(t('evWhen'))}</dt><dd>${esc(dateRange(ev, lang))}</dd></div>
+              ${ev.venue ? `<div><dt>${esc(t('evWhere'))}</dt><dd>${esc(ev.venue)}${map ? ` <a class="ev__map" href="${esc(map)}" target="_blank" rel="noopener">${esc(t('evMap'))}</a>` : ''}</dd></div>` : ''}
+            </dl>
+            ${ev.description ? `<p class="pd__desc ev__desc">${esc(ev.description)}</p>` : ''}
+            <div class="ev__actions">
+              ${link ? `<a class="btn-buy" href="${esc(link)}" target="_blank" rel="noopener">${esc(t('evMore'))}</a>` : ''}
+              <a class="btn-line" href="/matter/">${esc(t('evBack'))}</a>
+            </div>
+          </div>
+        </div>`;
+      if (crumb) {
+        crumb.hidden = false;
+        crumb.innerHTML = `<a href="/">HOME</a><span aria-hidden="true">/</span><a href="/matter/">MATTER</a><span aria-hidden="true">/</span><span aria-current="page">${esc(ev.title)}</span>`;
+      }
+    };
+    PM.onLang(render);
+    if (!/^[0-9a-f-]{36}$/i.test(id)) { state = 'none'; render(); }
+    else {
+      fetch(`${SUPA}/rest/v1/matter_events?select=*&id=eq.${encodeURIComponent(id)}`, { headers: { apikey: KEY } })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+        .then((rows) => { ev = rows && rows[0]; state = ev ? 'ok' : 'none'; render(); })
+        .catch((err) => { console.error(err); state = 'none'; render(); });
+    }
+  }
+})();
