@@ -142,7 +142,7 @@ window.PM_PRODUCTS = [
     category: 'tropical',
     name: { ko: '쿨카시아 로툰디폴리아', en: 'Culcasia rotundifolia', ja: 'クルカシア・ロツンディフォリア' },
     sci: ['Culcasia rotundifolia', ''],
-    code: 'LA0022_05z',
+    code: 'LA0022-05z',
     price: null,   // 가격 미정 → 가격 문의
     status: 'available',
     image: '/assets/img/products/culcasia-rotundifolia.jpg?v=1'
