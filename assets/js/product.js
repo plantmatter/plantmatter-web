@@ -2,7 +2,8 @@
    왼쪽 큰 사진 · 오른쪽 이름 · 학명 · 가격 · 수량 · 총 금액 · 장바구니에 담기 / 구매하기 · 제품 정보 (탬버린즈 · 무지개맨션 참고)
    장바구니에 담기는 assets/js/cart.js 가 처리합니다 ([data-cart-add] · data-qty = 고른 수량).
    내용은 assets/js/products.js 에서 읽습니다. 사진 여러 장은 products.js 에 images: ['…', '…'] 로 넣으면 차례로 보입니다.
-   설명 문구는 desc: { ko: '…', en: '…', ja: '…' } 로 넣으면 가격 아래에 보입니다. */
+   설명 문구는 desc: { ko: '…', en: '…', ja: '…' } 로 넣으면 가격 아래에 보입니다.
+   같은 속(屬) 식물: 학명 첫 단어(예: Ficus)가 같은 PLANT 식물이 2개 이상이면 설명 아래에 사진 줄로 모아 보임 (탬버린즈 참고 · 지금 식물은 테두리) */
 /* 제품 목록(products.js → Supabase)을 다 읽은 뒤 시작 */
 (window.PM_PRODUCTS_READY || Promise.resolve()).then(() => {
   const PM = window.PM;
@@ -20,6 +21,36 @@
   const CHEV = '<svg class="acc__chev" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>';
   const MINUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"/></svg>';
   const PLUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M8 3v10"/></svg>';
+
+  /* ---------- 같은 속 식물 줄 ---------- */
+  const genusOf = (x) => (!x || x.sub || S.groupOf(x) ? '' : String((x.sci || [])[0] || '').trim().split(/\s+/)[0]);
+  /* '피커스 푼타타' → ['피커스', '푼타타'] · 'フィカス・プンクタタ' → ['フィカス', 'プンクタタ'] (나눌 수 없으면 [이름, '']) */
+  const splitName = (x, lang) => {
+    const n = S.nameOf(x, lang);
+    const m = n.match(/^(\S+?)[\s・·]+(.+)$/u);
+    return m ? [m[1], m[2]] : [n, ''];
+  };
+  const siblingsHtml = (lang) => {
+    const genus = genusOf(p);
+    if (!genus) return '';
+    const list = (window.PM_PRODUCTS || []).filter((x) => x.status !== 'hidden' && genusOf(x) === genus);
+    if (list.length < 2) return '';
+    const local = splitName(p, lang)[0];
+    const label = lang === 'en' || local.toLowerCase() === genus.toLowerCase()
+      ? `<i>${esc(genus)}</i>` : `${esc(local)} <i>${esc(genus)}</i>`;
+    return `<nav class="pd-sib" aria-label="${esc(t('sameGenus', { genus: lang === 'en' ? genus : local }))}">
+          <p class="pd-sib__label">${label}<span>${list.length}</span></p>
+          <ul class="pd-sib__list">${list.map((x) => {
+            const here = x.id === p.id;
+            const [, rest] = splitName(x, lang);
+            const full = S.nameOf(x, lang);
+            return `<li><a class="pd-sib__item${here ? ' is-here' : ''}${x.status === 'soldout' ? ' is-sold' : ''}" href="/product/?id=${encodeURIComponent(x.id)}"${here ? ' aria-current="page"' : ''} title="${esc(full)}">
+              <span class="pd-sib__img">${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy">` : ''}</span>
+              <span class="pd-sib__name">${esc(rest || full)}</span>
+            </a></li>`;
+          }).join('')}</ul>
+        </nav>`;
+  };
 
   const buyHref = () => `/checkout/?id=${encodeURIComponent(p.id)}&qty=${qty}`;
   const pcs = (n) => t('pieces', { n });
@@ -68,6 +99,7 @@
         <p class="pd__price">${esc(p.price == null ? t('priceAsk') : won(p.price))}</p>
         ${p.exact ? `<p class="pd__exact"><span>${esc(t('exactShip'))}</span>${esc(t('exactShipText'))}</p>` : ''}
         ${desc ? `<p class="pd__desc">${esc(desc)}</p>` : ''}
+        ${siblingsHtml(lang)}
         ${fee > 0 ? `<dl class="pd__ship"><dt>${esc(t('shipFee'))}</dt><dd>${esc(won(fee))}${over != null ? ` (${esc(t('freeOver', { amount: won(over) }))})` : ''}</dd></dl>` : ''}
         ${canBuy ? `
         <div class="pd__opt">
@@ -103,6 +135,10 @@
         : `<a href="/plant/">PLANT</a>` + (cat ? `<span aria-hidden="true">/</span><a href="/plant/?c=${esc(cat.id)}">${esc(cat.name)}</a>` : ''))
       + `<span aria-hidden="true">/</span><span aria-current="page">${esc(name)}</span>`;
     if (canBuy) update();
+    /* 같은 속 줄이 길면 지금 식물이 보이게 옆으로 */
+    const sibList = main.querySelector('.pd-sib__list');
+    const sibHere = sibList && sibList.querySelector('.is-here');
+    if (sibHere && sibList.scrollWidth > sibList.clientWidth) sibList.scrollLeft = Math.max(0, sibHere.parentElement.offsetLeft - 24);
   };
 
   main.addEventListener('click', (e) => {
