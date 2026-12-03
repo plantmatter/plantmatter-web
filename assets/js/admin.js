@@ -212,8 +212,6 @@
       F.sp_rooted.value = sp.rooted || '';
       F.sp_min.value = (sp.size && sp.size.min) ?? '';
       F.sp_max.value = (sp.size && sp.size.max) ?? '';
-      F.sp_pot_w.value = (sp.pot && sp.pot.w) ?? '';
-      F.sp_pot_h.value = (sp.pot && sp.pot.h) ?? '';
     }
     showPreview(p && p.image);
     setEditor(true);
@@ -278,7 +276,7 @@
     const desc = {};
     ['ko', 'en', 'ja'].forEach((l) => { if (F[`desc_${l}`].value.trim()) desc[l] = F[`desc_${l}`].value.trim(); });
     /* 원산지 · 자생지 { ko, en, ja } (비운 언어는 빼고 · 모두 비면 null) */
-    /* 개체 정보 (증식지 · 증식 방식 · 판매 형태 · 발근 · 크기 · 화분) → specimen (빈 칸은 빼고 · 모두 비면 null) */
+    /* 개체 정보 (증식지 · 증식 방식 · 판매 형태 · 발근 · 크기) → specimen (빈 칸은 빼고 · 모두 비면 null) */
     const num = (v) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) && n > 0 && n < 1000 ? Math.round(n * 10) / 10 : null; };
     const specimen = {};
     const spPlace = {};
@@ -290,7 +288,6 @@
     if (num(F.sp_max.value) != null) size.max = num(F.sp_max.value);
     if (size.min != null && size.max != null && size.min > size.max) [size.min, size.max] = [size.max, size.min];
     if (Object.keys(size).length) specimen.size = size;
-    if (num(F.sp_pot_w.value) != null && num(F.sp_pot_h.value) != null) specimen.pot = { w: num(F.sp_pot_w.value), h: num(F.sp_pot_h.value) };
     const byLang = (k) => { const o = {}; ['ko', 'en', 'ja'].forEach((l) => { const v = F[`${k}_${l}`].value.trim(); if (v) o[l] = v.slice(0, 200); }); return Object.keys(o).length ? o : null; };
     const row = {
       id,

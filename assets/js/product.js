@@ -25,7 +25,7 @@
   const PLUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M8 3v10"/></svg>';
 
   /* ---------- 개체 정보 추가 줄 (스마트스토어 'PLANT MATTER SPECIMEN INFO.' 와 같은 내용) ----------
-     Supabase specimen = { place{ko,en,ja}, method, form, rooted, size{min,max} cm, pot{w,h} cm } (supabase/web14_plant_specimen.sql)
+     Supabase specimen = { place{ko,en,ja}, method, form, rooted, size{min,max} cm } (supabase/web14_plant_specimen.sql)
      없는 칸은 줄이 안 보임 · 문구는 i18n.js 의 sp… */
   const SP = { method: ['division', 'cutting', 'division_cutting', 'seed', 'tissue'], form: ['pot', 'bareroot', 'cutting'], rooted: ['rooted', 'rooting', 'unrooted'] };
   const cm = (n) => (Number.isFinite(Number(n)) && n !== '' && n != null ? String(Number(n)) : '');
@@ -37,14 +37,11 @@
     const a = cm(sp.size && sp.size.min);
     const b = cm(sp.size && sp.size.max);
     const range = a && b && a !== b ? t('spRange', { a, b }) : a || b;
-    const w = cm(sp.pot && sp.pot.w);
-    const h = cm(sp.pot && sp.pot.h);
     return row('spPlace', S.textOf(sp.place, lang))
       + row('spMethod', pick('method', 'spMethod'))
       + row('spForm', pick('form', 'spForm'))
       + row('spRooted', pick('rooted', 'spRooted'))
-      + row('spSize', range ? t('spSizeValue', { r: range }) : '', range ? ` <small class="acc__hint">${esc(t('spSizeNote'))}</small>` : '')
-      + row('spPotLabel', w && h ? t('spPot', { w, h }) : '');
+      + row('spSize', range ? t('spSizeValue', { r: range }) : '', range ? ` <small class="acc__hint">${esc(t('spSizeNote'))}</small>` : '');
   };
 
   /* ---------- 같은 속 식물 줄 ---------- */
