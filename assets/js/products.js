@@ -121,10 +121,10 @@ window.PM_PRODUCTS = [
     category: 'tropical',
     name: { ko: '비오피툼 덴드로이디스', en: 'Biophytum dendroides', ja: 'ビオフィツム・デンドロイデス' },
     sci: ['Biophytum dendroides', ''],
-    price: null,   // 가격 미정 → 가격 문의
-    stock: 1,
+    price: 200000,
+    stock: 0,   // 판매됨
     exact: true,
-    status: 'available',
+    status: 'soldout',
     image: '/assets/img/products/biophytum-dendroides.jpg?v=1'
   },
   {
