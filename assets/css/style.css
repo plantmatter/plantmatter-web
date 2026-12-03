@@ -736,8 +736,8 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .ev-state--now { border-color: #88a479; background: #88a479; color: #fff; }
 .ev-state--soon { color: var(--text); }
 .ev-state--past { color: var(--muted); }
-.ev__poster { margin: 0; background: #f4f4f2; }
-.ev__poster img { display: block; width: auto; max-width: 100%; height: auto; max-height: calc(100vh - var(--gnb-h) - 48px); margin: 0 auto; }
+.ev__poster { margin: 0; }
+.ev__poster img { display: block; width: 100%; height: auto; }   /* 행사 상세: 포스터를 왼쪽 칸 너비에 꽉 차게 크게 (회색 여백 없음) */
 .ev__poster--empty { aspect-ratio: 3 / 4; }
 .ev__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 13px; color: var(--muted); }
 .ev__sub { margin-top: 8px; }
