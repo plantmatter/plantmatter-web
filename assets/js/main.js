@@ -131,7 +131,7 @@
     const nq = norm(q);
     if (!nq) return [];
     return (window.PM_PRODUCTS || []).filter((p) =>
-      [p.id, ...Object.values(p.name || {}), (p.sci || []).join(' '), p.sub || '', p.code || '', ...Object.values(p.origin || {})].some((v) => norm(v).includes(nq)));
+      [p.id, ...Object.values(p.name || {}), (p.sci || []).join(' '), (p.sciName || []).join(' '), p.sub || '', p.code || '', ...Object.values(p.origin || {})].some((v) => norm(v).includes(nq)));
   };
   const showResults = (q, submitted = false) => {
     const query = q.trim();

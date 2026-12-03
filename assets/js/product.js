@@ -175,7 +175,7 @@
           <details class="acc__item">
             <summary>${esc(t(p.sub || col ? 'infoTitle' : 'specimenTitle'))}${CHEV}</summary>
             <dl class="acc__body">
-              <dt>${esc(t(p.sub ? 'modelLabel' : 'sciLabel'))}</dt><dd>${S.sciHtml(p)}</dd>
+              <dt>${esc(t(p.sub ? 'modelLabel' : 'sciLabel'))}</dt><dd>${S.sciNameHtml(p)}</dd>
               ${p.code && !p.sub ? `<dt>${esc(t('codeLabel'))}</dt><dd>${S.codeHtml(p)}</dd>` : ''}
               ${S.textOf(p.origin, lang) ? `<dt>${esc(t('originLabel'))}</dt><dd>${esc(S.textOf(p.origin, lang))}</dd>` : ''}
               ${S.textOf(p.habitat, lang) ? `<dt>${esc(t('habitatLabel'))}</dt><dd>${esc(S.textOf(p.habitat, lang))}</dd>` : ''}

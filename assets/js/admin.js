@@ -191,6 +191,8 @@
       F.where.value = p.category ? `category:${p.category}` : p.collab ? `collab:${p.collab}` : p.line ? `line:${p.line}` : p.matter ? `matter:${p.matter}` : F.where.options[0].value;
       F.sci_i.value = (p.sci && p.sci[0]) || '';
       F.sci_r.value = (p.sci && p.sci[1]) || '';
+      F.sn_i.value = (p.sci_name && p.sci_name[0]) || '';
+      F.sn_r.value = (p.sci_name && p.sci_name[1]) || '';
       F.sub.value = p.sub || '';
       F.code.value = p.code || '';
       F.price.value = p.price ?? '';
@@ -297,6 +299,7 @@
       matter: kind === 'matter' ? place : null,
       name: nm,
       sci: F.sci_i.value.trim() || F.sci_r.value.trim() ? [F.sci_i.value.trim(), F.sci_r.value.trim()] : null,
+      sci_name: F.sn_i.value.trim() || F.sn_r.value.trim() ? [F.sn_i.value.trim(), F.sn_r.value.trim()] : null,   // 학명 (비면 유통명 그대로)
       sub: F.sub.value.trim() || null,
       code: code || null,
       price: numOrNull(F.price.value),

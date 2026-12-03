@@ -31,6 +31,12 @@
   const isTest = () => /^test_/.test(config.clientKey);
   /* 이름 아래 둘째 줄: 식물은 학명(앞부분 이탤릭), 협업 제품은 sub (예: BOWL LONG - 4)
      계통 코드(예: LA0515-05)는 여기 붙이지 않고 식물 상세 › 개체 정보를 펼쳤을 때만 보임 (codeHtml) */
+  /* 학명 (식물 상세 › 개체 정보): sciName [이탤릭, 나머지(명명자 등)] — 없으면 유통명(sci) 그대로 (supabase/web15_sci_name.sql) */
+  const sciNameHtml = (p) => {
+    if (p.sub || !(p.sciName && (p.sciName[0] || p.sciName[1]))) return sciHtml(p);
+    const [italic = '', rest = ''] = p.sciName;
+    return `<i>${esc(italic)}</i>${rest ? ' ' + esc(rest) : ''}`;
+  };
   const codeHtml = (p) => (p && p.code ? `<span class="sci-code">${esc(p.code)}</span>` : '');
   const sciHtml = (p) => {
     if (p.sub) return esc(p.sub);
@@ -85,5 +91,5 @@
   const saveOrder = (o) => { try { sessionStorage.setItem(ORDER_KEY, JSON.stringify(o)); } catch (e) {} };
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
-  window.PM_SHOP = { config, esc, won, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, isTest, sciHtml, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder };
+  window.PM_SHOP = { config, esc, won, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, isTest, sciHtml, sciNameHtml, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder };
 })();
