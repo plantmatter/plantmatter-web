@@ -300,6 +300,8 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .acc__body dt { color: var(--muted); }
 .acc__body dd { margin: 0; }
 .acc__body a { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.acc__hint { margin-left: 6px; font-size: 12px; color: var(--muted); }   /* 판매 크기 옆 '줄기 길이 기준' */
+.acc__text { margin: 0 0 20px; font-size: 13px; line-height: 1.85; color: var(--mid); }   /* 구매 전 참고 사항 */
 .pd-crumb { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 44px var(--side); border-top: 1px solid var(--line); font-size: 13px; letter-spacing: .02em; color: var(--muted); }
 .pd-crumb a:hover, .pd-crumb [aria-current] { color: var(--text); }
 .pd-none { grid-column: 1 / -1; padding: 140px var(--side); text-align: center; }

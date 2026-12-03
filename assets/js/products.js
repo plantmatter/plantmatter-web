@@ -37,6 +37,7 @@ window.PM_PRODUCTS = [
     code: 'LA0515-05',   // 계통 코드 (일본 LIFE+aq 채집 편 · supabase/web12_product_code.sql)
     origin: { ko: '인도네시아 보르네오섬, 중앙칼리만탄 무룽 라야', en: 'Murung Raya, Central Kalimantan, Borneo, Indonesia', ja: 'インドネシア・ボルネオ島、中部カリマンタン州ムルン・ラヤ' },
     habitat: { ko: '해발 1,400m 내외의 고산 지대 운무림', en: 'Montane cloud forest at around 1,400 m above sea level', ja: '標高1,400m前後の高地の雲霧林' },
+    specimen: { place: { ko: '대한민국 / 책방의 게코', en: 'South Korea / Gecko in the Library', ja: '韓国 / Gecko in the Library' }, method: 'division_cutting', form: 'pot', rooted: 'rooted', size: { min: 5, max: 8 }, pot: { w: 4.8, h: 6.4 } },
     price: 22000,
     status: 'available',
     image: '/assets/img/products/ficus-murung-raya.jpg?v=3'
@@ -131,6 +132,7 @@ window.PM_PRODUCTS = [
     if (r.code) p.code = r.code;
     if (r.origin) p.origin = r.origin;     // 원산지 { ko, en, ja } (web13)
     if (r.habitat) p.habitat = r.habitat;  // 자생지 { ko, en, ja }
+    if (r.specimen) p.specimen = r.specimen;   // 증식지 · 증식 방식 · 판매 형태 · 발근 · 크기 · 화분 (web14)
     if (r.stock != null) p.stock = r.stock;
     if (r.exact) p.exact = true;
     if (r.plain) p.plain = true;

@@ -24,6 +24,29 @@
   const MINUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"/></svg>';
   const PLUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M8 3v10"/></svg>';
 
+  /* ---------- 개체 정보 추가 줄 (스마트스토어 'PLANT MATTER SPECIMEN INFO.' 와 같은 내용) ----------
+     Supabase specimen = { place{ko,en,ja}, method, form, rooted, size{min,max} cm, pot{w,h} cm } (supabase/web14_plant_specimen.sql)
+     없는 칸은 줄이 안 보임 · 문구는 i18n.js 의 sp… */
+  const SP = { method: ['division', 'cutting', 'division_cutting', 'seed', 'tissue'], form: ['pot', 'bareroot', 'cutting'], rooted: ['rooted', 'rooting', 'unrooted'] };
+  const cm = (n) => (Number.isFinite(Number(n)) && n !== '' && n != null ? String(Number(n)) : '');
+  const specimenRows = (lang) => {
+    const sp = p.specimen;
+    if (!sp || p.sub) return '';
+    const row = (label, value, extra = '') => (value ? `<dt>${esc(t(label))}</dt><dd>${esc(value)}${extra}</dd>` : '');
+    const pick = (k, key) => (SP[k].includes(sp[k]) ? t(`${key}_${sp[k]}`) : '');
+    const a = cm(sp.size && sp.size.min);
+    const b = cm(sp.size && sp.size.max);
+    const range = a && b && a !== b ? t('spRange', { a, b }) : a || b;
+    const w = cm(sp.pot && sp.pot.w);
+    const h = cm(sp.pot && sp.pot.h);
+    return row('spPlace', S.textOf(sp.place, lang))
+      + row('spMethod', pick('method', 'spMethod'))
+      + row('spForm', pick('form', 'spForm'))
+      + row('spRooted', pick('rooted', 'spRooted'))
+      + row('spSize', range ? t('spSizeValue', { r: range }) : '', range ? ` <small class="acc__hint">${esc(t('spSizeNote'))}</small>` : '')
+      + row('spPotLabel', w && h ? t('spPot', { w, h }) : '');
+  };
+
   /* ---------- 같은 속 식물 줄 ---------- */
   const genusOf = (x) => (!x || x.sub || S.groupOf(x) ? '' : String((x.sci || [])[0] || '').trim().split(/\s+/)[0]);
   /* '피커스 푼타타' → ['피커스', '푼타타'] · 'フィカス・プンクタタ' → ['フィカス', 'プンクタタ'] (나눌 수 없으면 [이름, '']) */
@@ -132,10 +155,15 @@
               ${p.code && !p.sub ? `<dt>${esc(t('codeLabel'))}</dt><dd>${S.codeHtml(p)}</dd>` : ''}
               ${S.textOf(p.origin, lang) ? `<dt>${esc(t('originLabel'))}</dt><dd>${esc(S.textOf(p.origin, lang))}</dd>` : ''}
               ${S.textOf(p.habitat, lang) ? `<dt>${esc(t('habitatLabel'))}</dt><dd>${esc(S.textOf(p.habitat, lang))}</dd>` : ''}
+              ${specimenRows(lang)}
               ${cat ? `<dt>${esc(t('catLabel'))}</dt><dd><a href="/plant/?c=${esc(cat.id)}">${esc(cat.name)}</a></dd>` : ''}
               ${col ? `<dt>${esc(col.section === 'COLLAB' ? t('collabLabel') : col.section)}</dt><dd><a href="${col.base}?c=${esc(col.id)}">${esc(col.name)}</a></dd>` : ''}
             </dl>
           </details>
+          ${p.sub || col ? '' : `<details class="acc__item">
+            <summary>${esc(t('buyNoteTitle'))}${CHEV}</summary>
+            <p class="acc__text">${esc(t('buyNote'))}</p>
+          </details>`}
         </div>
       </div></div>`;
 
