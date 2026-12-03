@@ -88,7 +88,7 @@ window.PM_PRODUCTS = [
     name: { ko: '비오피툼 에스키노메니폴리아 #1', en: 'Biophytum aeschynomenifolia #1', ja: 'ビオフィツム・エスキノメニフォリア #1' },
     sci: ['Biophytum aeschynomenifolia', ''],
     price: 100000,
-    stock: 1,
+    stock: 0,   // 스마트스토어에서 판매됨
     exact: true,
     status: 'soldout',
     image: '/assets/img/products/biophytum-aeschynomenifolia-1.jpg?v=2'
@@ -99,7 +99,7 @@ window.PM_PRODUCTS = [
     name: { ko: '비오피툼 에스키노메니폴리아 #2', en: 'Biophytum aeschynomenifolia #2', ja: 'ビオフィツム・エスキノメニフォリア #2' },
     sci: ['Biophytum aeschynomenifolia', ''],
     price: 150000,
-    stock: 1,
+    stock: 0,   // 스마트스토어에서 판매됨
     exact: true,
     status: 'soldout',
     image: '/assets/img/products/biophytum-aeschynomenifolia-2.jpg?v=2'
