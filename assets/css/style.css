@@ -241,7 +241,6 @@ button, input, select { font: inherit; color: inherit; }
 .pd-sib { margin-top: 28px; }
 .pd-sib__label { margin: 0 0 12px; font-size: 13px; color: var(--mid); }
 .pd-sib__label i { font-style: italic; color: var(--muted); }
-.pd-sib__label span { margin-left: 8px; font-size: 12px; color: var(--muted); }
 .pd-sib__list { position: relative; display: flex; gap: 8px; margin: 0; padding: 0 0 4px; list-style: none; overflow-x: auto; scrollbar-width: none; }
 .pd-sib__list::-webkit-scrollbar { display: none; }
 .pd-sib__list li { flex: 0 0 auto; }
@@ -253,6 +252,22 @@ button, input, select { font: inherit; color: inherit; }
 .pd-sib__item.is-here .pd-sib__img { border-color: var(--text); }
 .pd-sib__item.is-here .pd-sib__name { color: var(--text); }
 .pd-sib__item.is-sold .pd-sib__img img { opacity: .45; }
+/* 같은 속 식물로 넘어갈 때 (product.js) — 나가는 쪽은 누른 반대쪽으로, 새 것은 누른 쪽에서 들어옴 · --pd-dir: 1(오른쪽 식물) / -1(왼쪽 식물) */
+.page-pd :is(.pd__media, .pd__name, .pd__sci, .pd__price, .pd__exact, .pd__desc) { transition: opacity .34s var(--ease), transform .48s var(--ease); }
+.page-pd .pd__name { transition-delay: .03s; }
+.page-pd .pd__sci { transition-delay: .06s; }
+.page-pd .pd__price { transition-delay: .09s; }
+.page-pd :is(.pd__exact, .pd__desc) { transition-delay: .12s; }
+.page-pd .is-leaving :is(.pd__media, .pd__name, .pd__sci, .pd__price, .pd__exact, .pd__desc) {
+  opacity: 0; transform: translateX(calc(var(--pd-dir, 1) * -28px)); transition-duration: .2s; transition-timing-function: ease-in; transition-delay: 0s;
+}
+.page-pd .is-entering :is(.pd__media, .pd__name, .pd__sci, .pd__price, .pd__exact, .pd__desc) { opacity: 0; transform: translateX(calc(var(--pd-dir, 1) * 28px)); transition: none; }
+.page-pd .is-leaving .pd__media { transform: translateX(calc(var(--pd-dir, 1) * -40px)); }
+.page-pd .is-entering .pd__media { transform: translateX(calc(var(--pd-dir, 1) * 40px)); }
+.page-pd .is-leaving :is(.pd__opt, .pd__total) { opacity: .4; transition: opacity .2s; }
+@media (prefers-reduced-motion: reduce) {
+  .page-pd :is(.pd__media, .pd__name, .pd__sci, .pd__price, .pd__exact, .pd__desc) { transition: none; }
+}
 .pd-sib + .pd__cta { margin-top: 32px; }
 .pd__opt { display: flex; align-items: center; justify-content: space-between; margin-top: 36px; padding: 16px 0; border-top: 1px solid var(--line); }
 .pd__opt-label { font-size: 13px; color: var(--mid); }

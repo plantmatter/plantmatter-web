@@ -3,7 +3,8 @@
    장바구니에 담기는 assets/js/cart.js 가 처리합니다 ([data-cart-add] · data-qty = 고른 수량).
    내용은 assets/js/products.js 에서 읽습니다. 사진 여러 장은 products.js 에 images: ['…', '…'] 로 넣으면 차례로 보입니다.
    설명 문구는 desc: { ko: '…', en: '…', ja: '…' } 로 넣으면 가격 아래에 보입니다.
-   같은 속(屬) 식물: 학명 첫 단어(예: Ficus)가 같은 PLANT 식물이 2개 이상이면 설명 아래에 사진 줄로 모아 보임 (탬버린즈 참고 · 지금 식물은 테두리) */
+   같은 속(屬) 식물: 학명 첫 단어(예: Ficus)가 같은 PLANT 식물이 2개 이상이면 설명 아래에 사진 줄로 모아 보임 (탬버린즈 참고 · 지금 식물은 테두리)
+   줄에서 다른 식물을 누르면 새로고침 없이 사진 · 이름 · 가격이 옆으로 밀리며 바뀜 (주소도 바뀌어 뒤로 가기 됨 · 움직임 줄이기 설정이면 바로 바뀜) */
 /* 제품 목록(products.js → Supabase)을 다 읽은 뒤 시작 */
 (window.PM_PRODUCTS_READY || Promise.resolve()).then(() => {
   const PM = window.PM;
@@ -14,8 +15,8 @@
 
   const main = document.querySelector('[data-product]');
   const crumb = document.querySelector('[data-pd-crumb]');
-  const p = S.find(new URLSearchParams(location.search).get('id'));
-  const max = S.maxQty(p);
+  let p = S.find(new URLSearchParams(location.search).get('id'));
+  let max = S.maxQty(p);
   let qty = 1;
 
   const CHEV = '<svg class="acc__chev" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>';
@@ -30,16 +31,20 @@
     const m = n.match(/^(\S+?)[\s・·]+(.+)$/u);
     return m ? [m[1], m[2]] : [n, ''];
   };
+  const siblingsOf = (x) => {
+    const genus = genusOf(x);
+    const list = genus ? (window.PM_PRODUCTS || []).filter((y) => y.status !== 'hidden' && genusOf(y) === genus) : [];
+    return list.length < 2 ? [] : list;
+  };
   const siblingsHtml = (lang) => {
     const genus = genusOf(p);
-    if (!genus) return '';
-    const list = (window.PM_PRODUCTS || []).filter((x) => x.status !== 'hidden' && genusOf(x) === genus);
-    if (list.length < 2) return '';
+    const list = siblingsOf(p);
+    if (!list.length) return '';
     const local = splitName(p, lang)[0];
     const label = lang === 'en' || local.toLowerCase() === genus.toLowerCase()
       ? `<i>${esc(genus)}</i>` : `${esc(local)} <i>${esc(genus)}</i>`;
     return `<nav class="pd-sib" aria-label="${esc(t('sameGenus', { genus: lang === 'en' ? genus : local }))}">
-          <p class="pd-sib__label">${label}<span>${list.length}</span></p>
+          <p class="pd-sib__label">${label}</p>
           <ul class="pd-sib__list">${list.map((x) => {
             const here = x.id === p.id;
             const [, rest] = splitName(x, lang);
@@ -168,6 +173,73 @@
     if (e.key === 'Enter' && e.target.matches('input[data-qty-field]')) e.target.blur();
   });
 
+  /* ---------- 같은 속 식물로 넘어가기 (새로고침 없이) ----------
+     나가는 사진 · 글은 누른 쪽 반대로 밀리며 사라지고, 새 사진 · 글이 누른 쪽에서 들어옴 (assets/css/style.css 의 .is-leaving · .is-entering)
+     사진 줄은 그대로 두고 테두리만 옮김 · 줄이 화면에서 같은 자리에 있도록 스크롤을 맞춤 */
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const firstImage = (x) => ((x.images && x.images[0]) || x.image || '');
+  const preload = (src) => new Promise((done) => {
+    if (!src) { done(); return; }
+    const im = new Image();
+    im.onload = im.onerror = () => done();
+    im.src = src;
+    setTimeout(done, 700);   // 느린 연결이면 기다리지 않음
+  });
+  let swapping = false;
+  const swapTo = async (id, push) => {
+    const next = S.find(id);
+    if (!next || !p || next.id === p.id || swapping) return;
+    swapping = true;
+    const order = siblingsOf(p).map((x) => x.id);
+    const dir = order.indexOf(next.id) < order.indexOf(p.id) ? -1 : 1;   // 왼쪽 식물이면 -1
+    const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const oldRow = main.querySelector('.pd-sib');
+    const rowTop = oldRow ? oldRow.getBoundingClientRect().top : null;
+    main.style.setProperty('--pd-dir', String(dir));
+    if (animate) {
+      main.classList.add('is-leaving');
+      await Promise.all([wait(230), preload(firstImage(next))]);
+    }
+    p = next;
+    max = S.maxQty(p);
+    qty = 1;
+    if (push) history.pushState({ pmProduct: p.id }, '', `/product/?id=${encodeURIComponent(p.id)}`);
+    main.classList.remove('is-leaving');
+    if (animate) main.classList.add('is-entering');
+    render();
+    /* 사진 줄은 원래 것을 다시 끼움 (사진이 다시 그려지며 깜빡이지 않게) → 테두리만 옮겨감 */
+    const newRow = main.querySelector('.pd-sib');
+    if (oldRow && newRow && oldRow.querySelectorAll('.pd-sib__item').length === newRow.querySelectorAll('.pd-sib__item').length) {
+      newRow.replaceWith(oldRow);
+      oldRow.querySelectorAll('.pd-sib__item').forEach((a) => {
+        const here = new URLSearchParams(a.search).get('id') === p.id;
+        a.classList.toggle('is-here', here);
+        if (here) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      });
+    }
+    const row = main.querySelector('.pd-sib');
+    if (row && rowTop != null) window.scrollBy(0, row.getBoundingClientRect().top - rowTop);
+    if (animate) {
+      void main.offsetWidth;   // 들어오기 전 자리를 먼저 그린 다음
+      main.classList.remove('is-entering');
+      await wait(420);
+    }
+    swapping = false;
+  };
+  main.addEventListener('click', (e) => {
+    const a = e.target.closest('.pd-sib__item');
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (a.classList.contains('is-here')) return;
+    swapTo(new URLSearchParams(a.search).get('id'), true);
+  });
+  window.addEventListener('popstate', () => {
+    const id = new URLSearchParams(location.search).get('id');
+    if (p && id && id !== p.id) swapTo(id, false);
+  });
+
   PM.onLang(render);
   render();
+  /* 같은 속 식물 사진을 미리 받아 둠 (넘어갈 때 빈 화면 없이) */
+  if (p) setTimeout(() => siblingsOf(p).forEach((x) => { if (x.id !== p.id) preload(firstImage(x)); }), 1200);
 });
