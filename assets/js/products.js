@@ -90,8 +90,8 @@ window.PM_PRODUCTS = [
     price: 100000,
     stock: 1,
     exact: true,
-    status: 'available',
-    image: '/assets/img/products/biophytum-aeschynomenifolia-1.jpg?v=1'
+    status: 'soldout',
+    image: '/assets/img/products/biophytum-aeschynomenifolia-1.jpg?v=2'
   },
   {
     id: 'biophytum-aeschynomenifolia-2',
@@ -101,8 +101,8 @@ window.PM_PRODUCTS = [
     price: 150000,
     stock: 1,
     exact: true,
-    status: 'available',
-    image: '/assets/img/products/biophytum-aeschynomenifolia-2.jpg?v=1'
+    status: 'soldout',
+    image: '/assets/img/products/biophytum-aeschynomenifolia-2.jpg?v=2'
   },
   {
     id: 'biophytum-aeschynomenifolia-3',
@@ -113,7 +113,7 @@ window.PM_PRODUCTS = [
     stock: 1,
     exact: true,
     status: 'available',
-    image: '/assets/img/products/biophytum-aeschynomenifolia-3.jpg?v=1'
+    image: '/assets/img/products/biophytum-aeschynomenifolia-3.jpg?v=2'
   },
   /* ───── COLLABORATION · THICHI YUIITSUMUNI — 협업 화분 (식물이 아니라 PLANT 목록에는 나오지 않음) ───── */
   {
