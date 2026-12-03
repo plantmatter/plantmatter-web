@@ -252,9 +252,18 @@ button, input, select { font: inherit; color: inherit; }
 .pd-sib__item:hover .pd-sib__img { border-color: #c8c8c8; }
 .pd-sib__item.is-here .pd-sib__img { border-color: var(--text); }
 .pd-sib__item.is-here .pd-sib__name { color: var(--text); }
-.pd-sib__tag { display: block; margin-top: 1px; font-size: 11px; line-height: 1.4; color: var(--muted); }   /* 개체 번호 (#1) */
-.pd-sib__item.is-here .pd-sib__tag { color: var(--text); }
 .pd-sib__item.is-sold .pd-sib__img img { opacity: .45; }
+/* 개체 고르기 단추 (#1 · #2 · #3 — 탬버린즈 사이즈 단추처럼) */
+.pd-pick { margin-top: 28px; }
+.pd-sib + .pd-pick { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
+.pd-pick__label { margin: 0 0 12px; font-size: 13px; color: var(--mid); }
+.pd-pick__list { display: flex; flex-wrap: wrap; gap: 8px; }
+.pd-pick__opt { display: inline-flex; align-items: center; justify-content: center; min-width: 96px; height: 42px; padding: 0 20px; border: 1px solid #dcdcdc; border-radius: 999px; font-size: 13px; letter-spacing: .02em; color: var(--mid); transition: border-color .2s, color .2s; }
+.pd-pick__opt:hover { border-color: #b5b5b5; }
+.pd-pick__opt.is-here { border-color: var(--text); color: var(--text); }
+.pd-pick__opt.is-sold { color: #b8b8b8; text-decoration: line-through; text-decoration-thickness: 1px; }
+.pd-pick__opt.is-sold.is-here { color: var(--muted); }
+.pd-pick + .pd__cta { margin-top: 32px; }
 /* 같은 속 식물로 넘어갈 때 (product.js) — 나가는 쪽은 누른 반대쪽으로, 새 것은 누른 쪽에서 들어옴 · --pd-dir: 1(오른쪽 식물) / -1(왼쪽 식물) */
 .page-pd :is(.pd__media, .pd__name, .pd__sci, .pd__price, .pd__exact, .pd__desc) { transition: opacity .34s var(--ease), transform .48s var(--ease); }
 .page-pd .pd__name { transition-delay: .03s; }

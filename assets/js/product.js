@@ -3,7 +3,8 @@
    장바구니에 담기는 assets/js/cart.js 가 처리합니다 ([data-cart-add] · data-qty = 고른 수량).
    내용은 assets/js/products.js 에서 읽습니다. 사진 여러 장은 products.js 에 images: ['…', '…'] 로 넣으면 차례로 보입니다.
    설명 문구는 desc: { ko: '…', en: '…', ja: '…' } 로 넣으면 가격 아래에 보입니다.
-   같은 속(屬) 식물: 학명 첫 단어(예: Ficus)가 같은 PLANT 식물이 2개 이상이면 설명 아래에 사진 줄로 모아 보임 (탬버린즈 참고 · 지금 식물은 테두리)
+   같은 속(屬) 식물: 학명 첫 단어(예: Ficus)가 같은 PLANT 식물의 종마다 사진 한 칸씩 줄로 (탬버린즈 참고 · 지금 종은 테두리),
+   같은 종의 여러 개체(#1 · #2 · #3)는 그 아래 '개체' 단추로 고름 (탬버린즈 사이즈 단추처럼)
    이름 아래 둘째 줄은 학명만. 계통 코드 · 원산지 · 자생지는 '개체 정보'를 펼쳤을 때만 보임 (Supabase code · origin · habitat)
    줄에서 다른 식물을 누르면 새로고침 없이 사진 · 이름 · 가격이 옆으로 밀리며 바뀜 (주소도 바뀌어 뒤로 가기 됨 · 움직임 줄이기 설정이면 바로 바뀜) */
 /* 제품 목록(products.js → Supabase)을 다 읽은 뒤 시작 */
@@ -44,8 +45,11 @@
       + row('spSize', range ? t('spSizeValue', { r: range }) : '', range ? ` <small class="acc__hint">${esc(t('spSizeNote'))}</small>` : '');
   };
 
-  /* ---------- 같은 속 식물 줄 ---------- */
+  /* ---------- 같은 속 식물 줄 + 개체 고르기 (탬버린즈의 향 사진 줄 + 사이즈 단추처럼) ----------
+     사진 줄: 같은 속 안의 '종'마다 한 칸 (예: 비오피툼 › 에스키노메니폴리아 · 덴드로이디스) — 종이 2개 이상일 때만
+     개체 단추: 지금 종에 개체가 여러 개(#1 · #2 · #3)면 줄 아래에 단추로 — 품절 개체는 흐리게 줄 그어 보임(눌러서 볼 수는 있음) */
   const genusOf = (x) => (!x || x.sub || S.groupOf(x) ? '' : String((x.sci || [])[0] || '').trim().split(/\s+/)[0]);
+  const speciesOf = (x) => (x.sci || []).join(' ').trim().toLowerCase();
   /* '피커스 푼타타' → ['피커스', '푼타타'] · 'フィカス・プンクタタ' → ['フィカス', 'プンクタタ'] (나눌 수 없으면 [이름, '']) */
   const splitName = (x, lang) => {
     const n = S.nameOf(x, lang);
@@ -57,36 +61,48 @@
     const list = genus ? (window.PM_PRODUCTS || []).filter((y) => y.status !== 'hidden' && genusOf(y) === genus) : [];
     return list.length < 2 ? [] : list;
   };
-  /* 사진 줄 이름 한 칸: 끝의 개체 번호(#1)는 아랫줄로 따로 → 긴 종명이 잘려도 번호는 보임 */
-  const sibName = (text) => {
-    const m = String(text).match(/^(.*?)\s*(#\S+)$/);
-    if (!m || !m[1]) return `<span class="pd-sib__name">${esc(text)}</span>`;
-    return `<span class="pd-sib__name">${esc(m[1])}</span><span class="pd-sib__tag">${esc(m[2])}</span>`;
+  const tagOf = (x, lang) => { const m = S.nameOf(x, lang).match(/\s*(#\S+)$/); return m ? m[1] : ''; };
+  const speciesName = (x, lang) => { const rest = splitName(x, lang)[1] || S.nameOf(x, lang); return rest.replace(/\s*#\S+$/, '') || rest; };
+  const groupsOf = (list) => {
+    const by = new Map();
+    list.forEach((x) => { const k = speciesOf(x); if (!by.has(k)) by.set(k, []); by.get(k).push(x); });
+    return [...by.values()];
   };
+  const leadOf = (g) => g.find((x) => x.status !== 'soldout') || g[0];   // 줄 사진 · 누르면 갈 개체: 판매 중인 첫 개체
   const siblingsHtml = (lang) => {
-    const genus = genusOf(p);
     const list = siblingsOf(p);
     if (!list.length) return '';
-    const local = splitName(p, lang)[0];
-    /* 사진 줄 이름: 속명은 빼고, 모두 같은 종이면 그 종명도 빼서 차이만 (예: '에스키노메니폴리아 #1' → '#1') */
-    const rests = list.map((x) => (splitName(x, lang)[1] || S.nameOf(x, lang)).split(/\s+/));
-    let same = 0;
-    while (rests.every((w) => w.length > same + 1 && w[same] === rests[0][same])) same += 1;
-    const short = new Map(list.map((x, i) => [x.id, rests[i].slice(same).join(' ')]));
-    const label = lang === 'en' || local.toLowerCase() === genus.toLowerCase()
-      ? `<i>${esc(genus)}</i>` : `${esc(local)} <i>${esc(genus)}</i>`;
-    return `<nav class="pd-sib" aria-label="${esc(t('sameGenus', { genus: lang === 'en' ? genus : local }))}">
+    const genus = genusOf(p);
+    const groups = groupsOf(list);
+    const mine = groups.find((g) => g.some((x) => x.id === p.id)) || [p];
+    let html = '';
+    if (groups.length > 1) {
+      const local = splitName(p, lang)[0];
+      const label = lang === 'en' || local.toLowerCase() === genus.toLowerCase()
+        ? `<i>${esc(genus)}</i>` : `${esc(local)} <i>${esc(genus)}</i>`;
+      html += `<nav class="pd-sib" aria-label="${esc(t('sameGenus', { genus: lang === 'en' ? genus : local }))}">
           <p class="pd-sib__label">${label}</p>
-          <ul class="pd-sib__list">${list.map((x) => {
-            const here = x.id === p.id;
-            const full = S.nameOf(x, lang);
-            const rest = short.get(x.id);
-            return `<li><a class="pd-sib__item${here ? ' is-here' : ''}${x.status === 'soldout' ? ' is-sold' : ''}" href="/product/?id=${encodeURIComponent(x.id)}"${here ? ' aria-current="page"' : ''} title="${esc(full)}">
-              <span class="pd-sib__img">${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy">` : ''}</span>
-              ${sibName(rest || full)}
+          <ul class="pd-sib__list">${groups.map((g) => {
+            const here = g === mine;
+            const lead = leadOf(g);
+            return `<li><a class="pd-sib__item${here ? ' is-here' : ''}${g.every((x) => x.status === 'soldout') ? ' is-sold' : ''}" href="/product/?id=${encodeURIComponent(lead.id)}" data-species="${esc(speciesOf(lead))}"${here ? ' aria-current="true"' : ''} title="${esc(speciesName(lead, lang))}">
+              <span class="pd-sib__img">${lead.image ? `<img src="${esc(lead.image)}" alt="" loading="lazy">` : ''}</span>
+              <span class="pd-sib__name">${esc(speciesName(lead, lang))}</span>
             </a></li>`;
           }).join('')}</ul>
         </nav>`;
+    }
+    if (mine.length > 1) {
+      html += `<div class="pd-pick" role="group" aria-label="${esc(t('pickSpecimen'))}">
+          <p class="pd-pick__label">${esc(t('pickSpecimen'))}</p>
+          <div class="pd-pick__list">${mine.map((x) => {
+            const here = x.id === p.id;
+            const sold = x.status === 'soldout';
+            return `<a class="pd-pick__opt${here ? ' is-here' : ''}${sold ? ' is-sold' : ''}" href="/product/?id=${encodeURIComponent(x.id)}"${here ? ' aria-current="page"' : ''} title="${esc(S.nameOf(x, lang))}${sold ? ` · ${esc(t('soldOut'))}` : ''}">${esc(tagOf(x, lang) || speciesName(x, lang))}</a>`;
+          }).join('')}</div>
+        </div>`;
+    }
+    return html;
   };
 
   const buyHref = () => `/checkout/?id=${encodeURIComponent(p.id)}&qty=${qty}`;
@@ -234,7 +250,8 @@
     const dir = order.indexOf(next.id) < order.indexOf(p.id) ? -1 : 1;   // 왼쪽 식물이면 -1
     const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const oldRow = main.querySelector('.pd-sib');
-    const rowTop = oldRow ? oldRow.getBoundingClientRect().top : null;
+    const anchor = oldRow || main.querySelector('.pd-pick');   // 이 줄이 화면에서 같은 자리에 머물게
+    const rowTop = anchor ? anchor.getBoundingClientRect().top : null;
     main.style.setProperty('--pd-dir', String(dir));
     if (animate) {
       main.classList.add('is-leaving');
@@ -247,17 +264,18 @@
     main.classList.remove('is-leaving');
     if (animate) main.classList.add('is-entering');
     render();
-    /* 사진 줄은 원래 것을 다시 끼움 (사진이 다시 그려지며 깜빡이지 않게) → 테두리만 옮겨감 */
+    /* 사진 줄은 원래 것을 다시 끼움 (사진이 다시 그려지며 깜빡이지 않게) → 테두리만 옮겨감 · 개체 단추는 새로 */
     const newRow = main.querySelector('.pd-sib');
-    if (oldRow && newRow && oldRow.querySelectorAll('.pd-sib__item').length === newRow.querySelectorAll('.pd-sib__item').length) {
+    const sameRow = (x, y) => [...x.querySelectorAll('.pd-sib__item')].map((a) => a.dataset.species).join('|') === [...y.querySelectorAll('.pd-sib__item')].map((a) => a.dataset.species).join('|');
+    if (oldRow && newRow && sameRow(oldRow, newRow)) {
       newRow.replaceWith(oldRow);
       oldRow.querySelectorAll('.pd-sib__item').forEach((a) => {
-        const here = new URLSearchParams(a.search).get('id') === p.id;
+        const here = a.dataset.species === speciesOf(p);
         a.classList.toggle('is-here', here);
-        if (here) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+        if (here) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
       });
     }
-    const row = main.querySelector('.pd-sib');
+    const row = main.querySelector(oldRow ? '.pd-sib' : '.pd-pick');
     if (row && rowTop != null) window.scrollBy(0, row.getBoundingClientRect().top - rowTop);
     if (animate) {
       void main.offsetWidth;   // 들어오기 전 자리를 먼저 그린 다음
@@ -267,7 +285,7 @@
     swapping = false;
   };
   main.addEventListener('click', (e) => {
-    const a = e.target.closest('.pd-sib__item');
+    const a = e.target.closest('.pd-sib__item, .pd-pick__opt');
     if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     if (a.classList.contains('is-here')) return;
