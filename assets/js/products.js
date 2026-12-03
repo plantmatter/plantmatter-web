@@ -82,6 +82,39 @@ window.PM_PRODUCTS = [
     exact: true,
     image: '/assets/img/products/specklinia-grobyi-2.jpg?v=2'
   },
+  {
+    id: 'biophytum-aeschynomenifolia-1',
+    category: 'tropical',
+    name: { ko: '비오피툼 에스키노메니폴리아 #1', en: 'Biophytum aeschynomenifolia #1', ja: 'ビオフィツム・エスキノメニフォリア #1' },
+    sci: ['Biophytum aeschynomenifolia', ''],
+    price: 100000,
+    stock: 1,
+    exact: true,
+    status: 'available',
+    image: '/assets/img/products/biophytum-aeschynomenifolia-1.jpg?v=1'
+  },
+  {
+    id: 'biophytum-aeschynomenifolia-2',
+    category: 'tropical',
+    name: { ko: '비오피툼 에스키노메니폴리아 #2', en: 'Biophytum aeschynomenifolia #2', ja: 'ビオフィツム・エスキノメニフォリア #2' },
+    sci: ['Biophytum aeschynomenifolia', ''],
+    price: 150000,
+    stock: 1,
+    exact: true,
+    status: 'available',
+    image: '/assets/img/products/biophytum-aeschynomenifolia-2.jpg?v=1'
+  },
+  {
+    id: 'biophytum-aeschynomenifolia-3',
+    category: 'tropical',
+    name: { ko: '비오피툼 에스키노메니폴리아 #3', en: 'Biophytum aeschynomenifolia #3', ja: 'ビオフィツム・エスキノメニフォリア #3' },
+    sci: ['Biophytum aeschynomenifolia', ''],
+    price: 200000,
+    stock: 1,
+    exact: true,
+    status: 'available',
+    image: '/assets/img/products/biophytum-aeschynomenifolia-3.jpg?v=1'
+  },
   /* ───── COLLABORATION · THICHI YUIITSUMUNI — 협업 화분 (식물이 아니라 PLANT 목록에는 나오지 않음) ───── */
   {
     id: 'thichi-bucotsu-bowl-long-4',

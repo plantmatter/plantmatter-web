@@ -62,14 +62,19 @@
     const list = siblingsOf(p);
     if (!list.length) return '';
     const local = splitName(p, lang)[0];
+    /* 사진 줄 이름: 속명은 빼고, 모두 같은 종이면 그 종명도 빼서 차이만 (예: '에스키노메니폴리아 #1' → '#1') */
+    const rests = list.map((x) => (splitName(x, lang)[1] || S.nameOf(x, lang)).split(/\s+/));
+    let same = 0;
+    while (rests.every((w) => w.length > same + 1 && w[same] === rests[0][same])) same += 1;
+    const short = new Map(list.map((x, i) => [x.id, rests[i].slice(same).join(' ')]));
     const label = lang === 'en' || local.toLowerCase() === genus.toLowerCase()
       ? `<i>${esc(genus)}</i>` : `${esc(local)} <i>${esc(genus)}</i>`;
     return `<nav class="pd-sib" aria-label="${esc(t('sameGenus', { genus: lang === 'en' ? genus : local }))}">
           <p class="pd-sib__label">${label}</p>
           <ul class="pd-sib__list">${list.map((x) => {
             const here = x.id === p.id;
-            const [, rest] = splitName(x, lang);
             const full = S.nameOf(x, lang);
+            const rest = short.get(x.id);
             return `<li><a class="pd-sib__item${here ? ' is-here' : ''}${x.status === 'soldout' ? ' is-sold' : ''}" href="/product/?id=${encodeURIComponent(x.id)}"${here ? ' aria-current="page"' : ''} title="${esc(full)}">
               <span class="pd-sib__img">${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy">` : ''}</span>
               <span class="pd-sib__name">${esc(rest || full)}</span>
