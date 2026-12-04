@@ -62,11 +62,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://qssrtzvipwvxcfszxomo.supabase.co" crossorigin>   <!-- 제품 목록(Supabase)을 빨리 읽도록 미리 연결 -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;0,700;0,800;1,300;1,700&family=Noto+Sans+KR:wght@300;700&family=Noto+Sans+JP:wght@300;700&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261206r">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261206s">
 </head>
 <body class="page-sub page-adm">
   <!-- 상단 바 · PLANT 메뉴 (공통: assets/js/layout.js) -->
-  <script src="/assets/js/layout.js?v=20261206r"></script>
+  <script src="/assets/js/layout.js?v=20261206s"></script>
   <script>PM_LAYOUT.top()</script>
 
   <!-- ───────── 관리자 페이지 — assets/js/admin.js (관리자 명단 public.app_admins 의 계정만) ───────── -->
@@ -154,7 +154,7 @@
           <p class="adm-sec">상세 정보 › 개체 정보 (선택 · 상세 페이지 '상세 정보'를 펼치면 보임 · 비운 칸은 안 보임)</p>
           <div class="field"><label for="a-origin-ko">원산지</label><input id="a-origin-ko" name="origin_ko" maxlength="200" autocomplete="off" placeholder="예: 인도네시아 보르네오섬, 중부칼리만탄주 무룽 라야"></div>
           <div class="field"><label for="a-habitat-ko">자생 환경</label><input id="a-habitat-ko" name="habitat_ko" maxlength="200" autocomplete="off" placeholder="예: 산지 운무림"></div>
-          <p class="field__hint">아래 숫자 칸은 숫자만 쓰면 영어 · 일본어 표기도 자동입니다. 하나만 쓰면 '약 1,400m' 처럼 보입니다.</p>
+          <p class="field__hint">아래 숫자 칸은 숫자만 쓰면 영어 · 일본어 표기도 자동입니다. 하나만 쓰면 '약 1,400m', 해발 최소에 0을 쓰면 '1,700m 이하' 처럼 보입니다.</p>
           <div class="adm-editor__two">
             <div class="field"><label for="a-cl_elev_min">자생 해발 (m)</label><input id="a-cl_elev_min" name="cl_elev_min" inputmode="numeric" autocomplete="off" placeholder="예: 1400"></div>
             <div class="field"><label for="a-cl_elev_max">~ 최대 (m · 범위일 때만)</label><input id="a-cl_elev_max" name="cl_elev_max" inputmode="numeric" autocomplete="off" placeholder="예: 1600"></div>
@@ -236,14 +236,14 @@
   <!-- 하단 · 검색 · 언어 창 (공통: assets/js/layout.js) -->
   <script>PM_LAYOUT.bottom()</script>
 
-  <script src="/assets/js/i18n.js?v=20261206r" defer></script>
-  <script src="/assets/js/main.js?v=20261206r" defer></script>
-  <script src="/assets/js/products.js?v=20261206r" defer></script>
-  <script src="/assets/js/shop.js?v=20261206r" defer></script>
-  <script src="/assets/js/cart.js?v=20261206r" defer></script>
+  <script src="/assets/js/i18n.js?v=20261206s" defer></script>
+  <script src="/assets/js/main.js?v=20261206s" defer></script>
+  <script src="/assets/js/products.js?v=20261206s" defer></script>
+  <script src="/assets/js/shop.js?v=20261206s" defer></script>
+  <script src="/assets/js/cart.js?v=20261206s" defer></script>
   <script src="/assets/vendor/supabase-2.118.0.js" defer></script>
-  <script src="/assets/js/auth.js?v=20261206r" defer></script>
-  <script src="/assets/js/events.js?v=20261206r" defer></script>
-  <script src="/assets/js/admin.js?v=20261206r" defer></script>
+  <script src="/assets/js/auth.js?v=20261206s" defer></script>
+  <script src="/assets/js/events.js?v=20261206s" defer></script>
+  <script src="/assets/js/admin.js?v=20261206s" defer></script>
 </body>
 </html>

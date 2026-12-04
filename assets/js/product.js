@@ -53,7 +53,9 @@
     if (!c || p.sub) return '';
     const thousands = (x) => x.toLocaleString('en-US');
     const ev = nums(c.elevation);
-    const elev = !ev.length ? '' : Math.min(...ev) === Math.max(...ev) ? t('elevOne', { n: thousands(ev[0]) }) : t('elevRange', { r: span(ev, thousands) });
+    const eLo = ev.length ? Math.min(...ev) : 0;
+    const eHi = ev.length ? Math.max(...ev) : 0;
+    const elev = !ev.length ? '' : eLo === eHi ? t('elevOne', { n: thousands(eHi) }) : eLo === 0 ? t('elevMax', { n: thousands(eHi) }) : t('elevRange', { r: span(ev, thousands) });   // [0, 1700] → '1,700m 이하'
     const day = span(c.day);
     const night = span(c.night);
     const temp = [day ? t('tempDay', { r: day }) : '', night ? t('tempNight', { r: night }) : ''].filter(Boolean).join(' / ');
