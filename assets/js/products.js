@@ -149,7 +149,7 @@ window.PM_PRODUCTS = [
     stock: 3,
     status: 'available',
     image: '/assets/img/products/staurogyne-subglabra.jpg?v=4',
-    images: ['/assets/img/products/staurogyne-subglabra.jpg?v=4', '/assets/img/products/staurogyne-subglabra-4.jpg?v=5', '/assets/img/products/staurogyne-subglabra-3.jpg?v=5#white@bottom']   // #white: 이 사진만 흰 배경 그대로 (모바일) · @bottom: PC 정사각형 칸에서 아래쪽(화분 · 손)이 보이게
+    images: ['/assets/img/products/staurogyne-subglabra.jpg?v=4', '/assets/img/products/staurogyne-subglabra-4.jpg?v=5', '/assets/img/products/staurogyne-subglabra-3.jpg?v=5#white']   // #white: 이 사진만 흰 배경 그대로
   },
   {
     id: 'culcasia-rotundifolia',

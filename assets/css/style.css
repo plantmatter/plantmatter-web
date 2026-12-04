@@ -226,11 +226,7 @@ button, input, select { font: inherit; color: inherit; }
 .pd__img::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to bottom, rgba(23, 23, 23, 0) 68%, rgba(23, 23, 23, .055) 100%); }
 .pd__img img { width: 100%; height: 100%; object-fit: cover; }
 .pd__img.is-wide { aspect-ratio: 16 / 9; }   /* 가로 사진은 제 비율로 (product.js) */
-.pd__img.is-tone::after { background: rgba(23, 23, 23, .055); }
-/* PC 세로로 이어 붙임: 사진이 왼쪽 절반을 메뉴 아래 · 화면 왼쪽 끝까지 채움 — 대표 사진 3:4, 다음부터는 1:1 정사각형 (가운데 기준으로 위아래가 잘림 · 사장님 지시 2026-12) */
-.pd__media:not(.is-slide) { padding: 0; }
-.pd__media:not(.is-slide) > .pd__img { width: 100%; margin: 0; }
-.pd__media:not(.is-slide) > .pd__img:not(:first-child) { aspect-ratio: 1 / 1; }   /* 둘째 장부터: 첫 장 그라데이션이 끝나는 회색 톤 그대로 (흰 배경 → 같은 회색) */
+.pd__img.is-tone::after { background: rgba(23, 23, 23, .055); }   /* 둘째 장부터: 첫 장 그라데이션이 끝나는 회색 톤 그대로 (흰 배경 → 같은 회색) */
 /* 사진 옆으로 넘기기 (product.js GALLERY = 'slide') — 같은 3:4 틀 · 3초마다 저절로 · 사진 위 점 (.pd-dot) */
 .pd__media.is-slide { display: block; }
 .pd-gal { position: relative; width: min(100%, calc((100vh - var(--gnb-h) - 48px) * .75)); margin: 0 auto; }
@@ -249,7 +245,7 @@ button, input, select { font: inherit; color: inherit; }
 @keyframes pd-dot-timer { to { width: 1px; } }
 .pd__media.is-paused .pd-dot.is-active .pd-dot__timer { animation-play-state: paused; }   /* 손가락으로 옆으로 미는 동안 · 다른 탭 */
 .pd__info { padding: 24px var(--side) 80px clamp(40px, 6vw, 120px); }
-.pd__inner { position: sticky; top: var(--pd-stick, calc(var(--gnb-h) + 40px)); max-width: 500px; padding-top: 32px; }   /* --pd-stick: 화면보다 길면 아래 끝 기준 (product.js stickInfo) */
+.pd__inner { position: sticky; top: calc(var(--gnb-h) + 40px); max-width: 500px; padding-top: 32px; }
 .pd__name { margin: 0; font-size: 26px; font-weight: 300; line-height: 1.35; letter-spacing: .01em; }
 .pd__sci { margin-top: 4px; font-size: 14px; color: var(--muted); }
 .pd__sci i, .acc__body i, .co-item__sci i { font-style: italic; }
