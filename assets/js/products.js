@@ -16,6 +16,7 @@
               (흰 배경을 같은 순백으로 고르고, 식물 크기를 '무룽 라야' 사진과 같은 비율로 맞춤.
                아래쪽 그라데이션은 사이트가 모든 사진에 똑같이 넣음)
    (선택) images : 제품 상세에서 차례로 보일 사진 여러 장  예) ['/assets/img/products/a.jpg', '/assets/img/products/a-2.jpg']
+                   둘째 장부터는 회색 톤이 덮임 · 주소 끝에 #white 를 붙이면 그 사진만 흰 배경 그대로
    (선택) desc   : 제품 상세의 설명 문구 { ko: '…', en: '…', ja: '…' }
    (선택) stock  : 한 번에 살 수 있는 최대 수량 (없으면 shop.js 의 maxQty). 한 개체뿐이면 1
    (선택) exact  : true 이면 '동일 개체 배송' — 사진과 동일한 개체가 배송됨 (목록·상세에 표시)
@@ -138,7 +139,7 @@ window.PM_PRODUCTS = [
     stock: 3,
     status: 'available',
     image: '/assets/img/products/staurogyne-subglabra.jpg?v=4',
-    images: ['/assets/img/products/staurogyne-subglabra.jpg?v=4', '/assets/img/products/staurogyne-subglabra-4.jpg?v=5', '/assets/img/products/staurogyne-subglabra-3.jpg?v=5']
+    images: ['/assets/img/products/staurogyne-subglabra.jpg?v=4', '/assets/img/products/staurogyne-subglabra-4.jpg?v=5', '/assets/img/products/staurogyne-subglabra-3.jpg?v=5#white']   // #white: 이 사진만 흰 배경 그대로
   },
   {
     id: 'culcasia-rotundifolia',

@@ -238,8 +238,8 @@ button, input, select { font: inherit; color: inherit; }
 .pd__img.is-tone { background: #fff; }   /* 가로 사진 위아래 여백도 흰색 + 톤 = 같은 회색 */
 .pd-gal__dots { position: absolute; left: 50%; top: 14px; z-index: 2; display: flex; transform: translateX(-50%); mix-blend-mode: difference; }   /* 사진 위쪽 가운데 (아래는 잎·화분·손 · 모바일은 구매 버튼에 가림) · difference: 밝은 배경에선 어둡게 */
 .pd-dot { position: relative; width: 18px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
-.pd-dot::before { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255, 255, 255, .35); transition: background .3s; }
-.pd-dot.is-active::before { background: #fff; }
+.pd-dot::before { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255, 255, 255, .35); transform: scale(.67); transition: background .3s, transform .3s; }   /* 회색 점: 약 4px */
+.pd-dot.is-active::before { background: #fff; transform: none; }   /* 지금 사진: 검은 점 6px */
 .pd-dot__timer { position: absolute; width: 0; height: 0; overflow: hidden; }   /* 보이지 않는 3초 타이머 → 끝나면 다음 사진 (product.js) */
 .pd-dot.is-active .pd-dot__timer { animation: pd-dot-timer var(--interval, 3s) linear forwards; }
 @keyframes pd-dot-timer { to { width: 1px; } }
