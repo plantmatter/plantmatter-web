@@ -44,7 +44,7 @@ window.PM_PRODUCTS = [
     price: 22000,
     status: 'available',
     image: '/assets/img/products/ficus-murung-raya.jpg?v=3',
-    images: ['/assets/img/products/ficus-murung-raya.jpg?v=3', '/assets/img/products/ficus-murung-raya-2.jpg?v=2#grad', '/assets/img/products/ficus-murung-raya-3.jpg?v=2#grad']   // 2·3번째: 흰 배경 사진 · #grad = 모바일에선 아래 그라데이션 (PC는 회색 톤)
+    images: ['/assets/img/products/ficus-murung-raya.jpg?v=3', '/assets/img/products/ficus-murung-raya-2.jpg?v=3#grad']   // 2번째: 흰 배경 잎 사진 (1500×2000) · #grad = 모바일에선 아래 그라데이션 (PC는 회색 톤)
   },
   {
     id: 'ficus-punctata',
