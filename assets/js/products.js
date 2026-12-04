@@ -18,7 +18,7 @@
    (선택) images : 제품 상세에서 차례로 보일 사진 여러 장  예) ['/assets/img/products/a.jpg', '/assets/img/products/a-2.jpg']
    (선택) desc   : 제품 상세의 설명 문구 { ko: '…', en: '…', ja: '…' }
    (선택) stock  : 한 번에 살 수 있는 최대 수량 (없으면 shop.js 의 maxQty). 한 개체뿐이면 1
-   (선택) exact  : true 이면 '동일 상품 배송' — 사진 속 바로 그 식물을 보냄 (목록·상세에 표시)
+   (선택) exact  : true 이면 '동일 개체 배송' — 사진과 동일한 개체가 배송됨 (목록·상세에 표시)
    ── 식물이 아닌 협업 제품 (화분 등) ──
    collab   : layout.js 의 COLLABS 이름 (예: 'thichi-yuiitsumuni') → COLLABORATION 페이지 그 탭에 나옴. category 는 넣지 않음 (PLANT 목록에서 빠짐)
    line     : layout.js 의 PRODUCT_LINES 이름 (예: 'base-series' · 'origin') → PRODUCT 페이지 그 탭에 나옴. category 는 넣지 않음
