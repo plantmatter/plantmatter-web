@@ -145,8 +145,11 @@
      · 모바일 (slide, 한 장씩): 기본은 회색 톤 · 주소 끝 #white = 흰 배경 그대로 · #grad = 첫 장처럼 흰 배경 + 아래 그라데이션
        (예: …/staurogyne-subglabra-3.jpg?v=5#white · …/ficus-murung-raya-2.jpg?v=2#grad) */
   const figureHtml = (raw, i, name, lazy) => {
-    const mark = (String(raw).match(/#(white|grad)$/) || [])[1] || '';
-    const src = String(raw).replace(/#(white|grad)$/, '');
+    /* 주소 끝 표시: #white · #grad (모바일 배경) + @top · @bottom · @숫자 (PC 정사각형 칸에서 위아래 어디를 보일지 · 기본 가운데) — 예: …-3.jpg?v=5#white@bottom */
+    const tag = String(raw).match(/#(white|grad)?(?:@(top|bottom|\d{1,3}))?$/) || [];
+    const mark = tag[1] || '';
+    const src = tag[0] ? String(raw).slice(0, -tag[0].length) : String(raw);
+    const focus = tag[2] === 'top' ? 0 : tag[2] === 'bottom' ? 100 : tag[2] ? Math.min(100, Number(tag[2])) : null;
     let cls = '';
     if (p.plain) cls = ' is-plain';
     else if (!i) cls = '';
@@ -154,7 +157,8 @@
     else if (mark === 'white') cls = ' is-plain';
     else if (mark === 'grad') cls = '';
     else cls = ' is-tone';
-    return `<figure class="pd__img${cls}"><img src="${esc(src)}" alt="${i ? '' : esc(name)}" width="750" height="1000"${i && lazy ? ' loading="lazy"' : ''}></figure>`;
+    const pos = GALLERY === 'stack' && i && focus !== null ? ` style="object-position: 50% ${focus}%"` : '';
+    return `<figure class="pd__img${cls}"><img src="${esc(src)}" alt="${i ? '' : esc(name)}" width="750" height="1000"${pos}${i && lazy ? ' loading="lazy"' : ''}></figure>`;
   };
   const mediaHtml = (images, name) => {
     if (GALLERY !== 'slide' || images.length < 2) return `<div class="pd__media">${images.map((src, i) => figureHtml(src, i, name, true)).join('')}</div>`;
@@ -176,6 +180,23 @@
   const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);   // = cubic-bezier(.65, 0, .35, 1) (메인 슬라이드와 같은 곡선)
   let galStop = () => {};
   let galStep = null;   // 키보드 ← → 용
+  /* PC (stack): 오른쪽 정보가 화면보다 길면, 아래 끝이 화면 끝에 닿은 뒤 붙게 (위에만 붙으면 아래 '개체 정보' 등이 사진 끝까지 안 보임) */
+  let stickSet = null;
+  let stickRO = null;
+  const stickInfo = () => {
+    if (stickRO) stickRO.disconnect();
+    stickRO = null;
+    stickSet = null;
+    const inner = GALLERY === 'stack' && main.querySelector('.pd__inner');
+    if (!inner) return;
+    stickSet = () => {
+      const gnb = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gnb-h')) || 96;
+      inner.style.setProperty('--pd-stick', `${Math.round(Math.min(gnb + 40, innerHeight - inner.offsetHeight - 40))}px`);
+    };
+    if (window.ResizeObserver) { stickRO = new ResizeObserver(() => stickSet && stickSet()); stickRO.observe(inner); }
+    stickSet();
+  };
+  addEventListener('resize', () => { if (stickSet) stickSet(); });
   const setupGallery = () => {
     galStop();
     galStop = () => {};
@@ -393,9 +414,13 @@
       + `<span aria-hidden="true">/</span><span aria-current="page">${esc(name)}</span>`;
     if (canBuy) update();
     setupGallery();
+    stickInfo();
     /* 가로 사진(예: 16:9): stack 이면 제 비율로, slide 면 3:4 틀 가운데에 (.pd__img.is-wide) */
     main.querySelectorAll('.pd__img img').forEach((img) => {
-      const fit = () => { if (img.naturalWidth) img.parentElement.classList.toggle('is-wide', img.naturalWidth > img.naturalHeight * 1.05); };
+      const fit = () => {
+        if (!img.naturalWidth) return;
+        img.parentElement.classList.toggle('is-wide', img.naturalWidth > img.naturalHeight * 1.05);
+      };
       if (img.complete) fit(); else img.addEventListener('load', fit, { once: true });
     });
     /* 같은 속 줄이 길면 지금 식물이 보이게 옆으로 */
