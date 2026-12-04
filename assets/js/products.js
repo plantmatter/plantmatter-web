@@ -38,7 +38,7 @@ window.PM_PRODUCTS = [
     code: 'LA0515-05',   // 계통 코드 (LA熱帯草屋 · 長谷圭祐 채집 편 · supabase/web12_product_code.sql)
     origin: { ko: '인도네시아 보르네오섬, 중부칼리만탄주 무룽 라야', en: 'Murung Raya, Central Kalimantan, Borneo, Indonesia', ja: 'インドネシア・ボルネオ島、中部カリマンタン州ムルン・ラヤ' },
     habitat: { ko: '해발 1,400m 내외의 산지 운무림', en: 'Montane cloud forest at ca. 1,400 m elevation', ja: '標高1,400m前後の山地雲霧林' },
-    specimen: { place: { ko: '대한민국 / 책방의 게코', en: 'South Korea / Gecko in the Library', ja: '韓国 / 本屋のゲッコー' }, method: 'division_cutting', form: 'pot', rooted: 'rooted', size: { min: 5, max: 8 } },
+    specimen: { place: { ko: '대한민국 / 책방의 게코', en: 'South Korea / Gecko in the Library', ja: '韓国 / 書房のヤモリ' }, method: 'division_cutting', form: 'pot', rooted: 'rooted', size: { min: 5, max: 8 } },
     price: 22000,
     status: 'available',
     image: '/assets/img/products/ficus-murung-raya.jpg?v=3'
