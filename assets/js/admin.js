@@ -88,7 +88,7 @@
       <span class="adm-row__text">
         <a class="adm-row__name" href="/product/?id=${encodeURIComponent(p.id)}" target="_blank" rel="noopener">${esc((p.name && p.name.ko) || p.id)}</a>
         <span class="adm-row__sub">${secondLine(p)}</span>
-        <span class="adm-row__where">${esc(where(p))}${p.exact ? ' · 동일 상품 배송' : ''}</span>
+        <span class="adm-row__where">${esc(where(p))}${p.exact ? ' · 동일 개체 배송' : ''}</span>
       </span>
       <label class="adm-row__field"><span>가격 (원)</span><input name="price" inputmode="numeric" value="${p.price ?? ''}" placeholder="가격 문의"></label>
       <label class="adm-row__field"><span>재고</span><input name="stock" inputmode="numeric" value="${p.stock ?? ''}" placeholder="관리 안 함"></label>

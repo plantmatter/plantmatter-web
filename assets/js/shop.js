@@ -96,7 +96,7 @@
     const m = p && p.matter && (window.PM_MATTERS || []).find((x) => x.id === p.matter);
     return m ? { section: 'MATTER', base: '/matter/', id: m.id, name: m.name } : null;
   };
-  /* 목록 카드 (PLANT 목록 · COLLABORATION 페이지 공통): 사진 · 이름 · 둘째 줄 · 가격 · 동일 상품 배송 · 가방 버튼 */
+  /* 목록 카드 (PLANT 목록 · COLLABORATION 페이지 공통): 사진 · 이름 · 둘째 줄 · 가격 · 동일 개체 배송 · 가방 버튼 */
   const BAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 8.5h15l-1.2 12h-12.6z"/><path d="M8.5 8.5V7a3.5 3.5 0 0 1 7 0v1.5"/></svg>';
   const cardHtml = (p, lang) => {
     const t = window.PM.t;

@@ -62,11 +62,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://qssrtzvipwvxcfszxomo.supabase.co" crossorigin>   <!-- 제품 목록(Supabase)을 빨리 읽도록 미리 연결 -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;0,700;0,800;1,300;1,700&family=Noto+Sans+KR:wght@300;700&family=Noto+Sans+JP:wght@300;700&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261205a">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261205b">
 </head>
 <body class="page-sub page-adm">
   <!-- 상단 바 · PLANT 메뉴 (공통: assets/js/layout.js) -->
-  <script src="/assets/js/layout.js?v=20261205a"></script>
+  <script src="/assets/js/layout.js?v=20261205b"></script>
   <script>PM_LAYOUT.top()</script>
 
   <!-- ───────── 관리자 페이지 — assets/js/admin.js (관리자 명단 public.app_admins 의 계정만) ───────── -->
@@ -147,7 +147,7 @@
           <div class="field"><label for="a-stock">재고 (비우면 관리 안 함)</label><input id="a-stock" name="stock" inputmode="numeric"></div>
         </div>
         <div class="field"><label for="a-status">상태</label><div class="select"><select id="a-status" name="status"><option value="available">판매 중</option><option value="soldout">품절</option><option value="hidden">숨김 (사이트에 안 보임)</option></select><svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></div></div>
-        <label class="check"><input type="checkbox" name="exact"><span class="check__box" aria-hidden="true"></span><span>동일 상품 배송 (사진 속 바로 그 개체)</span></label>
+        <label class="check"><input type="checkbox" name="exact"><span class="check__box" aria-hidden="true"></span><span>동일 개체 배송 (사진과 동일한 개체가 배송됩니다)</span></label>
         <label class="check"><input type="checkbox" name="plain"><span class="check__box" aria-hidden="true"></span><span>단색 배경 사진 (아래쪽 그라데이션 없음)</span></label>
         <div class="field"><label for="a-desc-ko">설명 (선택 · 가격 아래에 보임)</label><textarea id="a-desc-ko" name="desc_ko" rows="4" maxlength="2000"></textarea></div>
         <div data-only="plant">
@@ -218,14 +218,14 @@
   <!-- 하단 · 검색 · 언어 창 (공통: assets/js/layout.js) -->
   <script>PM_LAYOUT.bottom()</script>
 
-  <script src="/assets/js/i18n.js?v=20261205a" defer></script>
-  <script src="/assets/js/main.js?v=20261205a" defer></script>
-  <script src="/assets/js/products.js?v=20261205a" defer></script>
-  <script src="/assets/js/shop.js?v=20261205a" defer></script>
-  <script src="/assets/js/cart.js?v=20261205a" defer></script>
+  <script src="/assets/js/i18n.js?v=20261205b" defer></script>
+  <script src="/assets/js/main.js?v=20261205b" defer></script>
+  <script src="/assets/js/products.js?v=20261205b" defer></script>
+  <script src="/assets/js/shop.js?v=20261205b" defer></script>
+  <script src="/assets/js/cart.js?v=20261205b" defer></script>
   <script src="/assets/vendor/supabase-2.118.0.js" defer></script>
-  <script src="/assets/js/auth.js?v=20261205a" defer></script>
-  <script src="/assets/js/events.js?v=20261205a" defer></script>
-  <script src="/assets/js/admin.js?v=20261205a" defer></script>
+  <script src="/assets/js/auth.js?v=20261205b" defer></script>
+  <script src="/assets/js/events.js?v=20261205b" defer></script>
+  <script src="/assets/js/admin.js?v=20261205b" defer></script>
 </body>
 </html>
