@@ -227,9 +227,10 @@ button, input, select { font: inherit; color: inherit; }
 .pd__img img { width: 100%; height: 100%; object-fit: cover; }
 .pd__img.is-wide { aspect-ratio: 16 / 9; }   /* 가로 사진은 제 비율로 (product.js) */
 .pd__img.is-tone::after { background: rgba(23, 23, 23, .055); }
-/* PC 세로로 이어 붙임: 대표 사진(3:4) 다음부터는 왼쪽 절반을 화면 끝까지 채우는 정사각형 — 사진 가운데 기준으로 위아래가 잘림 (사장님 지시 2026-12) */
-.pd__media:not(.is-slide) > .pd__img:not(:first-child) { width: calc(100% + var(--side)); margin: 0 0 0 calc(-1 * var(--side)); aspect-ratio: 1 / 1; }
-.pd__media:not(.is-slide):has(> .pd__img + .pd__img) { padding-bottom: 0; }   /* 둘째 장부터: 첫 장 그라데이션이 끝나는 회색 톤 그대로 (흰 배경 → 같은 회색) */
+/* PC 세로로 이어 붙임: 사진이 왼쪽 절반을 메뉴 아래 · 화면 왼쪽 끝까지 채움 — 대표 사진 3:4, 다음부터는 1:1 정사각형 (가운데 기준으로 위아래가 잘림 · 사장님 지시 2026-12) */
+.pd__media:not(.is-slide) { padding: 0; }
+.pd__media:not(.is-slide) > .pd__img { width: 100%; margin: 0; }
+.pd__media:not(.is-slide) > .pd__img:not(:first-child) { aspect-ratio: 1 / 1; }   /* 둘째 장부터: 첫 장 그라데이션이 끝나는 회색 톤 그대로 (흰 배경 → 같은 회색) */
 /* 사진 옆으로 넘기기 (product.js GALLERY = 'slide') — 같은 3:4 틀 · 3초마다 저절로 · 사진 위 점 (.pd-dot) */
 .pd__media.is-slide { display: block; }
 .pd-gal { position: relative; width: min(100%, calc((100vh - var(--gnb-h) - 48px) * .75)); margin: 0 auto; }
