@@ -42,7 +42,8 @@ window.PM_PRODUCTS = [
     specimen: { place: { ko: '대한민국 / 책방의 게코', en: 'South Korea / Gecko in the Library', ja: '韓国 / 書房のヤモリ' }, method: 'division_cutting', form: 'pot', rooted: 'rooted', size: { min: 5, max: 8 } },
     price: 22000,
     status: 'available',
-    image: '/assets/img/products/ficus-murung-raya.jpg?v=3'
+    image: '/assets/img/products/ficus-murung-raya.jpg?v=3',
+    images: ['/assets/img/products/ficus-murung-raya.jpg?v=3', '/assets/img/products/ficus-murung-raya-2.jpg?v=1#white', '/assets/img/products/ficus-murung-raya-3.jpg?v=1#white']   // 2·3번째: 흰 배경 + 하단 그라데이션을 사진에 넣어 둠 (#white: 회색 톤 안 덮음)
   },
   {
     id: 'ficus-punctata',
