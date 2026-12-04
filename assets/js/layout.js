@@ -225,27 +225,50 @@ ${collabItems}
     hours: '',               // 고객센터 운영 시간 (예: 평일 10:00–17:00)
     email: '',               // 고객 문의 이메일
     privacyOfficer: '이성범',
-    hosting: 'GitHub, Inc. · Supabase, Inc.',
-    courier: ''              // 택배사 (개인정보처리방침 › 처리 위탁에 표시)
+    hosting: 'GitHub, Supabase',
+    courier: '',             // 택배사 (개인정보처리방침 › 처리 위탁에 표시)
+    instagram: '',           // 인스타그램 계정 이름 (예: plantmatter) — 넣으면 하단 '소셜 미디어'에 나옴
+    kakao: ''                // 카카오톡 채널 주소 (예: https://pf.kakao.com/_abcd)
   };
   var escH = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-  var bizItem = function (key, label, value, html) { return value ? '<div><dt data-i18n="' + key + '">' + label + '</dt><dd>' + (html || escH(value)) + '</dd></div>' : ''; };
+  /* 탬버린즈처럼: 위 — 묶음별 링크 (고객서비스 · 법적 고지 · 소셜 미디어) / 아래 — 사업자 정보 한 줄 ('|' 로 구분) + 사업자정보확인 */
+  var footCol = function (key, title, links) {
+    links = links.filter(Boolean);
+    return links.length ? '<section class="foot__col"><h2 data-i18n="' + key + '">' + title + '</h2><ul>' + links.join('') + '</ul></section>' : '';
+  };
+  var footLink = function (key, label, href, extra) { return '<li><a href="' + href + '"' + (extra || '') + ' data-i18n="' + key + '">' + label + '</a></li>'; };
+  var OUT = ' target="_blank" rel="noopener"';
   var bizDigits = BIZ.bizNo.replace(/\D/g, '');
-  var FOOT_INFO = '<nav class="foot__links" aria-label="약관 · 정책">'
-    + '<a href="/terms/" data-i18n="footTerms">이용약관</a>'
-    + '<a class="is-strong" href="/privacy/" data-i18n="footPrivacy">개인정보처리방침</a>'
-    + (bizDigits.length === 10 ? '<a href="https://www.ftc.go.kr/bizCommPop.do?wrkr_no=' + bizDigits + '" target="_blank" rel="noopener" data-i18n="footBizCheck">사업자정보확인</a>' : '')
-    + '</nav>\n    <dl class="foot__biz">'
-    + bizItem('footCompany', '상호', BIZ.name)
-    + bizItem('footCeo', '대표', BIZ.ceo)
-    + bizItem('footBizNo', '사업자등록번호', BIZ.bizNo)
-    + bizItem('footMailOrder', '통신판매업 신고', BIZ.mailOrderNo)
-    + bizItem('footAddr', '주소', BIZ.addr)
-    + bizItem('footCs', '고객센터', BIZ.phone, BIZ.phone ? '<a href="tel:' + BIZ.phone.replace(/[^\d+]/g, '') + '">' + escH(BIZ.phone) + '</a>' + (BIZ.hours ? ' <span class="foot__hours">' + escH(BIZ.hours) + '</span>' : '') : '')
-    + bizItem('footEmail', '이메일', BIZ.email, BIZ.email ? '<a href="mailto:' + escH(BIZ.email) + '">' + escH(BIZ.email) + '</a>' : '')
-    + bizItem('footPrivacyOfficer', '개인정보보호책임자', BIZ.privacyOfficer)
-    + bizItem('footHosting', '호스팅 서비스', BIZ.hosting)
-    + '</dl>';
+  var bizBit = function (key, label, value, html) { return value ? '<span class="foot__bi">' + (key ? '<span data-i18n="' + key + '">' + label + '</span>: ' : '') + (html || escH(value)) + '</span>' : ''; };
+  var FOOT_INFO = '<div class="foot__cols">'
+    + footCol('footColCs', '고객서비스', [
+      footLink('footOrders', '주문 조회', '/account/'),
+      footLink('footReturns', '교환 및 반품', '/terms/#refund'),
+      footLink('footB2B', '도매 문의', '/contact/?c=b2b'),
+      footLink('footCollab', '협업 제안', '/contact/?c=collab')
+    ])
+    + footCol('footColLegal', '법적 고지', [
+      footLink('footTerms', '이용약관', '/terms/'),
+      footLink('footPrivacy', '개인정보처리방침', '/privacy/', ' class="is-strong"')
+    ])
+    + footCol('footColSocial', '소셜 미디어', [
+      BIZ.instagram ? footLink('footInstagram', '인스타그램', 'https://www.instagram.com/' + encodeURIComponent(BIZ.instagram) + '/', OUT) : '',
+      BIZ.kakao ? footLink('footKakao', '카카오톡', BIZ.kakao, OUT) : ''
+    ])
+    + '</div>\n    <div class="foot__legal"><p class="foot__biz">'
+    + [
+      bizBit('', '', BIZ.name),
+      bizBit('footBizNo', '사업자등록번호', BIZ.bizNo),
+      bizBit('footCeo', '대표자', BIZ.ceo),
+      bizBit('', '', BIZ.addr),
+      bizBit('footTel', '대표번호', BIZ.phone, BIZ.phone ? '<a href="tel:' + BIZ.phone.replace(/[^\d+]/g, '') + '">' + escH(BIZ.phone) + '</a>' + (BIZ.hours ? ' (' + escH(BIZ.hours) + ')' : '') : ''),
+      bizBit('footEmail', '이메일', BIZ.email, BIZ.email ? '<a href="mailto:' + escH(BIZ.email) + '">' + escH(BIZ.email) + '</a>' : ''),
+      bizBit('footPrivacyOfficer', '개인정보 보호 책임자', BIZ.privacyOfficer),
+      bizBit('footHosting', '호스팅 서비스 사업자', BIZ.hosting),
+      bizBit('footMailOrder', '통신판매업신고', BIZ.mailOrderNo)
+    ].filter(Boolean).join('<span class="foot__sep" aria-hidden="true"> | </span>')
+    + (bizDigits.length === 10 ? ' <a class="foot__check" href="https://www.ftc.go.kr/bizCommPop.do?wrkr_no=' + bizDigits + '"' + OUT + ' data-i18n="footBizCheck">사업자정보확인</a>' : '')
+    + '</p></div>';
 
   var BOTTOM = `  <!-- ───────── 하단 ───────── -->
   <footer class="foot">
