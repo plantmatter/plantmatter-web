@@ -138,11 +138,21 @@
      slide: 옆으로 넘기기 — 3초마다 저절로 (메인 화면처럼) · 사진 위 점: 지금 사진은 진하게 · 점을 누르면 그 사진 · 모바일은 밀어서 · 키보드 ← → · 트랙패드
             모든 사진이 같은 세로 3:4 틀 · 가로 사진(16:9 등)은 가운데에 두고 위아래는 같은 회색 톤 (넘길 때 높이가 안 바뀜)
      stack: 세로로 이어 붙이기 (가로 사진은 제 비율) */
-  /* 사진 주소 끝에 #white 를 붙이면 그 사진만 회색 톤 없이 흰 배경 그대로 (예: …/staurogyne-subglabra-3.jpg?v=5#white) */
+  /* 사진 배경 처리 (둘째 장부터)
+     · PC (stack, 세로로 이어 붙임): 모두 같은 회색 톤 — 사진끼리 경계 없이 이어지게
+     · 모바일 (slide, 한 장씩): 기본은 회색 톤 · 주소 끝 #white = 흰 배경 그대로 · #grad = 첫 장처럼 흰 배경 + 아래 그라데이션
+       (예: …/staurogyne-subglabra-3.jpg?v=5#white · …/ficus-murung-raya-2.jpg?v=2#grad) */
   const figureHtml = (raw, i, name, lazy) => {
-    const white = /#white$/.test(raw);
-    const src = raw.replace(/#white$/, '');
-    return `<figure class="pd__img${p.plain || white ? ' is-plain' : i ? ' is-tone' : ''}"><img src="${esc(src)}" alt="${i ? '' : esc(name)}" width="750" height="1000"${i && lazy ? ' loading="lazy"' : ''}></figure>`;
+    const mark = (String(raw).match(/#(white|grad)$/) || [])[1] || '';
+    const src = String(raw).replace(/#(white|grad)$/, '');
+    let cls = '';
+    if (p.plain) cls = ' is-plain';
+    else if (!i) cls = '';
+    else if (GALLERY === 'stack') cls = ' is-tone';
+    else if (mark === 'white') cls = ' is-plain';
+    else if (mark === 'grad') cls = '';
+    else cls = ' is-tone';
+    return `<figure class="pd__img${cls}"><img src="${esc(src)}" alt="${i ? '' : esc(name)}" width="750" height="1000"${i && lazy ? ' loading="lazy"' : ''}></figure>`;
   };
   const mediaHtml = (images, name) => {
     if (GALLERY !== 'slide' || images.length < 2) return `<div class="pd__media">${images.map((src, i) => figureHtml(src, i, name, true)).join('')}</div>`;
