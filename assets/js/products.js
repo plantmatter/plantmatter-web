@@ -53,7 +53,8 @@ window.PM_PRODUCTS = [
     sci: ['Ficus punctata', ''],
     price: 60000,
     status: 'available',
-    image: '/assets/img/products/ficus-punctata.jpg?v=6'
+    image: '/assets/img/products/ficus-punctata.jpg?v=6',
+    images: ['/assets/img/products/ficus-punctata.jpg?v=6', '/assets/img/products/ficus-punctata-2.jpg?v=1#grad', '/assets/img/products/ficus-punctata-3.jpg?v=1#grad', '/assets/img/products/ficus-punctata-4.jpg?v=1#grad']   // 2 줄기 · 3 새순 · 4 잎 · 공중뿌리 — 흰 배경 (그림자 원본 그대로)
   },
   {
     id: 'ficus-trichocarpa',
