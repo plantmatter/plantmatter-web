@@ -216,14 +216,14 @@ ${collabItems}
      빈 값('')인 항목은 화면에 안 보임 · 신고증의 생년월일 같은 다른 개인정보는 넣지 않음
      이용약관 · 개인정보처리방침 본문의 <span data-biz="email"> 같은 칸도 여기 값으로 채움 (없으면 그 줄을 숨김) */
   var BIZ = {
-    name: '플랜트메터 (PLANT MATTER)',
+    name: '플랜트매터 (PLANT MATTER)',
     ceo: '이성범',
     bizNo: '',               // 사업자등록번호 (예: 123-45-67890) — 넣으면 '사업자정보확인' 링크도 생김
     mailOrderNo: '제2026-성남분당B-1177호',
     addr: '경기도 성남시 분당구 수내로 181, 305동 1702호 (분당동, 샛별마을)',
-    phone: '',               // 고객센터 전화
+    phone: '010-8746-3917',  // 고객센터 전화 (하단 '대표번호')
     hours: '',               // 고객센터 운영 시간 (예: 평일 10:00–17:00)
-    email: '',               // 고객 문의 이메일
+    email: 'plantmatter.biz@gmail.com',   // 고객 문의 이메일
     privacyOfficer: '이성범',
     hosting: 'GitHub, Supabase',
     courier: '',             // 택배사 (개인정보처리방침 › 처리 위탁에 표시)
