@@ -196,6 +196,7 @@ window.PM_PRODUCTS = [
     if (r.line) p.line = r.line;
     if (r.matter) p.matter = r.matter;
     if (r.sci) p.sci = r.sci;
+    if (r.taxon) p.taxon = r.taxon;   // 이름 구성 (속명 · 한정어 · 종소명 · 명명자 · 식별명 · web16)
     if (r.sci_name) p.sciName = r.sci_name;   // 학명 (개체 정보 · 명명자 포함) — 없으면 유통명(sci)
     if (r.sub) p.sub = r.sub;
     if (r.code) p.code = r.code;

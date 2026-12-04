@@ -227,6 +227,25 @@ button, input, select { font: inherit; color: inherit; }
 .pd__img img { width: 100%; height: 100%; object-fit: cover; }
 .pd__img.is-wide { aspect-ratio: 16 / 9; }   /* 가로 사진은 제 비율로 (product.js) */
 .pd__img.is-tone::after { background: rgba(23, 23, 23, .055); }   /* 둘째 장부터: 첫 장 그라데이션이 끝나는 회색 톤 그대로 (흰 배경 → 같은 회색) */
+/* 사진 옆으로 넘기기 (product.js GALLERY = 'slide') — 같은 3:4 틀 · 화살표 · 키보드 ← → · 1 / 3 */
+.pd__media.is-slide { display: block; }
+.pd-gal { position: relative; width: min(100%, calc((100vh - var(--gnb-h) - 48px) * .75)); margin: 0 auto; }
+.pd-gal__track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; outline: none; }
+.pd-gal__track::-webkit-scrollbar { display: none; }
+.pd-gal__track > .pd__img { flex: 0 0 100%; width: 100%; margin: 0; scroll-snap-align: start; scroll-snap-stop: always; }
+.pd__media.is-slide .pd__img.is-wide { aspect-ratio: 3 / 4; }
+.pd__media.is-slide .pd__img.is-wide img { object-fit: contain; }
+.pd__img.is-tone { background: #fff; }   /* 가로 사진 위아래 여백도 흰색 + 톤 = 같은 회색 */
+.pd-gal__nav {
+  position: absolute; top: 50%; z-index: 2; display: grid; place-items: center; width: 44px; height: 44px; margin-top: -22px; padding: 0;
+  border: 0; border-radius: 50%; background: rgba(255, 255, 255, .82); color: var(--text); cursor: pointer; transition: opacity .2s, background .2s;
+}
+.pd-gal__nav:hover { background: #fff; }
+.pd-gal__nav:disabled { opacity: 0; pointer-events: none; }
+.pd-gal__nav svg { width: 9px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; }
+.pd-gal__nav--prev { left: 14px; }
+.pd-gal__nav--next { right: 14px; }
+.pd-gal__count { position: absolute; right: 14px; bottom: 14px; z-index: 2; margin: 0; padding: 4px 11px; border-radius: 999px; background: rgba(255, 255, 255, .82); font-size: 11px; letter-spacing: .08em; color: var(--mid); }
 .pd__info { padding: 24px var(--side) 80px clamp(40px, 6vw, 120px); }
 .pd__inner { position: sticky; top: calc(var(--gnb-h) + 40px); max-width: 500px; padding-top: 32px; }
 .pd__name { margin: 0; font-size: 26px; font-weight: 300; line-height: 1.35; letter-spacing: .01em; }
@@ -752,6 +771,18 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .adm-editor__pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .adm-editor__photo .field__hint { grid-column: 2; margin: 0; }
 .adm-editor__two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; }
+/* 관리자 › 제품 편집: 묶음 제목 · 학명 미리보기 · 영어/일본어 접는 칸 */
+.adm-sec { margin: 22px 0 12px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.6; color: var(--mid); }
+.adm-taxon { margin: -4px 0 16px; font-size: 13px; line-height: 1.9; color: var(--text); }
+.adm-taxon:empty { display: none; }
+.adm-taxon span { display: inline-block; min-width: 92px; font-size: 11px; color: var(--muted); }
+.adm-taxon i { font-style: italic; }
+.adm-more { margin: 18px 0 16px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.adm-more > summary { padding: 14px 0; font-size: 12px; color: var(--mid); cursor: pointer; list-style: none; }
+.adm-more > summary::-webkit-details-marker { display: none; }
+.adm-more > summary::before { content: '+'; display: inline-block; width: 16px; }
+.adm-more[open] > summary::before { content: '−'; }
+.adm-more > .field__hint { margin: 0 0 12px; }
 .adm-editor__body .check { display: flex; margin: 0 0 14px; }
 .adm-editor__body > .btn-buy { margin-top: 10px; }
 .adm-editor__del { display: block; margin: 18px auto 0; padding: 8px; border: 0; background: none; color: #b3261e; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

@@ -31,8 +31,38 @@
   const isTest = () => /^test_/.test(config.clientKey);
   /* 이름 아래 둘째 줄: 식물은 학명(앞부분 이탤릭), 협업 제품은 sub (예: BOWL LONG - 4)
      계통 코드(예: LA0515-05)는 여기 붙이지 않고 식물 상세 › 개체 정보를 펼쳤을 때만 보임 (codeHtml) */
-  /* 학명 (식물 상세 › 개체 정보): sciName [이탤릭, 나머지(명명자 등)] — 없으면 유통명(sci) 그대로 (supabase/web15_sci_name.sql) */
+  /* ---------- 식물 이름 구성 (Supabase taxon · supabase/web16_taxon.sql) ----------
+     { genus 속명, qualifier 한정어, epithet 종소명, author 명명자, ident 추가 식별명 } → 학명 표기
+     속명 · 종소명(변종명)만 이탤릭 · 한정어(sp. aff. cf. var. …) · 명명자 · 식별명은 바른 글씨 · 식별명은 ‘ ’ 안에
+     var. · subsp. · f. 는 종소명 칸에 '종소명 변종명' 두 단어로 (예: rex beta → rex var. beta) */
+  const INFRA = ['var.', 'subsp.', 'ssp.', 'f.'];
+  const taxonParts = (t, withAuthor) => {
+    const out = [];
+    if (!t || !String(t.genus || '').trim()) return out;
+    const q = String(t.qualifier || '').trim();
+    const ep = String(t.epithet || '').trim().split(/\s+/).filter(Boolean);
+    out.push([String(t.genus).trim(), true]);
+    if (q && INFRA.includes(q) && ep.length > 1) {
+      out.push([ep.slice(0, -1).join(' '), true], [q, false], [ep[ep.length - 1], true]);
+    } else {
+      if (q) out.push([q, false]);
+      if (ep.length) out.push([ep.join(' '), true]);
+    }
+    if (withAuthor && String(t.author || '').trim()) out.push([String(t.author).trim(), false]);
+    const ident = String(t.ident || '').trim().replace(/^['‘’"“”]+|['‘’"“”]+$/g, '').trim();
+    if (ident) out.push([`‘${ident}’`, false]);
+    return out;
+  };
+  const taxonText = (t, withAuthor = false) => taxonParts(t, withAuthor).map(([s]) => s).join(' ');
+  const taxonHtml = (t, withAuthor = false) => {
+    const runs = [];   // 이웃한 이탤릭끼리 한 <i> 로
+    taxonParts(t, withAuthor).forEach(([s, it]) => { const last = runs[runs.length - 1]; if (last && last[1] === it) last[0] += ` ${s}`; else runs.push([s, it]); });
+    return runs.map(([s, it]) => (it ? `<i>${esc(s)}</i>` : esc(s))).join(' ');
+  };
+  const hasTaxon = (p) => Boolean(p && !p.sub && p.taxon && String(p.taxon.genus || '').trim());
+  /* 학명 (식물 상세 › 개체 정보 · 명명자 포함): taxon → 없으면 sciName [이탤릭, 나머지] → 없으면 유통명(sci) */
   const sciNameHtml = (p) => {
+    if (hasTaxon(p)) return taxonHtml(p.taxon, true);
     if (p.sub || !(p.sciName && (p.sciName[0] || p.sciName[1]))) return sciHtml(p);
     const [italic = '', rest = ''] = p.sciName;
     return `<i>${esc(italic)}</i>${rest ? ' ' + esc(rest) : ''}`;
@@ -40,6 +70,7 @@
   const codeHtml = (p) => (p && p.code ? `<span class="sci-code">${esc(p.code)}</span>` : '');
   const sciHtml = (p) => {
     if (p.sub) return esc(p.sub);
+    if (hasTaxon(p)) return taxonHtml(p.taxon);   // 유통명: 명명자 없이
     const [italic = '', rest = ''] = p.sci || [];
     return `<i>${esc(italic)}</i>${rest ? ' ' + esc(rest) : ''}`;
   };
@@ -91,5 +122,5 @@
   const saveOrder = (o) => { try { sessionStorage.setItem(ORDER_KEY, JSON.stringify(o)); } catch (e) {} };
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
-  window.PM_SHOP = { config, esc, won, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, isTest, sciHtml, sciNameHtml, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder };
+  window.PM_SHOP = { config, esc, won, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, isTest, sciHtml, sciNameHtml, taxonText, taxonHtml, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder };
 })();

@@ -36,7 +36,12 @@
     const m = matters().find((x) => x.id === p.matter);
     return m ? `MATTER · ${m.name}` : '—';
   };
-  const secondLine = (p) => (p.sub ? esc(p.sub) : p.sci ? `<i>${esc(p.sci[0] || '')}</i>${p.sci[1] ? ' ' + esc(p.sci[1]) : ''}${p.code ? ' ' + esc(p.code) : ''}` : '');
+  const secondLine = (p) => {
+    if (p.sub) return esc(p.sub);
+    const code = p.code ? ' ' + esc(p.code) : '';
+    if (p.taxon && p.taxon.genus && window.PM_SHOP) return window.PM_SHOP.taxonHtml(p.taxon, true) + code;
+    return p.sci ? `<i>${esc(p.sci[0] || '')}</i>${p.sci[1] ? ' ' + esc(p.sci[1]) : ''}${code}` : '';
+  };
 
   const stateEl = $('[data-adm-state]');
   const app = $('[data-adm-app]');
@@ -189,10 +194,12 @@
       F.name_en.value = (p.name && p.name.en) || '';
       F.name_ja.value = (p.name && p.name.ja) || '';
       F.where.value = p.category ? `category:${p.category}` : p.collab ? `collab:${p.collab}` : p.line ? `line:${p.line}` : p.matter ? `matter:${p.matter}` : F.where.options[0].value;
-      F.sci_i.value = (p.sci && p.sci[0]) || '';
-      F.sci_r.value = (p.sci && p.sci[1]) || '';
-      F.sn_i.value = (p.sci_name && p.sci_name[0]) || '';
-      F.sn_r.value = (p.sci_name && p.sci_name[1]) || '';
+      const tx = (p.taxon && p.taxon.genus) ? p.taxon : taxonFromLegacy(p);
+      F.tx_genus.value = tx.genus || '';
+      F.tx_qual.value = tx.qualifier || '';
+      F.tx_epithet.value = tx.epithet || '';
+      F.tx_author.value = tx.author || '';
+      F.tx_ident.value = tx.ident || '';
       F.sub.value = p.sub || '';
       F.code.value = p.code || '';
       F.price.value = p.price ?? '';
@@ -216,15 +223,122 @@
       F.sp_max.value = (sp.size && sp.size.max) ?? '';
     }
     showPreview(p && p.image);
+    F.id.dataset.touched = p ? '1' : '';
+    applyKind();
+    showTaxon();
     setEditor(true);
   };
   $('[data-adm-new]').addEventListener('click', () => openEditor(null));
 
-  /* 영문 이름으로 ID 자동 제안 (새 제품) */
-  F.name_en.addEventListener('input', () => {
-    if (editing || F.id.dataset.touched) return;
-    F.id.value = F.name_en.value.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
-  });
+  /* ID 자동 제안 (새 제품): 식물은 학명 + 개체 번호, 제품은 영어 이름에서 */
+  const slug = (v) => String(v).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  const suggestId = (text) => { if (!editing && !F.id.dataset.touched && text) F.id.value = slug(text); };
+  F.name_en.addEventListener('input', () => { if (!isPlantKind()) suggestId(F.name_en.value); });
+
+  /* ---------- 식물 이름 구성 (속명 · 한정어 · 종소명 · 명명자 · 추가 식별명 → 유통명 · 학명 · 영어 이름) ---------- */
+  const isPlantKind = () => F.where.value.startsWith('category:');
+  const taxonFromForm = () => {
+    const t = {};
+    [['genus', F.tx_genus], ['qualifier', F.tx_qual], ['epithet', F.tx_epithet], ['author', F.tx_author], ['ident', F.tx_ident]].forEach(([k, el]) => {
+      const v = el.value.trim().replace(/\s+/g, ' ');
+      if (v) t[k] = k === 'ident' ? v.replace(/^['‘’"“”]+|['‘’"“”]+$/g, '').trim() : v;
+    });
+    return t;
+  };
+  /* 예전 식으로 저장된 식물(유통명 [이탤릭, 나머지] · 학명)은 칸으로 풀어서 보여 줌 */
+  const taxonFromLegacy = (p) => {
+    const [it = '', rest = ''] = p.sci || [];
+    const w = String(it).trim().split(/\s+/).filter(Boolean);
+    const t = { genus: w[0] || '', epithet: w.slice(1).join(' ') };
+    let r = String(rest).trim();
+    const m = r.match(/^(sp\.|aff\.|cf\.|var\.|subsp\.|f\.)\s*(.*)$/);
+    if (m) { t.qualifier = m[1]; r = m[2]; }
+    const q = r.match(/['‘’"“”]([^'‘’"“”]+)['‘’"“”]/);
+    if (q) { t.ident = q[1]; r = r.replace(q[0], '').trim(); }
+    if (r && !t.epithet) t.epithet = r;
+    if (p.sci_name && p.sci_name[1]) t.author = p.sci_name[1];
+    return t;
+  };
+  const numTag = () => (F.name_ko.value.trim().match(/\s*(#\S+)$/) || [])[1] || '';
+  const englishName = (t) => { const base = window.PM_SHOP.taxonText(t); return base ? `${base}${numTag() ? ` ${numTag()}` : ''}` : ''; };
+  const taxonEl = $('[data-adm-taxon]');
+  const showTaxon = () => {
+    const t = taxonFromForm();
+    if (!t.genus) { taxonEl.innerHTML = ''; return; }
+    const S = window.PM_SHOP;
+    taxonEl.innerHTML = `<span>이름 아래</span> ${S.taxonHtml(t)}<br><span>개체 정보 학명</span> ${S.taxonHtml(t, true)}<br><span>English</span> ${esc(englishName(t))}`;
+    if (isPlantKind()) suggestId(englishName(t));
+  };
+  ['tx_genus', 'tx_qual', 'tx_epithet', 'tx_author', 'tx_ident', 'name_ko'].forEach((k) => F[k].addEventListener('input', showTaxon));
+  F.tx_qual.addEventListener('change', showTaxon);
+  /* 구분에 따라 칸 나누기: 식물이면 모델명 숨김, 제품이면 식물 칸(학명 · 계통 코드 · 개체 정보) 숨김 (값은 지우지 않음) */
+  const applyKind = () => {
+    const plant = isPlantKind();
+    form.querySelectorAll('[data-only]').forEach((el) => { el.hidden = (el.dataset.only === 'plant') !== plant; });
+  };
+  F.where.addEventListener('change', () => { applyKind(); showTaxon(); });
+
+  /* ---------- 자동 번역 (한국어 → English · 日本語 · supabase/functions/translate) ----------
+     비어 있는 칸, 또는 한국어를 고쳤는데 영어 · 일본어는 그대로인 칸만 번역해서 채움 (직접 고친 번역은 그대로) */
+  const TRANSLATE_URL = 'https://qssrtzvipwvxcfszxomo.supabase.co/functions/v1/translate';
+  const PUBLISHABLE_KEY = 'sb_publishable_qJhjHRcc95Ew7bYRs3Qt4A_N0nQw9hu';   // 공개 키
+  const TR_ERRORS = { no_key: '번역 키가 아직 설정되지 않았습니다', bad_key: '번역 키가 맞지 않습니다', forbidden: '관리자 로그인이 필요합니다', rate_limited: '번역 요청이 많습니다. 잠시 뒤 다시 저장해 주세요' };
+  const callTranslate = async (items, plant) => {
+    const token = A && A.accessToken ? await A.accessToken() : null;
+    const r = await fetch(TRANSLATE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: PUBLISHABLE_KEY, Authorization: `Bearer ${token || ''}` },
+      body: JSON.stringify({ items, plant }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(TR_ERRORS[data.error] || `번역 서버 오류 (${data.error || r.status})`);
+    return data;
+  };
+  /* 저장 전에 번역이 필요한 칸을 찾아 채움 → 실패하면 한국어만 저장 (사이트는 한국어로 보임) */
+  const autoTranslate = async (plant) => {
+    const was = editing || {};
+    const wasTaxon = JSON.stringify((was.taxon && was.taxon.genus) ? was.taxon : {});
+    const fields = [
+      { id: 'desc', ko: F.desc_ko, en: F.desc_en, ja: F.desc_ja, was: was.description },
+      ...(plant ? [
+        { id: 'origin', ko: F.origin_ko, en: F.origin_en, ja: F.origin_ja, was: was.origin },
+        { id: 'habitat', ko: F.habitat_ko, en: F.habitat_en, ja: F.habitat_ja, was: was.habitat },
+        { id: 'place', ko: F.sp_place_ko, en: F.sp_place_en, ja: F.sp_place_ja, was: was.specimen && was.specimen.place },
+      ] : [{ id: 'name', ko: F.name_ko, en: F.name_en, ja: F.name_ja, was: was.name }]),
+    ];
+    const plan = [];
+    fields.forEach((f) => {
+      const ko = f.ko.value.trim();
+      if (!ko) return;
+      const w = f.was || {};
+      const changed = ko !== (w.ko || '');
+      const setEn = !f.en.value.trim() || (changed && f.en.value.trim() === (w.en || ''));
+      const setJa = !f.ja.value.trim() || (changed && f.ja.value.trim() === (w.ja || ''));
+      if (setEn || setJa) plan.push({ f, setEn, setJa, ko });
+    });
+    /* 식물 이름: 영어는 학명에서 바로, 일본어는 번역 (가타카나) */
+    let plantReq = null;
+    let setJaName = false;
+    if (plant) {
+      const t = taxonFromForm();
+      const wn = was.name || {};
+      const nameChanged = F.name_ko.value.trim() !== (wn.ko || '') || JSON.stringify(t) !== wasTaxon;
+      const en = englishName(t);
+      if (en && (!F.name_en.value.trim() || (nameChanged && F.name_en.value.trim() === (wn.en || '')))) F.name_en.value = en;
+      setJaName = Boolean(en) && (!F.name_ja.value.trim() || (nameChanged && F.name_ja.value.trim() === (wn.ja || '')));
+      if (setJaName) plantReq = { ko_name: F.name_ko.value.trim(), latin: window.PM_SHOP.taxonText(t), tag: numTag() };
+    }
+    if (!plan.length && !plantReq) return null;
+    const res = await callTranslate(plan.map((x) => ({ id: x.f.id, ko: x.ko })), plantReq);
+    (res.items || []).forEach((it) => {
+      const x = plan.find((y) => y.f.id === it.id);
+      if (!x) return;
+      if (x.setEn && it.en) x.f.en.value = it.en;
+      if (x.setJa && it.ja) x.f.ja.value = it.ja;
+    });
+    if (setJaName && res.ja_name) F.name_ja.value = res.ja_name;
+    return true;
+  };
   F.id.addEventListener('input', () => { F.id.dataset.touched = '1'; });
   ['price', 'stock'].forEach((k) => F[k].addEventListener('input', () => { const d = F[k].value.replace(/[^\d]/g, ''); if (d !== F[k].value) F[k].value = d; }));
 
@@ -260,6 +374,19 @@
     }
   });
 
+  /* 이름 구성 → 저장할 칸: taxon 그대로 + 예전 칸(sci 유통명 [앞, 나머지] · sci_name 학명)도 함께 (검색 · 묶음 · 예전 화면용) */
+  const taxonColumns = (t) => {
+    if (!t || !t.genus) return { taxon: null, sci: null, sci_name: null };
+    const S = window.PM_SHOP;
+    const head = t.qualifier ? t.genus : [t.genus, t.epithet].filter(Boolean).join(' ');
+    const trade = S.taxonText(t);
+    const full = S.taxonText(t, true);
+    return {
+      taxon: t,
+      sci: [head, trade.slice(head.length).trim()],
+      sci_name: t.author ? [head, full.slice(head.length).trim()] : null,
+    };
+  };
   const showFormErr = (text) => { formErr.textContent = text; formErr.hidden = !text; };
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -271,6 +398,16 @@
     const code = F.code.value.trim().replace(/\s+/g, ' ');
     if (code && !/^[A-Za-z0-9][A-Za-z0-9 ._#+/_-]{0,39}$/.test(code)) { showFormErr('계통 코드는 영문 · 숫자 · - _ . # / 로 40자까지 써 주세요. (예: LA0515-05, LA0022-05z)'); F.code.focus(); return; }
     if (!editing && !pendingImage) { showFormErr('제품 사진을 골라 주세요. (맨 위 [사진 고르기])'); imgPreview.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+    const plant = isPlantKind();
+    const tx = plant ? taxonFromForm() : null;
+    if (plant && !tx.genus) { showFormErr('속명을 써 주세요. (예: Ficus)'); F.tx_genus.focus(); return; }
+    if (plant && !/^[A-Z][a-z-]+$/.test(tx.genus.replace(/^×\s*/, ''))) { showFormErr('속명은 영문으로, 첫 글자만 대문자로 써 주세요. (예: Ficus)'); F.tx_genus.focus(); return; }
+    const btn = form.querySelector('[type=submit]');
+    btn.disabled = true;
+    btn.textContent = '번역하는 중…';
+    let trWarn = '';
+    try { await autoTranslate(plant); } catch (err) { trWarn = errText(err); }
+    btn.textContent = '저장하는 중…';
     const [kind, place] = F.where.value.split(':');
     const nm = { ko: F.name_ko.value.trim() };
     if (F.name_en.value.trim()) nm.en = F.name_en.value.trim();
@@ -298,10 +435,9 @@
       line: kind === 'line' ? place : null,
       matter: kind === 'matter' ? place : null,
       name: nm,
-      sci: F.sci_i.value.trim() || F.sci_r.value.trim() ? [F.sci_i.value.trim(), F.sci_r.value.trim()] : null,
-      sci_name: F.sn_i.value.trim() || F.sn_r.value.trim() ? [F.sn_i.value.trim(), F.sn_r.value.trim()] : null,   // 학명 (비면 유통명 그대로)
-      sub: F.sub.value.trim() || null,
-      code: code || null,
+      ...taxonColumns(tx),   // taxon · sci(유통명) · sci_name(학명) — 제품이면 모두 비움
+      sub: plant ? null : (F.sub.value.trim() || null),
+      code: plant ? (code || null) : null,
       price: numOrNull(F.price.value),
       stock: numOrNull(F.stock.value),
       status: F.status.value,
@@ -312,9 +448,6 @@
       habitat: byLang('habitat'),
       specimen: Object.keys(specimen).length ? specimen : null,
     };
-    const btn = form.querySelector('[type=submit]');
-    btn.disabled = true;
-    btn.textContent = '저장하는 중…';
     try {
       if (pendingImage) {
         const path = `${id}/${Date.now()}.jpg`;
@@ -326,7 +459,7 @@
       if (editing) res = await db.from('shop_products').update(row).eq('id', editing.id);
       else res = await db.from('shop_products').insert({ ...row, sort: (products.reduce((m, p) => Math.max(m, p.sort || 0), 0)) + 10 });
       if (res.error) throw res.error;
-      PM.toast(editing ? '저장했습니다' : '새 제품을 등록했습니다');
+      PM.toast(trWarn ? `저장했습니다 · 자동 번역은 못 했습니다 (${trWarn}) — 영어 · 일본어는 한국어로 보입니다` : (editing ? '저장했습니다' : '새 제품을 등록했습니다'));
       setEditor(false);
       await loadProducts();
     } catch (err) {

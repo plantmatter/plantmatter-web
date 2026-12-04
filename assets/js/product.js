@@ -23,7 +23,11 @@
   let max = S.maxQty(p);
   let qty = 1;
 
+  /* 사진 보기 방식: 'slide' = 옆으로 넘기기 (PC · 모바일) · 'stack' = 예전처럼 세로로 쌓기 — 한 줄만 바꾸면 됨 */
+  const GALLERY = 'slide';
   const CHEV = '<svg class="acc__chev" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>';
+  const GAL_PREV = '<svg viewBox="0 0 10 18" aria-hidden="true"><path d="M8.5 1.5L1.5 9l7 7.5"/></svg>';
+  const GAL_NEXT = '<svg viewBox="0 0 10 18" aria-hidden="true"><path d="M1.5 1.5L8.5 9l-7 7.5"/></svg>';
   const MINUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"/></svg>';
   const PLUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M8 3v10"/></svg>';
 
@@ -107,6 +111,50 @@
     return html;
   };
 
+  /* ---------- 사진 (첫 장 = 목록 썸네일 · 아래 그라데이션) ----------
+     slide: 옆으로 넘기기 — 모바일은 밀어서, PC는 좌우 화살표 · 키보드 ← → · 트랙패드. 사진 아래 '1 / 3'
+            모든 사진이 같은 세로 3:4 틀 · 가로 사진(16:9 등)은 가운데에 두고 위아래는 같은 회색 톤 (넘길 때 높이가 안 바뀜)
+     stack: 세로로 이어 붙이기 (가로 사진은 제 비율) */
+  const figureHtml = (src, i, name, lazy) => `<figure class="pd__img${p.plain ? ' is-plain' : i ? ' is-tone' : ''}"><img src="${esc(src)}" alt="${i ? '' : esc(name)}" width="750" height="1000"${i && lazy ? ' loading="lazy"' : ''}></figure>`;
+  const mediaHtml = (images, name) => {
+    if (GALLERY !== 'slide' || images.length < 2) return `<div class="pd__media">${images.map((src, i) => figureHtml(src, i, name, true)).join('')}</div>`;
+    return `<div class="pd__media is-slide" data-gal>
+        <div class="pd-gal">
+          <div class="pd-gal__track" data-gal-track tabindex="0" role="group" aria-roledescription="carousel" aria-label="${esc(t('galLabel', { n: images.length }))}">${images.map((src, i) => figureHtml(src, i, name, false)).join('')}</div>
+          <button class="pd-gal__nav pd-gal__nav--prev" type="button" data-gal-prev aria-label="${esc(t('galPrev'))}">${GAL_PREV}</button>
+          <button class="pd-gal__nav pd-gal__nav--next" type="button" data-gal-next aria-label="${esc(t('galNext'))}">${GAL_NEXT}</button>
+          <p class="pd-gal__count" data-gal-count aria-live="polite">1 / ${images.length}</p>
+        </div>
+      </div>`;
+  };
+  const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setupGallery = () => {
+    const gal = main.querySelector('[data-gal]');
+    if (!gal) return;
+    const track = gal.querySelector('[data-gal-track]');
+    const n = track.children.length;
+    const count = gal.querySelector('[data-gal-count]');
+    const prev = gal.querySelector('[data-gal-prev]');
+    const next = gal.querySelector('[data-gal-next]');
+    const idx = () => Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+    const sync = () => { const i = idx(); count.textContent = `${i + 1} / ${n}`; prev.disabled = i <= 0; next.disabled = i >= n - 1; };
+    const go = (i) => track.scrollTo({ left: Math.max(0, Math.min(n - 1, i)) * track.clientWidth, behavior: reduceMotion() ? 'auto' : 'smooth' });
+    prev.addEventListener('click', () => go(idx() - 1));
+    next.addEventListener('click', () => go(idx() + 1));
+    let raf = 0;
+    track.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(sync); }, { passive: true });
+    sync();
+  };
+  /* 키보드 ← → 로 사진 넘기기 (입력 칸에 있을 때는 그대로) */
+  document.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    const btn = main.querySelector(e.key === 'ArrowRight' ? '[data-gal-next]' : '[data-gal-prev]');
+    if (!btn || btn.disabled) return;
+    e.preventDefault();
+    btn.click();
+  });
+
   const buyHref = () => `/checkout/?id=${encodeURIComponent(p.id)}&qty=${qty}`;
   const pcs = (n) => t('pieces', { n });
 
@@ -145,9 +193,7 @@
     document.title = `${name} — PLANT MATTER`;
 
     main.innerHTML = `
-      <div class="pd__media">
-        ${images.map((src, i) => `<figure class="pd__img${p.plain ? ' is-plain' : i ? ' is-tone' : ''}"><img src="${esc(src)}" alt="${i ? '' : esc(name)}" width="750" height="1000"${i ? ' loading="lazy"' : ''}></figure>`).join('')}
-      </div>
+      ${mediaHtml(images, name)}
       <div class="pd__info"><div class="pd__inner">
         <h1 class="pd__name">${esc(name)}</h1>
         <p class="pd__sci">${S.sciHtml(p)}</p>
@@ -198,7 +244,8 @@
         : `<a href="/plant/">PLANT</a>` + (cat ? `<span aria-hidden="true">/</span><a href="/plant/?c=${esc(cat.id)}">${esc(cat.name)}</a>` : ''))
       + `<span aria-hidden="true">/</span><span aria-current="page">${esc(name)}</span>`;
     if (canBuy) update();
-    /* 가로 사진(예: 16:9)은 세로 3:4 칸에 잘리지 않게 제 비율로 (.pd__img.is-wide) */
+    setupGallery();
+    /* 가로 사진(예: 16:9): stack 이면 제 비율로, slide 면 3:4 틀 가운데에 (.pd__img.is-wide) */
     main.querySelectorAll('.pd__img img').forEach((img) => {
       const fit = () => { if (img.naturalWidth) img.parentElement.classList.toggle('is-wide', img.naturalWidth > img.naturalHeight * 1.05); };
       if (img.complete) fit(); else img.addEventListener('load', fit, { once: true });
