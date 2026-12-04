@@ -279,7 +279,10 @@
   F.where.addEventListener('change', () => { applyKind(); showTaxon(); });
 
   /* ---------- 자동 번역 (한국어 → English · 日本語 · supabase/functions/translate) ----------
-     비어 있는 칸, 또는 한국어를 고쳤는데 영어 · 일본어는 그대로인 칸만 번역해서 채움 (직접 고친 번역은 그대로) */
+     비어 있는 칸, 또는 한국어를 고쳤는데 영어 · 일본어는 그대로인 칸만 번역해서 채움 (직접 고친 번역은 그대로)
+     지금은 꺼 둠 (false): 영어 · 일본어는 채팅으로 Claude 에게 보내 번역해서 올림 · 식물의 영어 이름만 학명에서 바로 채움
+     다시 켜려면 true + translate 함수 배포 + Supabase 에 ANTHROPIC_API_KEY */
+  const AUTO_TRANSLATE = false;
   const TRANSLATE_URL = 'https://qssrtzvipwvxcfszxomo.supabase.co/functions/v1/translate';
   const PUBLISHABLE_KEY = 'sb_publishable_qJhjHRcc95Ew7bYRs3Qt4A_N0nQw9hu';   // 공개 키
   const TR_ERRORS = { no_key: '번역 키가 아직 설정되지 않았습니다', bad_key: '번역 키가 맞지 않습니다', forbidden: '관리자 로그인이 필요합니다', rate_limited: '번역 요청이 많습니다. 잠시 뒤 다시 저장해 주세요' };
@@ -329,6 +332,7 @@
       if (setJaName) plantReq = { ko_name: F.name_ko.value.trim(), latin: window.PM_SHOP.taxonText(t), tag: numTag() };
     }
     if (!plan.length && !plantReq) return null;
+    if (!AUTO_TRANSLATE) return 'pending';   // 번역할 칸이 있음 → 저장 후 안내
     const res = await callTranslate(plan.map((x) => ({ id: x.f.id, ko: x.ko })), plantReq);
     (res.items || []).forEach((it) => {
       const x = plan.find((y) => y.f.id === it.id);
@@ -404,9 +408,10 @@
     if (plant && !/^[A-Z][a-z-]+$/.test(tx.genus.replace(/^×\s*/, ''))) { showFormErr('속명은 영문으로, 첫 글자만 대문자로 써 주세요. (예: Ficus)'); F.tx_genus.focus(); return; }
     const btn = form.querySelector('[type=submit]');
     btn.disabled = true;
-    btn.textContent = '번역하는 중…';
+    if (AUTO_TRANSLATE) btn.textContent = '번역하는 중…';
     let trWarn = '';
-    try { await autoTranslate(plant); } catch (err) { trWarn = errText(err); }
+    let trPending = false;
+    try { trPending = (await autoTranslate(plant)) === 'pending'; } catch (err) { trWarn = errText(err); }
     btn.textContent = '저장하는 중…';
     const [kind, place] = F.where.value.split(':');
     const nm = { ko: F.name_ko.value.trim() };
@@ -459,7 +464,9 @@
       if (editing) res = await db.from('shop_products').update(row).eq('id', editing.id);
       else res = await db.from('shop_products').insert({ ...row, sort: (products.reduce((m, p) => Math.max(m, p.sort || 0), 0)) + 10 });
       if (res.error) throw res.error;
-      PM.toast(trWarn ? `저장했습니다 · 자동 번역은 못 했습니다 (${trWarn}) — 영어 · 일본어는 한국어로 보입니다` : (editing ? '저장했습니다' : '새 제품을 등록했습니다'));
+      const done = editing ? '저장했습니다' : '새 제품을 등록했습니다';
+      PM.toast(trWarn ? `저장했습니다 · 자동 번역은 못 했습니다 (${trWarn}) — 영어 · 일본어는 한국어로 보입니다`
+        : trPending ? `${done} · 영어 · 일본어 번역이 아직 없는 칸이 있습니다 (번역을 올리기 전까지는 한국어로 보입니다)` : done);
       setEditor(false);
       await loadProducts();
     } catch (err) {
