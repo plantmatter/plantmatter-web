@@ -218,7 +218,7 @@ ${collabItems}
   var BIZ = {
     name: '플랜트매터 (PLANT MATTER)',
     ceo: '이성범',
-    bizNo: '',               // 사업자등록번호 (예: 123-45-67890) — 넣으면 '사업자정보확인' 링크도 생김
+    bizNo: '740-10-03079',   // 사업자등록번호 — '사업자정보확인'(공정거래위원회) 링크도 이 번호로
     mailOrderNo: '제2026-성남분당B-1177호',
     addr: '경기도 성남시 분당구 수내로 181, 305동 1702호 (분당동, 샛별마을)',
     phone: '010-8746-3917',  // 고객센터 전화 (하단 '대표번호')
@@ -239,7 +239,7 @@ ${collabItems}
   var footLink = function (key, label, href, extra) { return '<li><a href="' + href + '"' + (extra || '') + ' data-i18n="' + key + '">' + label + '</a></li>'; };
   var OUT = ' target="_blank" rel="noopener"';
   var bizDigits = BIZ.bizNo.replace(/\D/g, '');
-  var bizBit = function (key, label, value, html) { return value ? '<span class="foot__bi">' + (key ? '<span data-i18n="' + key + '">' + label + '</span>: ' : '') + (html || escH(value)) + '</span>' : ''; };
+  var bizBit = function (key, label, value, html, wrap) { return value ? '<span class="foot__bi' + (wrap ? ' is-wrap' : '') + '">' + (key ? '<span data-i18n="' + key + '">' + label + '</span>: ' : '') + (html || escH(value)) + '</span>' : ''; };
   var FOOT_INFO = '<div class="foot__cols">'
     + footCol('footColCs', '고객서비스', [
       footLink('footOrders', '주문 조회', '/account/'),
@@ -260,7 +260,7 @@ ${collabItems}
       bizBit('', '', BIZ.name),
       bizBit('footBizNo', '사업자등록번호', BIZ.bizNo),
       bizBit('footCeo', '대표자', BIZ.ceo),
-      bizBit('', '', BIZ.addr),
+      bizBit('', '', BIZ.addr, '', true),   // 주소만 중간에서 줄바꿈 (나머지는 한 덩어리로)
       bizBit('footTel', '대표번호', BIZ.phone, BIZ.phone ? '<a href="tel:' + BIZ.phone.replace(/[^\d+]/g, '') + '">' + escH(BIZ.phone) + '</a>' + (BIZ.hours ? ' (' + escH(BIZ.hours) + ')' : '') : ''),
       bizBit('footEmail', '이메일', BIZ.email, BIZ.email ? '<a href="mailto:' + escH(BIZ.email) + '">' + escH(BIZ.email) + '</a>' : ''),
       bizBit('footPrivacyOfficer', '개인정보 보호 책임자', BIZ.privacyOfficer),
