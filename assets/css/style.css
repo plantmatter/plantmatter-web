@@ -227,7 +227,7 @@ button, input, select { font: inherit; color: inherit; }
 .pd__img img { width: 100%; height: 100%; object-fit: cover; }
 .pd__img.is-wide { aspect-ratio: 16 / 9; }   /* 가로 사진은 제 비율로 (product.js) */
 .pd__img.is-tone::after { background: rgba(23, 23, 23, .055); }   /* 둘째 장부터: 첫 장 그라데이션이 끝나는 회색 톤 그대로 (흰 배경 → 같은 회색) */
-/* 사진 옆으로 넘기기 (product.js GALLERY = 'slide') — 같은 3:4 틀 · 화살표 · 키보드 ← → · 1 / 3 */
+/* 사진 옆으로 넘기기 (product.js GALLERY = 'slide') — 같은 3:4 틀 · 3초마다 저절로 · 메인과 같은 차오르는 막대 (.bar) */
 .pd__media.is-slide { display: block; }
 .pd-gal { position: relative; width: min(100%, calc((100vh - var(--gnb-h) - 48px) * .75)); margin: 0 auto; }
 .pd-gal__track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; outline: none; }
@@ -236,16 +236,8 @@ button, input, select { font: inherit; color: inherit; }
 .pd__media.is-slide .pd__img.is-wide { aspect-ratio: 3 / 4; }
 .pd__media.is-slide .pd__img.is-wide img { object-fit: contain; }
 .pd__img.is-tone { background: #fff; }   /* 가로 사진 위아래 여백도 흰색 + 톤 = 같은 회색 */
-.pd-gal__nav {
-  position: absolute; top: 50%; z-index: 2; display: grid; place-items: center; width: 44px; height: 44px; margin-top: -22px; padding: 0;
-  border: 0; border-radius: 50%; background: rgba(255, 255, 255, .82); color: var(--text); cursor: pointer; transition: opacity .2s, background .2s;
-}
-.pd-gal__nav:hover { background: #fff; }
-.pd-gal__nav:disabled { opacity: 0; pointer-events: none; }
-.pd-gal__nav svg { width: 9px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; }
-.pd-gal__nav--prev { left: 14px; }
-.pd-gal__nav--next { right: 14px; }
-.pd-gal__count { position: absolute; right: 14px; bottom: 14px; z-index: 2; margin: 0; padding: 4px 11px; border-radius: 999px; background: rgba(255, 255, 255, .82); font-size: 11px; letter-spacing: .08em; color: var(--mid); }
+.pd-gal__bars { position: absolute; left: 50%; top: 18px; z-index: 2; display: flex; gap: 8px; transform: translateX(-50%); mix-blend-mode: difference; }   /* 위쪽: 식물 사진은 아래쪽에 잎·화분·손이 있어 막대가 묻힘 · 위는 대개 배경 */
+.pd__media.is-paused .bar.is-active .bar__fill { animation-play-state: paused; }   /* 마우스를 올리거나 만지는 동안 · 화면 밖 · 다른 탭 */
 .pd__info { padding: 24px var(--side) 80px clamp(40px, 6vw, 120px); }
 .pd__inner { position: sticky; top: calc(var(--gnb-h) + 40px); max-width: 500px; padding-top: 32px; }
 .pd__name { margin: 0; font-size: 26px; font-weight: 300; line-height: 1.35; letter-spacing: .01em; }

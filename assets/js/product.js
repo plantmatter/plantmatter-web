@@ -26,8 +26,6 @@
   /* 사진 보기 방식: 'slide' = 옆으로 넘기기 (PC · 모바일) · 'stack' = 예전처럼 세로로 쌓기 — 한 줄만 바꾸면 됨 */
   const GALLERY = 'slide';
   const CHEV = '<svg class="acc__chev" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>';
-  const GAL_PREV = '<svg viewBox="0 0 10 18" aria-hidden="true"><path d="M8.5 1.5L1.5 9l7 7.5"/></svg>';
-  const GAL_NEXT = '<svg viewBox="0 0 10 18" aria-hidden="true"><path d="M1.5 1.5L8.5 9l-7 7.5"/></svg>';
   const MINUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"/></svg>';
   const PLUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M8 3v10"/></svg>';
 
@@ -112,7 +110,7 @@
   };
 
   /* ---------- 사진 (첫 장 = 목록 썸네일 · 아래 그라데이션) ----------
-     slide: 옆으로 넘기기 — 3초마다 저절로 (메인 화면처럼) · 모바일은 밀어서, PC는 좌우 화살표 · 키보드 ← → · 트랙패드. '1 / 3'
+     slide: 옆으로 넘기기 — 3초마다 저절로 (메인 화면처럼 아래 막대가 차오르면 다음 사진) · 막대를 누르면 그 사진 · 모바일은 밀어서 · 키보드 ← → · 트랙패드
             모든 사진이 같은 세로 3:4 틀 · 가로 사진(16:9 등)은 가운데에 두고 위아래는 같은 회색 톤 (넘길 때 높이가 안 바뀜)
      stack: 세로로 이어 붙이기 (가로 사진은 제 비율) */
   const figureHtml = (src, i, name, lazy) => `<figure class="pd__img${p.plain ? ' is-plain' : i ? ' is-tone' : ''}"><img src="${esc(src)}" alt="${i ? '' : esc(name)}" width="750" height="1000"${i && lazy ? ' loading="lazy"' : ''}></figure>`;
@@ -121,9 +119,7 @@
     return `<div class="pd__media is-slide" data-gal>
         <div class="pd-gal">
           <div class="pd-gal__track" data-gal-track tabindex="0" role="group" aria-roledescription="carousel" aria-label="${esc(t('galLabel', { n: images.length }))}">${images.map((src, i) => figureHtml(src, i, name, false)).join('')}</div>
-          <button class="pd-gal__nav pd-gal__nav--prev" type="button" data-gal-prev aria-label="${esc(t('galPrev'))}">${GAL_PREV}</button>
-          <button class="pd-gal__nav pd-gal__nav--next" type="button" data-gal-next aria-label="${esc(t('galNext'))}">${GAL_NEXT}</button>
-          <p class="pd-gal__count" data-gal-count aria-live="polite">1 / ${images.length}</p>
+          <div class="pd-gal__bars" role="group" aria-label="${esc(t('galPick'))}">${images.map((_, i) => `<button class="bar${i ? '' : ' is-active'}" type="button" data-gal-bar="${i}" aria-label="${esc(t('galGo', { n: i + 1, total: images.length }))}" aria-current="${i ? 'false' : 'true'}"><span class="bar__fill"></span></button>`).join('')}</div>
         </div>
       </div>`;
   };
@@ -136,14 +132,17 @@
   const GAL_SPEED = 1100;
   const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);   // = cubic-bezier(.65, 0, .35, 1) (메인 슬라이드와 같은 곡선)
   let galStop = () => {};
+  let galStep = null;   // 키보드 ← → 용
   const setupGallery = () => {
     galStop();
     galStop = () => {};
+    galStep = null;
     const gal = main.querySelector('[data-gal]');
     if (!gal) return;
     const track = gal.querySelector('[data-gal-track]');
     const n = track.children.length;
-    const count = gal.querySelector('[data-gal-count]');
+    const bars = [...gal.querySelectorAll('[data-gal-bar]')];
+    gal.style.setProperty('--interval', `${GAL_INTERVAL}ms`);   // 막대가 차오르는 시간 (style.css .bar)
     /* 마지막 → 첫 장으로 이어지게 첫 장 복사본을 맨 뒤에 (도착하면 진짜 첫 장으로 조용히 바꿈) */
     const clone = track.children[0].cloneNode(true);
     clone.setAttribute('aria-hidden', 'true');
@@ -152,9 +151,16 @@
 
     const w = () => Math.max(1, track.clientWidth);
     const idx = () => Math.round(track.scrollLeft / w());
-    const sync = () => { count.textContent = `${(idx() % n) + 1} / ${n}`; };
+    let active = 0;
+    const activate = (k) => {   // 막대 k 를 처음부터 다시 채움
+      active = k;
+      bars.forEach((b) => { b.classList.remove('is-active'); b.setAttribute('aria-current', 'false'); });
+      void bars[k].offsetWidth;
+      bars[k].classList.add('is-active');
+      bars[k].setAttribute('aria-current', 'true');
+    };
     const jump = (i) => { track.style.scrollSnapType = 'none'; track.scrollLeft = i * w(); track.style.scrollSnapType = ''; };
-    const settle = () => { if (idx() >= n) jump(idx() - n); sync(); };
+    const settle = () => { if (idx() >= n) jump(idx() - n); };
     let raf = 0;
     let moving = false;
     const animateTo = (to) => {
@@ -181,66 +187,61 @@
       let to = cur + dir;
       if (to < 0) { jump(n); to = n - 1; }   // 첫 장에서 뒤로: 복사본(= 첫 장) 자리로 옮긴 뒤 마지막 장으로
       animateTo(to);
+      activate(to % n);
     };
+    galStep = step;
 
-    let timer = 0;
+    /* 멈춤: 막대 채우기를 멈추면 다음 사진으로도 안 넘어감 ('동작 줄이기' 설정은 style.css 에서 막대를 채워 둔 채 멈춤) */
     let visible = true;
     let hovering = false;
     let touching = false;
     let focused = false;
-    const canPlay = () => visible && !hovering && !touching && !focused && !document.hidden && !reduceMotion();
-    const schedule = () => {
-      clearTimeout(timer);
-      const on = canPlay();
-      count.setAttribute('aria-live', on ? 'off' : 'polite');   // 저절로 넘어가는 동안은 화면 낭독기가 매번 읽지 않게
-      if (on) timer = setTimeout(() => { if (canPlay()) step(1); schedule(); }, GAL_INTERVAL);
-    };
-
-    gal.querySelector('[data-gal-prev]').addEventListener('click', () => { step(-1); schedule(); });
-    gal.querySelector('[data-gal-next]').addEventListener('click', () => { step(1); schedule(); });
-    /* 손가락으로 밀기 (화면이 손을 따라오는 기본 스크롤) → 멈춘 뒤 정리하고 다시 3초 */
-    let syncRaf = 0;
+    const syncPause = () => gal.classList.toggle('is-paused', !(visible && !hovering && !touching && !focused && !document.hidden));
+    bars.forEach((b, k) => {
+      b.querySelector('.bar__fill').addEventListener('animationend', () => { if (b.classList.contains('is-active') && !moving) step(1); });
+      b.addEventListener('click', () => {
+        if (moving || k === active) return;
+        let cur = idx();
+        if (cur >= n) { jump(cur - n); cur -= n; }
+        animateTo(k);
+        activate(k);
+      });
+    });
+    /* 손가락으로 밀기 (화면이 손을 따라오는 기본 스크롤) → 멈추면 그 사진의 막대부터 다시 */
     let endTimer = 0;
     track.addEventListener('scroll', () => {
-      cancelAnimationFrame(syncRaf);
-      syncRaf = requestAnimationFrame(sync);
       if (moving) return;
       clearTimeout(endTimer);
-      endTimer = setTimeout(() => { if (!touching) { settle(); schedule(); } }, 160);
+      endTimer = setTimeout(() => { if (touching) return; settle(); const k = idx() % n; if (k !== active) activate(k); }, 160);
     }, { passive: true });
-    track.addEventListener('touchstart', () => { touching = true; clearTimeout(timer); }, { passive: true });
-    const untouch = () => { touching = false; schedule(); };
+    track.addEventListener('touchstart', () => { touching = true; syncPause(); }, { passive: true });
+    const untouch = () => { touching = false; syncPause(); };
     track.addEventListener('touchend', untouch, { passive: true });
     track.addEventListener('touchcancel', untouch, { passive: true });
-    gal.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { hovering = true; schedule(); } });
-    gal.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { hovering = false; schedule(); } });
-    gal.addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) { focused = true; schedule(); } });
-    gal.addEventListener('focusout', () => { focused = false; schedule(); });
+    gal.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { hovering = true; syncPause(); } });
+    gal.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { hovering = false; syncPause(); } });
+    gal.addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) { focused = true; syncPause(); } });
+    gal.addEventListener('focusout', () => { focused = false; syncPause(); });
     const io = 'IntersectionObserver' in window
-      ? new IntersectionObserver(([en]) => { visible = en.isIntersecting; schedule(); }, { threshold: 0.4 })
+      ? new IntersectionObserver(([en]) => { visible = en.isIntersecting; syncPause(); }, { threshold: 0.4 })
       : null;
     if (io) io.observe(gal);
-    const onVis = () => schedule();
-    document.addEventListener('visibilitychange', onVis);
+    document.addEventListener('visibilitychange', syncPause);
     galStop = () => {
-      clearTimeout(timer);
       clearTimeout(endTimer);
       cancelAnimationFrame(raf);
-      cancelAnimationFrame(syncRaf);
       if (io) io.disconnect();
-      document.removeEventListener('visibilitychange', onVis);
+      document.removeEventListener('visibilitychange', syncPause);
     };
-    sync();
-    schedule();
+    syncPause();
   };
   /* 키보드 ← → 로 사진 넘기기 (입력 칸에 있을 때는 그대로) */
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
     if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
-    const btn = main.querySelector(e.key === 'ArrowRight' ? '[data-gal-next]' : '[data-gal-prev]');
-    if (!btn) return;
+    if (!galStep) return;
     e.preventDefault();
-    btn.click();
+    galStep(e.key === 'ArrowRight' ? 1 : -1);
   });
 
   const buyHref = () => `/checkout/?id=${encodeURIComponent(p.id)}&qty=${qty}`;
