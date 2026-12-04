@@ -62,8 +62,8 @@ window.PM_PRODUCTS = [
     sci: ['Ficus trichocarpa', ''],
     price: 120000,
     status: 'available',
-    image: '/assets/img/products/ficus-trichocarpa.jpg?v=3',
-    images: ['/assets/img/products/ficus-trichocarpa.jpg?v=3', '/assets/img/products/ficus-trichocarpa-2.jpg?v=1#grad', '/assets/img/products/ficus-trichocarpa-3.jpg?v=1#grad', '/assets/img/products/ficus-trichocarpa-4.jpg?v=1#grad']   // 2 잎 확대 · 3 신엽 · 4 잎 — 흰 배경 (그림자 원본 그대로) · #grad = 모바일 아래 그라데이션 (PC는 회색 톤)
+    image: '/assets/img/products/ficus-trichocarpa.jpg?v=4',
+    images: ['/assets/img/products/ficus-trichocarpa.jpg?v=4', '/assets/img/products/ficus-trichocarpa-3.jpg?v=1#grad', '/assets/img/products/ficus-trichocarpa-2.jpg?v=1#grad', '/assets/img/products/ficus-trichocarpa-4.jpg?v=1#grad']   // 2 신엽 · 3 잎 확대 · 4 잎 — 흰 배경 (그림자 원본 그대로) · #grad = 모바일 아래 그라데이션 (PC는 회색 톤)
   },
   {
     id: 'specklinia-grobyi-1',
