@@ -34,6 +34,7 @@ window.PM_PRODUCTS = [
     category: 'tropical',
     name: { ko: '피커스 sp. ‘무룽 라야’', en: 'Ficus sp. ‘Murung Raya’', ja: 'フィカス sp.「ムルン・ラヤ」' },
     sci: ['Ficus', 'sp. ‘Murung Raya’'],
+    desc: {ko: "‘피커스 sp. 무룽 라야’는 인도네시아 보르네오섬, 중앙칼리만탄주 무룽 라야 지역에서 ‘하세 케이스케’가 처음 채집한 덩굴성 무화과나무입니다.\n자그마한 잎을 감싸는 은은한 은빛이 매력적인 식물입니다.", en: "Ficus sp. ‘Murung Raya’ is a climbing fig first collected by Keisuke Hase in Murung Raya, Central Kalimantan, on the island of Borneo, Indonesia.\nIts small leaves wrapped in a soft silvery sheen are what make it so charming.", ja: "フィカス sp.「ムルン・ラヤ」は、インドネシア・ボルネオ島、中部カリマンタン州ムルン・ラヤ地域でハセ・ケイスケ氏が初めて採集した、つる性のイチジクの仲間です。\n小さな葉を包む、ほのかな銀色の輝きが魅力の植物です。"},   // 설명 (가격 아래)
     code: 'LA0515-05',   // 계통 코드 (일본 LIFE+aq 채집 편 · supabase/web12_product_code.sql)
     origin: { ko: '인도네시아 보르네오섬, 중앙칼리만탄 무룽 라야', en: 'Murung Raya, Central Kalimantan, Borneo, Indonesia', ja: 'インドネシア・ボルネオ島、中部カリマンタン州ムルン・ラヤ' },
     habitat: { ko: '해발 1,400m 내외의 고산 지대 운무림', en: 'Montane cloud forest at around 1,400 m above sea level', ja: '標高1,400m前後の高地の雲霧林' },
