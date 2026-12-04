@@ -110,7 +110,7 @@
   };
 
   /* ---------- 사진 (첫 장 = 목록 썸네일 · 아래 그라데이션) ----------
-     slide: 옆으로 넘기기 — 3초마다 저절로 (메인 화면처럼 아래 막대가 차오르면 다음 사진) · 막대를 누르면 그 사진 · 모바일은 밀어서 · 키보드 ← → · 트랙패드
+     slide: 옆으로 넘기기 — 3초마다 저절로 (메인 화면처럼) · 사진 위 점: 지금 사진은 진하게 · 점을 누르면 그 사진 · 모바일은 밀어서 · 키보드 ← → · 트랙패드
             모든 사진이 같은 세로 3:4 틀 · 가로 사진(16:9 등)은 가운데에 두고 위아래는 같은 회색 톤 (넘길 때 높이가 안 바뀜)
      stack: 세로로 이어 붙이기 (가로 사진은 제 비율) */
   const figureHtml = (src, i, name, lazy) => `<figure class="pd__img${p.plain ? ' is-plain' : i ? ' is-tone' : ''}"><img src="${esc(src)}" alt="${i ? '' : esc(name)}" width="750" height="1000"${i && lazy ? ' loading="lazy"' : ''}></figure>`;
@@ -119,15 +119,16 @@
     return `<div class="pd__media is-slide" data-gal>
         <div class="pd-gal">
           <div class="pd-gal__track" data-gal-track tabindex="0" role="group" aria-roledescription="carousel" aria-label="${esc(t('galLabel', { n: images.length }))}">${images.map((src, i) => figureHtml(src, i, name, false)).join('')}</div>
-          <div class="pd-gal__bars" role="group" aria-label="${esc(t('galPick'))}">${images.map((_, i) => `<button class="bar${i ? '' : ' is-active'}" type="button" data-gal-bar="${i}" aria-label="${esc(t('galGo', { n: i + 1, total: images.length }))}" aria-current="${i ? 'false' : 'true'}"><span class="bar__fill"></span></button>`).join('')}</div>
+          <div class="pd-gal__dots" role="group" aria-label="${esc(t('galPick'))}">${images.map((_, i) => `<button class="pd-dot${i ? '' : ' is-active'}" type="button" data-gal-bar="${i}" aria-label="${esc(t('galGo', { n: i + 1, total: images.length }))}" aria-current="${i ? 'false' : 'true'}"><span class="pd-dot__timer"></span></button>`).join('')}</div>
         </div>
       </div>`;
   };
   const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   /* 자동 넘김: 메인 화면 슬라이드처럼 3초마다 다음 사진 · 마지막 다음은 다시 첫 장 (되감지 않고 계속 앞으로)
      넘어가는 움직임도 메인과 같게 (1.1초 · 천천히 출발 → 천천히 멈춤)
-     잠시 멈춤: 사진 위에 마우스가 있을 때 · 손가락으로 만지는 동안 · 사진이 화면 밖일 때 · 다른 탭을 볼 때 · '동작 줄이기' 설정
-     직접 넘기면 (화살표 · 키보드 · 밀기) 그때부터 다시 3초 */
+     화면을 위아래로 스크롤하거나 마우스를 올려도 계속 넘어감 (메인과 같게)
+     잠깐 멈추는 때는 손가락으로 사진을 옆으로 미는 동안 · 다른 탭을 볼 때 · '동작 줄이기' 설정뿐
+     직접 넘기면 (점 · 키보드 · 밀기) 그때부터 다시 3초 */
   const GAL_INTERVAL = 3000;
   const GAL_SPEED = 1100;
   const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);   // = cubic-bezier(.65, 0, .35, 1) (메인 슬라이드와 같은 곡선)
@@ -142,7 +143,7 @@
     const track = gal.querySelector('[data-gal-track]');
     const n = track.children.length;
     const bars = [...gal.querySelectorAll('[data-gal-bar]')];
-    gal.style.setProperty('--interval', `${GAL_INTERVAL}ms`);   // 막대가 차오르는 시간 (style.css .bar)
+    gal.style.setProperty('--interval', `${GAL_INTERVAL}ms`);   // 점마다 보이지 않는 3초 타이머 (style.css .pd-dot__timer)
     /* 마지막 → 첫 장으로 이어지게 첫 장 복사본을 맨 뒤에 (도착하면 진짜 첫 장으로 조용히 바꿈) */
     const clone = track.children[0].cloneNode(true);
     clone.setAttribute('aria-hidden', 'true');
@@ -152,7 +153,7 @@
     const w = () => Math.max(1, track.clientWidth);
     const idx = () => Math.round(track.scrollLeft / w());
     let active = 0;
-    const activate = (k) => {   // 막대 k 를 처음부터 다시 채움
+    const activate = (k) => {   // 점 k 를 진하게 + 3초 타이머 처음부터
       active = k;
       bars.forEach((b) => { b.classList.remove('is-active'); b.setAttribute('aria-current', 'false'); });
       void bars[k].offsetWidth;
@@ -191,14 +192,13 @@
     };
     galStep = step;
 
-    /* 멈춤: 막대 채우기를 멈추면 다음 사진으로도 안 넘어감 ('동작 줄이기' 설정은 style.css 에서 막대를 채워 둔 채 멈춤) */
-    let visible = true;
-    let hovering = false;
-    let touching = false;
+    /* 멈춤: 타이머를 멈추면 다음 사진으로도 안 넘어감 ('동작 줄이기' 설정이면 style.css 가 타이머를 꺼서 저절로 넘어가지 않음) */
+    let fingerDown = false;
+    let swiping = false;   // 손가락으로 옆으로 미는 중 (위아래 스크롤은 해당 없음)
     let focused = false;
-    const syncPause = () => gal.classList.toggle('is-paused', !(visible && !hovering && !touching && !focused && !document.hidden));
+    const syncPause = () => gal.classList.toggle('is-paused', swiping || focused || document.hidden);
     bars.forEach((b, k) => {
-      b.querySelector('.bar__fill').addEventListener('animationend', () => { if (b.classList.contains('is-active') && !moving) step(1); });
+      b.querySelector('.pd-dot__timer').addEventListener('animationend', () => { if (b.classList.contains('is-active') && !moving) step(1); });
       b.addEventListener('click', () => {
         if (moving || k === active) return;
         let cur = idx();
@@ -207,30 +207,36 @@
         activate(k);
       });
     });
-    /* 손가락으로 밀기 (화면이 손을 따라오는 기본 스크롤) → 멈추면 그 사진의 막대부터 다시 */
+    /* 손가락으로 옆으로 밀기 (화면이 손을 따라오는 기본 스크롤) → 멈추면 그 사진의 점부터 다시 3초
+       사진 위에서 위아래로 스크롤하는 것은 사진 넘김에 영향 없음 */
     let endTimer = 0;
     track.addEventListener('scroll', () => {
       if (moving) return;
+      if (fingerDown && !swiping) { swiping = true; syncPause(); }
       clearTimeout(endTimer);
-      endTimer = setTimeout(() => { if (touching) return; settle(); const k = idx() % n; if (k !== active) activate(k); }, 160);
+      endTimer = setTimeout(() => {
+        if (fingerDown) return;
+        settle();
+        const k = idx() % n;
+        if (k !== active) activate(k);
+        if (swiping) { swiping = false; syncPause(); }
+      }, 160);
     }, { passive: true });
-    track.addEventListener('touchstart', () => { touching = true; syncPause(); }, { passive: true });
-    const untouch = () => { touching = false; syncPause(); };
-    track.addEventListener('touchend', untouch, { passive: true });
-    track.addEventListener('touchcancel', untouch, { passive: true });
-    gal.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { hovering = true; syncPause(); } });
-    gal.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { hovering = false; syncPause(); } });
-    gal.addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) { focused = true; syncPause(); } });
+    track.addEventListener('touchstart', () => { fingerDown = true; }, { passive: true });
+    const lift = () => {
+      fingerDown = false;
+      if (!swiping) return;
+      clearTimeout(endTimer);   // 손을 뗀 뒤 제자리에 붙는 움직임이 끝나면 정리 (위 scroll → 160ms)
+      endTimer = setTimeout(() => { settle(); const k = idx() % n; if (k !== active) activate(k); swiping = false; syncPause(); }, 400);
+    };
+    track.addEventListener('touchend', lift, { passive: true });
+    track.addEventListener('touchcancel', lift, { passive: true });
+    gal.addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) { focused = true; syncPause(); } });   // 키보드(Tab)로 점에 왔을 때만
     gal.addEventListener('focusout', () => { focused = false; syncPause(); });
-    const io = 'IntersectionObserver' in window
-      ? new IntersectionObserver(([en]) => { visible = en.isIntersecting; syncPause(); }, { threshold: 0.4 })
-      : null;
-    if (io) io.observe(gal);
     document.addEventListener('visibilitychange', syncPause);
     galStop = () => {
       clearTimeout(endTimer);
       cancelAnimationFrame(raf);
-      if (io) io.disconnect();
       document.removeEventListener('visibilitychange', syncPause);
     };
     syncPause();
