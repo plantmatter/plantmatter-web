@@ -29,8 +29,8 @@
   const MINUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"/></svg>';
   const PLUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M8 3v10"/></svg>';
 
-  /* ---------- 상세 정보 (식물): 개체 정보 (학명 · 계통 코드 · 원산지 · 자생 환경 · 자생 해발 · 자생지 온도 · 습도)
-                               + 재배 정보 (분류 · 증식지 · 증식 방식 · 판매 형태 · 발근 상태 · 판매 규격)
+  /* ---------- 식물 상세의 펼침 칸: 개체 정보 (학명 · 계통 코드 · 원산지 · 자생 환경 · 자생 해발 · 자생지 온도 · 습도)
+                               · 재배 정보 (분류 · 증식지 · 증식 방식 · 판매 형태 · 발근 상태 · 판매 규격) — 각각 따로 접고 펼침
      재배 정보 줄은 스마트스토어 'PLANT MATTER SPECIMEN INFO.' 와 같은 내용 ----------
      Supabase specimen = { place{ko,en,ja}, method, form, rooted, size{min,max} cm } (supabase/web14_plant_specimen.sql)
      없는 칸은 줄이 안 보임 · 문구는 i18n.js 의 sp… */
@@ -344,13 +344,14 @@
         </div>` : `
         <div class="pd__cta"><button class="btn-buy" type="button" disabled>${esc(sold ? t('soldOut') : t('priceAsk'))}</button></div>`}
         <div class="acc">
-          <details class="acc__item">
-            ${p.sub || col ? `<summary>${esc(t('infoTitle'))}${CHEV}</summary>
+          ${p.sub || col ? `<details class="acc__item">
+            <summary>${esc(t('infoTitle'))}${CHEV}</summary>
             <dl class="acc__body">
               <dt>${esc(t(p.sub ? 'modelLabel' : 'sciLabel'))}</dt><dd>${S.sciNameHtml(p)}</dd>
               ${col ? `<dt>${esc(col.section === 'COLLAB' ? t('collabLabel') : col.section)}</dt><dd><a href="${col.base}?c=${esc(col.id)}">${esc(col.name)}</a></dd>` : ''}
-            </dl>` : `<summary>${esc(t('detailTitle'))}${CHEV}</summary>
-            <p class="acc__group">${esc(t('specimenTitle'))}</p>
+            </dl>
+          </details>` : `<details class="acc__item">
+            <summary>${esc(t('specimenTitle'))}${CHEV}</summary>
             <dl class="acc__body">
               <dt>${esc(t('sciLabel'))}</dt><dd>${S.sciNameHtml(p)}</dd>
               ${p.code ? `<dt>${esc(t('codeLabel'))}</dt><dd>${S.codeHtml(p)}</dd>` : ''}
@@ -358,12 +359,14 @@
               ${row('habitatLabel', S.textOf(p.habitat, lang))}
               ${climateRows()}
             </dl>
-            ${cat || p.specimen ? `<p class="acc__group">${esc(t('grpCulture'))}</p>
+          </details>
+          ${cat || p.specimen ? `<details class="acc__item">
+            <summary>${esc(t('grpCulture'))}${CHEV}</summary>
             <dl class="acc__body">
               ${cat ? `<dt>${esc(t('catLabel'))}</dt><dd><a href="/plant/?c=${esc(cat.id)}">${esc(cat.name)}</a></dd>` : ''}
               ${specimenRows(lang)}
-            </dl>` : ''}`}
-          </details>
+            </dl>
+          </details>` : ''}`}
           ${p.sub || col ? '' : `<details class="acc__item">
             <summary>${esc(t('buyNoteTitle'))}${CHEV}</summary>
             <p class="acc__text">${esc(t('buyNote'))}</p>

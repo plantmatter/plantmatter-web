@@ -59,9 +59,8 @@ window.PM_I18N = {
     total: '총 금액',
     pieces: '({n}개)',
     infoTitle: '제품 정보',
-    detailTitle: '상세 정보',   // 식물 상세의 펼침 제목 (협업 · PRODUCT 제품은 infoTitle)
-    specimenTitle: '개체 정보',   // 그 안의 첫 묶음
-    grpCulture: '재배 정보',      // 둘째 묶음
+    specimenTitle: '개체 정보',   // 식물 상세의 펼침 칸 ① (협업 · PRODUCT 제품은 infoTitle)
+    grpCulture: '재배 정보',      // 펼침 칸 ②
     sciLabel: '학명',
     codeLabel: '계통 코드',
     originLabel: '원산지',
@@ -395,7 +394,6 @@ window.PM_I18N = {
     total: 'Total',
     pieces: '({n})',
     infoTitle: 'Product details',
-    detailTitle: 'Details',
     specimenTitle: 'Specimen',
     grpCulture: 'Cultivation',
     sciLabel: 'Scientific name',
@@ -731,7 +729,6 @@ window.PM_I18N = {
     total: '合計',
     pieces: '（{n}点）',
     infoTitle: '商品情報',
-    detailTitle: '詳細情報',
     specimenTitle: '個体情報',
     grpCulture: '栽培情報',
     sciLabel: '学名',
