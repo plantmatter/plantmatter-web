@@ -222,7 +222,7 @@ ${collabItems}
     mailOrderNo: '제2026-성남분당B-1177호',
     addr: '경기도 성남시 분당구 수내로 181, 305동 1702호 (분당동, 샛별마을)',
     phone: '010-8746-3917',  // 고객센터 전화 (하단 '대표번호')
-    hours: '',               // 고객센터 운영 시간 (예: 평일 10:00–17:00)
+    hours: '평일 10:00 - 18:00',   // 고객센터 운영 시간 (대표번호 옆에 괄호로)
     email: 'plantmatter.biz@gmail.com',   // 고객 문의 이메일
     privacyOfficer: '이성범',
     hosting: 'GitHub, Supabase',
