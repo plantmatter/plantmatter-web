@@ -72,7 +72,7 @@ window.PM_I18N = {
     spMethod_seed: '실생',
     spMethod_tissue: '조직 배양',
     spForm: '판매 형태',
-    spForm_pot: '포트묘',
+    spForm_pot: '포트 식재주',
     spForm_bareroot: '나근묘 (뿌리 노출)',
     spForm_cutting: '삽수',
     spRooted: '발근 여부',
