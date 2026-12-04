@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    /* 휴대폰으로 접속하면 모바일 사이트로 이동 (실제 도메인에서만 동작) */
+    (function () {
+      var MOBILE_URL = 'https://m.plantmatter.kr';
+      var LIVE_HOSTS = ['plantmatter.kr', 'www.plantmatter.kr'];
+      var LANGS = ['ko', 'en', 'ja'];
+      var q = new URLSearchParams(location.search);
+      /* /ja/… 주소(일본어로 공유한 링크)로 들어오면 일본어 */
+      var saved = LANGS.indexOf(q.get('lang')) > -1 ? q.get('lang') : /^\/ja(\/|$)/.test(location.pathname) ? 'ja' : null;
+      try {
+        if (saved) localStorage.setItem('pm-lang', saved);
+        saved = localStorage.getItem('pm-lang') || saved;
+        localStorage.removeItem('pm-view');   /* 예전 'PC 버전 보기' 설정 정리 */
+      } catch (e) {}
+      /* 언어: 직접 고른 언어 → 브라우저 언어(한국어·일본어) → 영어 */
+      var nav = (navigator.language || '').toLowerCase();
+      var hasSaved = LANGS.indexOf(saved) > -1;
+      document.documentElement.lang = hasSaved ? saved : nav.indexOf('ko') === 0 ? 'ko' : nav.indexOf('ja') === 0 ? 'ja' : 'en';
+      var phone = /iPhone|iPod|Android.+Mobile|Windows Phone|Mobile.+Firefox|Opera Mini/i.test(navigator.userAgent);
+      if (phone && LIVE_HOSTS.indexOf(location.hostname) > -1) {
+        q.delete('view');
+        if (hasSaved) q.set('lang', saved);
+        var qs = q.toString();
+        location.replace(MOBILE_URL + location.pathname + (qs ? '?' + qs : '') + location.hash);
+      }
+    })();
+  </script>
+  <title>이용약관 — PLANT MATTER</title>
+  <meta name="description" content="PLANT MATTER プラントマター — 他にはない希少な植物と、他にはない多彩な素材">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="canonical" href="https://plantmatter.kr/ja/terms/">
+  <link rel="alternate" hreflang="ko" href="https://plantmatter.kr/terms/">
+  <link rel="alternate" hreflang="en" href="https://plantmatter.kr/terms/">
+  <link rel="alternate" hreflang="ja" href="https://plantmatter.kr/ja/terms/">
+  <link rel="alternate" hreflang="x-default" href="https://plantmatter.kr/terms/">
+  <link rel="alternate" media="only screen and (max-width: 640px)" href="https://m.plantmatter.kr/ja/terms/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="PLANT MATTER">
+  <meta property="og:title" content="이용약관 — PLANT MATTER">
+  <meta property="og:description" content="他にはない希少な植物と、他にはない多彩な素材">
+  <meta property="og:url" content="https://plantmatter.kr/ja/terms/">
+  <meta property="og:image" content="https://plantmatter.kr/assets/img/og-logo.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:locale:alternate" content="ko_KR">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="/assets/img/favicon-48.png">
+  <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://qssrtzvipwvxcfszxomo.supabase.co" crossorigin>   <!-- 제품 목록(Supabase)을 빨리 읽도록 미리 연결 -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;0,700;0,800;1,300;1,700&family=Noto+Sans+KR:wght@300;700&family=Noto+Sans+JP:wght@300;700&display=swap">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261205o">
+</head>
+<body class="page-sub page-legal">
+  <!-- 상단 바 · PLANT 메뉴 (공통: assets/js/layout.js) -->
+  <script src="/assets/js/layout.js?v=20261205o"></script>
+  <script>PM_LAYOUT.top()</script>
+
+  <!-- ───────── 이용약관 (/terms/) — 공정거래위원회 전자상거래(인터넷사이버몰) 표준약관을 바탕으로 생물(식물) 판매에 맞춤
+       사업자 정보 칸(data-biz)은 assets/js/layout.js 의 BIZ 로 채움 ───────── -->
+  <main class="legal" id="main">
+    <h1 class="legal__title" data-i18n="termsTitle" data-page-title>이용약관</h1>
+    <p class="legal__note" data-i18n="legalNote"></p>
+    <p class="legal__meta">시행일 2026년 12월 5일</p>
+    <article class="legal__body">
+      <h2>제1조 (목적)</h2>
+      <p>이 약관은 플랜트메터(이하 “회사”)가 운영하는 인터넷 쇼핑몰 PLANT MATTER(plantmatter.kr, m.plantmatter.kr, 이하 “몰”)에서 제공하는 전자상거래 관련 서비스(이하 “서비스”)를 이용할 때 회사와 이용자의 권리·의무 및 책임사항을 정하는 것을 목적으로 합니다.</p>
+
+      <h2>제2조 (정의)</h2>
+      <p>① “몰”이란 회사가 재화를 이용자에게 제공하기 위하여 정보통신설비를 이용하여 재화를 거래할 수 있도록 설정한 가상의 영업장을 말하며, 몰을 운영하는 사업자의 의미로도 사용합니다.</p>
+      <p>② “이용자”란 몰에 접속하여 이 약관에 따라 몰이 제공하는 서비스를 받는 회원 및 비회원을 말합니다.</p>
+      <p>③ “회원”이란 몰에 회원등록을 한 자로서 계속적으로 몰이 제공하는 서비스를 이용할 수 있는 자를 말하고, “비회원”이란 회원에 가입하지 않고 몰이 제공하는 서비스를 이용하는 자를 말합니다.</p>
+      <p>④ “생물 상품”이란 몰에서 판매하는 살아 있는 식물을 말하며, “동일 개체 배송” 상품이란 상품 사진에 나온 바로 그 개체를 공급하는 생물 상품을 말합니다.</p>
+
+      <h2>제3조 (약관 등의 명시와 설명 및 개정)</h2>
+      <p>① 회사는 이 약관의 내용과 상호, 대표자 성명, 영업소 소재지 주소, 전화번호·전자우편주소, 사업자등록번호, 통신판매업 신고번호, 개인정보보호책임자 등을 이용자가 쉽게 알 수 있도록 몰의 모든 화면 하단에 게시합니다.</p>
+      <p>② 회사는 「전자상거래 등에서의 소비자보호에 관한 법률」, 「약관의 규제에 관한 법률」 등 관련 법령을 위배하지 않는 범위에서 이 약관을 개정할 수 있습니다.</p>
+      <p>③ 회사가 약관을 개정할 때에는 적용일자와 개정사유를 밝혀 현행 약관과 함께 적용일자 7일 전부터 적용일자 전날까지 몰에 공지합니다. 다만 이용자에게 불리하게 개정하는 경우에는 30일 전부터 공지합니다.</p>
+      <p>④ 개정 약관은 그 적용일자 이후에 체결되는 계약에만 적용되며, 그 전에 이미 체결된 계약에는 개정 전 약관이 적용됩니다.</p>
+      <p>⑤ 이 약관에서 정하지 않은 사항과 이 약관의 해석에 관하여는 관련 법령 또는 공정거래위원회가 정하는 「전자상거래 등에서의 소비자 보호지침」 등 상관례에 따릅니다.</p>
+
+      <h2>제4조 (서비스의 제공 및 변경)</h2>
+      <p>① 회사는 다음의 업무를 수행합니다.</p>
+      <ol>
+        <li>식물, 화분 등 원예 관련 재화에 대한 정보 제공 및 구매계약의 체결</li>
+        <li>구매계약이 체결된 재화의 배송</li>
+        <li>도매 거래·협업 문의 응대 등 회사가 정하는 업무</li>
+      </ol>
+      <p>② 회사는 품절, 생물 상품의 상태 변화 등의 사유로 재화의 내용을 변경하는 경우 변경 내용과 제공일자를 몰에 공지하며, 이미 계약을 체결한 이용자에게는 즉시 알립니다.</p>
+
+      <h2>제5조 (서비스의 중단)</h2>
+      <p>① 회사는 정보통신설비의 보수점검·교체 및 고장, 통신 두절 등의 사유가 있는 경우 서비스 제공을 일시적으로 중단할 수 있습니다.</p>
+      <p>② 사업 종목의 전환, 사업의 포기 등으로 서비스를 제공할 수 없게 되는 경우 회사는 이용자에게 알리고, 관련 법령에 따라 보상합니다.</p>
+
+      <h2>제6조 (회원가입)</h2>
+      <p>① 이용자는 회사가 정한 가입 양식에 따라 정보를 기입한 후 이 약관과 개인정보 수집·이용에 동의하여 회원가입을 신청합니다.</p>
+      <p>② 만 14세 미만은 회원으로 가입할 수 없습니다.</p>
+      <p>③ 회사는 다음 각 호에 해당하는 신청은 승낙하지 않거나 사후에 회원 자격을 취소할 수 있습니다.</p>
+      <ol>
+        <li>타인의 정보를 이용하거나 허위 내용을 기재한 경우</li>
+        <li>그 밖에 회원으로 등록하는 것이 몰 운영에 현저히 지장이 있다고 판단되는 경우</li>
+      </ol>
+      <p>④ 회원은 가입 시 등록한 사항이 바뀐 경우 마이페이지에서 직접 수정하거나 회사에 알려야 합니다.</p>
+
+      <h2>제7조 (회원 탈퇴 및 자격 상실 등)</h2>
+      <p>① 회원은 언제든지 고객센터(하단의 이메일 등)를 통해 탈퇴를 요청할 수 있으며, 회사는 즉시 처리합니다.</p>
+      <p>② 회원이 다음 각 호에 해당하는 경우 회사는 회원자격을 제한·정지하거나 상실시킬 수 있습니다.</p>
+      <ol>
+        <li>가입 신청 시 허위 내용을 등록한 경우</li>
+        <li>몰에서 구입한 재화의 대금 등 몰 이용과 관련한 채무를 기일에 지급하지 않는 경우</li>
+        <li>다른 사람의 몰 이용을 방해하거나 그 정보를 도용하는 경우</li>
+        <li>법령 또는 이 약관이 금지하거나 공서양속에 반하는 행위를 하는 경우</li>
+      </ol>
+      <p>③ 회사가 회원자격을 상실시키는 경우에는 회원에게 이를 알리고 소명할 기회를 드립니다.</p>
+
+      <h2>제8조 (회원에 대한 통지)</h2>
+      <p>① 회사는 회원이 등록한 이메일 또는 휴대폰 번호로 회원에게 통지할 수 있습니다.</p>
+      <p>② 불특정다수 회원에 대한 통지는 몰에 7일 이상 게시하는 것으로 개별 통지를 대신할 수 있습니다. 다만 회원 본인의 거래와 관련하여 중대한 영향을 미치는 사항은 개별 통지합니다.</p>
+
+      <h2>제9조 (구매신청)</h2>
+      <p>이용자는 몰에서 다음의 방법으로 구매를 신청하며, 회사는 이용자가 구매를 신청할 때 각 내용을 알기 쉽게 제공합니다.</p>
+      <ol>
+        <li>재화의 선택</li>
+        <li>주문하는 분과 받는 분의 이름·연락처·주소 입력</li>
+        <li>이 약관, 청약철회 등이 제한되는 사항, 배송 관련 안내의 확인</li>
+        <li>결제 방법의 선택 및 결제</li>
+      </ol>
+
+      <h2>제10조 (계약의 성립)</h2>
+      <p>① 회사는 구매신청이 다음 각 호에 해당하면 승낙하지 않을 수 있습니다.</p>
+      <ol>
+        <li>신청 내용에 허위, 기재누락, 오기가 있는 경우</li>
+        <li>재고가 없는 경우 (동일 개체 배송 상품이 이미 판매된 경우를 포함합니다)</li>
+        <li>그 밖에 구매신청을 승낙하는 것이 회사의 기술상 현저히 지장이 있다고 판단되는 경우</li>
+      </ol>
+      <p>② 계약은 회사의 승낙이 수신확인통지 형태(결제 완료 화면 또는 안내 메시지)로 이용자에게 도달한 때에 성립합니다.</p>
+
+      <h2>제11조 (지급방법)</h2>
+      <p>재화의 대금은 토스페이먼츠 결제 서비스를 통한 신용·체크카드, 계좌이체, 가상계좌, 간편결제 등 결제 화면에 표시된 방법으로 지급할 수 있습니다. 회사는 대금 지급에 대하여 어떠한 명목의 수수료도 추가로 받지 않습니다.</p>
+
+      <h2>제12조 (수신확인통지 · 구매신청 변경 및 취소)</h2>
+      <p>① 회사는 이용자의 구매신청이 있으면 이용자에게 수신확인통지를 합니다.</p>
+      <p>② 이용자는 재화가 발송되기 전까지 구매신청의 변경 및 취소를 요청할 수 있으며, 회사는 지체 없이 그 요청에 따라 처리합니다. 다만 이미 대금을 지급한 경우에는 제15조의 청약철회 등에 관한 규정에 따릅니다.</p>
+
+      <h2>제13조 (재화의 공급)</h2>
+      <p>① 회사는 이용자가 대금을 지급한 날부터 7일 이내에 재화를 배송할 수 있도록 주문 확인, 포장 등 필요한 조치를 합니다.</p>
+      <p>② 생물 상품은 혹서기·혹한기 등 기상 상황이나 택배사 사정에 따라 식물을 보호하기 위하여 발송일을 조정할 수 있으며, 이 경우 미리 이용자에게 알립니다.</p>
+      <p>③ 배송 방법, 배송비 부담, 배송 기간은 상품 화면과 주문 화면에 표시합니다.</p>
+      <p>④ 회사의 책임 있는 사유로 약정한 배송기간 안에 재화를 공급하지 못한 경우 이용자의 손해를 배상합니다.</p>
+
+      <h2>제14조 (환급)</h2>
+      <p>회사는 이용자가 구매신청한 재화가 품절 등의 사유로 공급할 수 없을 때에는 지체 없이 그 사유를 이용자에게 알리고, 대금을 미리 받은 경우에는 받은 날부터 3영업일 이내에 환급하거나 환급에 필요한 조치를 합니다.</p>
+
+      <h2>제15조 (청약철회 등)</h2>
+      <p>① 이용자는 재화를 공급받은 날부터 7일 이내에 청약을 철회할 수 있습니다.</p>
+      <p>② 다음 각 호에 해당하는 경우에는 「전자상거래 등에서의 소비자보호에 관한 법률」 제17조 제2항에 따라 청약철회 등을 할 수 없습니다.</p>
+      <ol>
+        <li>이용자에게 책임 있는 사유로 재화가 멸실되거나 훼손된 경우</li>
+        <li>이용자의 사용 또는 일부 소비로 재화의 가치가 현저히 감소한 경우</li>
+        <li>시간이 지나 다시 판매하기 곤란할 정도로 재화의 가치가 현저히 감소한 경우 — 살아 있는 식물은 수령 후 환경 변화에 따라 상태가 달라져 다시 판매하기 어려우므로, 단순 변심에 의한 청약철회가 제한됩니다.</li>
+      </ol>
+      <p>③ 회사는 제2항 제2호 및 제3호에 따라 청약철회 등이 제한되는 사실을 상품 상세 화면의 「구매 전 참고 사항」 등 이용자가 쉽게 알 수 있는 곳에 명확하게 표시합니다.</p>
+      <p>④ 제1항 및 제2항에도 불구하고 재화가 표시·광고 내용과 다르거나 계약 내용과 다르게 이행된 경우(배송 중 파손되거나 시들어 도착한 경우를 포함합니다)에는 재화를 공급받은 날부터 3개월 이내, 그 사실을 안 날 또는 알 수 있었던 날부터 30일 이내에 청약철회 등을 할 수 있습니다. 빠른 확인을 위하여 받으신 직후의 상태를 사진으로 함께 보내 주시기 바랍니다.</p>
+      <p>⑤ 생물 상품은 개체마다 크기·형태·색상에 차이가 있을 수 있고, 자연물 특성상 잎의 작은 손상이나 수형의 차이가 있을 수 있습니다. 동일 개체 배송 상품은 사진 속 개체를 그대로 보내 드리며, 촬영 이후 생장에 따른 자연스러운 변화가 있을 수 있습니다.</p>
+
+      <h2>제16조 (청약철회 등의 효과)</h2>
+      <p>① 회사는 이용자로부터 재화를 반환받은 날부터 3영업일 이내에 이미 지급받은 대금을 환급합니다. 신용카드 등으로 결제한 경우에는 지체 없이 해당 결제수단을 제공한 사업자에게 대금 청구를 정지하거나 취소하도록 요청합니다.</p>
+      <p>② 청약철회 등의 경우 재화의 반환에 필요한 비용은 이용자가 부담합니다. 다만 재화가 표시·광고 내용과 다르거나 계약 내용과 다르게 이행되어 청약철회 등을 하는 경우 반환에 필요한 비용은 회사가 부담합니다.</p>
+
+      <h2>제17조 (개인정보보호)</h2>
+      <p>회사는 이용자의 개인정보를 「개인정보 보호법」 등 관련 법령과 몰에 게시한 <a href="/privacy/">개인정보처리방침</a>에 따라 처리합니다.</p>
+
+      <h2>제18조 (회사의 의무)</h2>
+      <p>① 회사는 법령과 이 약관이 금지하거나 공서양속에 반하는 행위를 하지 않으며, 계속적이고 안정적으로 재화를 제공하기 위하여 최선을 다합니다.</p>
+      <p>② 회사는 이용자가 안전하게 서비스를 이용할 수 있도록 개인정보 보호를 위한 보안 시스템을 갖춥니다.</p>
+      <p>③ 회사가 부당한 표시·광고 행위를 하여 이용자가 손해를 입은 때에는 이를 배상할 책임을 집니다.</p>
+      <p>④ 회사는 이용자가 원하지 않는 영리 목적의 광고성 이메일·문자를 보내지 않습니다.</p>
+
+      <h2>제19조 (회원의 계정 관리 의무)</h2>
+      <p>① 아이디(이메일)와 비밀번호의 관리 책임은 회원에게 있으며, 회원은 이를 제3자가 이용하게 해서는 안 됩니다.</p>
+      <p>② 회원은 자신의 계정이 도용되거나 제3자가 사용하고 있음을 알게 된 경우 바로 회사에 알리고 회사의 안내에 따라야 합니다.</p>
+
+      <h2>제20조 (이용자의 의무)</h2>
+      <p>이용자는 다음 행위를 해서는 안 됩니다.</p>
+      <ol>
+        <li>신청 또는 변경 시 허위 내용을 등록하는 행위</li>
+        <li>타인의 정보를 도용하는 행위</li>
+        <li>몰에 게시된 정보를 무단으로 변경하는 행위</li>
+        <li>회사 및 제3자의 저작권 등 지식재산권을 침해하는 행위</li>
+        <li>회사 및 제3자의 명예를 손상시키거나 업무를 방해하는 행위</li>
+      </ol>
+
+      <h2>제21조 (저작권의 귀속 및 이용제한)</h2>
+      <p>① 회사가 작성한 사진, 글 등 저작물에 대한 저작권과 그 밖의 지식재산권은 회사에 귀속합니다.</p>
+      <p>② 이용자는 몰을 이용하여 얻은 정보를 회사의 사전 승낙 없이 복제, 전송, 출판, 배포, 방송 등의 방법으로 영리 목적으로 이용하거나 제3자에게 이용하게 해서는 안 됩니다.</p>
+
+      <h2>제22조 (분쟁해결)</h2>
+      <p>① 회사는 이용자가 제기하는 정당한 의견이나 불만을 반영하고 그 피해를 보상처리하기 위하여 노력합니다.</p>
+      <p>② 회사와 이용자 사이에 발생한 전자상거래 분쟁에 관하여 이용자의 피해구제 신청이 있는 경우에는 공정거래위원회 또는 시·도지사가 의뢰하는 분쟁조정기관의 조정에 따를 수 있습니다.</p>
+
+      <h2>제23조 (재판권 및 준거법)</h2>
+      <p>① 회사와 이용자 사이에 발생한 전자상거래 분쟁에 관한 소송은 제소 당시 이용자의 주소에 의하고, 주소가 없는 경우에는 거소를 관할하는 지방법원의 전속관할로 합니다. 다만 제소 당시 이용자의 주소 또는 거소가 분명하지 않거나 외국 거주자의 경우에는 민사소송법상의 관할법원에 제기합니다.</p>
+      <p>② 회사와 이용자 사이의 소송에는 대한민국 법을 적용합니다.</p>
+
+      <h2>부칙</h2>
+      <p>이 약관은 2026년 12월 5일부터 시행합니다.</p>
+    </article>
+  </main>
+
+  <!-- 하단 · 검색 · 언어 창 (공통: assets/js/layout.js) -->
+  <script>PM_LAYOUT.bottom()</script>
+
+  <script src="/assets/js/i18n.js?v=20261205o" defer></script>
+  <script src="/assets/js/main.js?v=20261205o" defer></script>
+  <script src="/assets/js/products.js?v=20261205o" defer></script>
+  <script src="/assets/js/shop.js?v=20261205o" defer></script>
+  <script src="/assets/js/cart.js?v=20261205o" defer></script>
+</body>
+</html>

@@ -142,9 +142,10 @@
     form.addEventListener('click', (e) => {
       const b = e.target.closest('[data-view-toggle]');
       if (!b) return;
-      const p = b.closest('.agree__row').querySelector('.agree__text');
-      p.hidden = !p.hidden;
-      b.setAttribute('aria-expanded', String(!p.hidden));
+      const ps = [...b.closest('.agree__row').querySelectorAll('.agree__text')];   // 요약 + 개인정보처리방침 전문 링크
+      const show = ps[0].hidden;
+      ps.forEach((p) => { p.hidden = !show; });
+      b.setAttribute('aria-expanded', String(show));
     });
 
     const showErr = (key) => { errBox.textContent = key ? t(key) : ''; errBox.hidden = !key; };

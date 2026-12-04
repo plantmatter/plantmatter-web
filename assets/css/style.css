@@ -454,6 +454,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .agree__row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 4px 12px; padding: 8px 0; }
 .agree__view { flex: none; padding: 0; border: 0; background: none; cursor: pointer; font-size: 12px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
 .agree__text { flex: 0 0 100%; margin: 4px 0 2px; padding: 12px 14px; background: #f6f6f4; font-size: 12px; line-height: 1.8; color: var(--mid); white-space: pre-line; }
+.agree__text.agree__full { margin-top: -4px; padding-top: 0; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }   /* 이용약관 · 개인정보처리방침 전문 링크 (요약 바로 아래) */
 .agree__lead { margin-bottom: 6px; font-size: 13px; color: var(--mid); }
 .agree__err { margin: 2px 0 8px; font-size: 12px; color: #b3261e; }
 .agree__err:empty { display: none; }
@@ -546,12 +547,19 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .search__dim { position: absolute; inset: 0; background: rgba(23, 23, 23, .18); opacity: 0; transition: opacity .45s var(--close); }
 .search.is-open .search__dim { opacity: 1; transition: opacity .75s var(--open); }
 
-/* ---------- 하단 ---------- */
-.foot {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 22px var(--side); border-top: 1px solid var(--line);
-  font-size: 11px; letter-spacing: .14em;
-}
+/* ---------- 하단: 약관 링크 · 사업자 정보 (전자상거래법 제10조 · layout.js 의 BIZ) · © 와 언어 ---------- */
+.foot { padding: 40px var(--side) 22px; border-top: 1px solid var(--line); }
+.foot__links { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 14px; font-size: 12px; letter-spacing: .02em; }
+.foot__links a { color: var(--mid); transition: color .2s; }
+.foot__links a:hover { color: var(--text); }
+.foot__links a.is-strong { color: var(--text); font-weight: 500; }   /* 개인정보처리방침은 눈에 띄게 (개인정보 보호법 시행령 제31조) */
+.foot__biz { display: flex; flex-wrap: wrap; gap: 2px 22px; max-width: 1040px; margin: 0; font-size: 11px; line-height: 1.8; letter-spacing: .02em; color: var(--muted); }
+.foot__biz div { display: flex; gap: 7px; min-width: 0; }
+.foot__biz dd { margin: 0; color: var(--mid); }
+.foot__biz a { color: inherit; }
+.foot__biz a:hover { color: var(--text); }
+.foot__hours { color: var(--muted); }
+.foot__bar { display: flex; align-items: center; justify-content: space-between; margin-top: 30px; font-size: 11px; letter-spacing: .14em; }
 .foot__lang {
   display: inline-flex; align-items: center; gap: 10px;
   padding: 6px 0; border: 0; background: none; cursor: pointer;
@@ -847,3 +855,23 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .adm-evp__btns button + button { border-left: 1px solid rgba(255, 255, 255, .25); }
 .adm-evp__none { display: grid; place-items: center; width: 96px; aspect-ratio: 3 / 4; background: #f4f4f2; font-size: 11px; color: var(--muted); }
 .adm-evp__hint { margin: 8px 0 22px; }
+
+/* ---------- 이용약관 · 개인정보처리방침 (/terms/ · /privacy/) ---------- */
+.legal { min-height: 72vh; padding: calc(var(--gnb-h) + 28px) var(--side) 140px; }
+.legal__title { margin: 0; font-size: 34px; font-weight: 500; line-height: 1.2; letter-spacing: .02em; }
+.legal__note { margin: 12px 0 0; font-size: 13px; color: var(--mid); }
+.legal__note:empty { display: none; }
+.legal__meta { margin: 10px 0 32px; font-size: 13px; color: var(--muted); }
+.legal__body { max-width: 860px; padding-top: 32px; border-top: 1px solid var(--text); font-size: 14px; line-height: 1.85; color: var(--mid); word-break: keep-all; overflow-wrap: anywhere; }
+.legal__body h2 { margin: 40px 0 12px; font-size: 15px; font-weight: 500; color: var(--text); }
+.legal__body h2:first-child { margin-top: 0; }
+.legal__body p { margin: 0 0 8px; }
+.legal__body ol, .legal__body ul { margin: 0 0 10px; padding-left: 1.4em; }
+.legal__body li { margin: 2px 0; }
+.legal__body a { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.legal__scroll { margin: 10px 0 14px; overflow-x: auto; }
+.legal__body table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.7; }
+.legal__body th, .legal__body td { padding: 10px 14px 10px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+.legal__body th { font-weight: 500; color: var(--text); white-space: nowrap; }
+.legal__body tbody tr:last-child td { border-bottom: 1px solid var(--line); }
+.legal__body td:first-child { color: var(--text); }

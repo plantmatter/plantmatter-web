@@ -24,6 +24,8 @@
     if (save) { try { localStorage.setItem('pm-lang', lang); } catch (e) {} }
     if (window.PM_SYNC_URL) window.PM_SYNC_URL();   // 일본어면 주소 앞에 /ja (assets/js/layout.js)
     document.title = t('title');
+    const pageTitle = document.querySelector('[data-page-title]');   // 이용약관 · 개인정보처리방침처럼 제목 하나뿐인 페이지
+    if (pageTitle) document.title = `${t(pageTitle.dataset.i18n)} — PLANT MATTER`;
     document.querySelector('meta[name="description"]')?.setAttribute('content', t('description'));
     document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
     document.querySelectorAll('[data-i18n-attr]').forEach((el) => {

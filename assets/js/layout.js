@@ -211,10 +211,49 @@ ${collabItems}
   </div>
 `;
 
+  /* ---------- 사업자 정보 — 하단 · 이용약관 · 개인정보처리방침이 함께 씀 (두 사이트 layout.js 에 똑같이) ----------
+     전자상거래법 제10조에 따라 모든 페이지 하단에 표시. 통신판매업 신고증(2026-12-04) 기준.
+     빈 값('')인 항목은 화면에 안 보임 · 신고증의 생년월일 같은 다른 개인정보는 넣지 않음
+     이용약관 · 개인정보처리방침 본문의 <span data-biz="email"> 같은 칸도 여기 값으로 채움 (없으면 그 줄을 숨김) */
+  var BIZ = {
+    name: '플랜트메터 (PLANT MATTER)',
+    ceo: '이성범',
+    bizNo: '',               // 사업자등록번호 (예: 123-45-67890) — 넣으면 '사업자정보확인' 링크도 생김
+    mailOrderNo: '제2026-성남분당B-1177호',
+    addr: '경기도 성남시 분당구 수내로 181, 305동 1702호 (분당동, 샛별마을)',
+    phone: '',               // 고객센터 전화
+    hours: '',               // 고객센터 운영 시간 (예: 평일 10:00–17:00)
+    email: '',               // 고객 문의 이메일
+    privacyOfficer: '이성범',
+    hosting: 'GitHub, Inc. · Supabase, Inc.',
+    courier: ''              // 택배사 (개인정보처리방침 › 처리 위탁에 표시)
+  };
+  var escH = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var bizItem = function (key, label, value, html) { return value ? '<div><dt data-i18n="' + key + '">' + label + '</dt><dd>' + (html || escH(value)) + '</dd></div>' : ''; };
+  var bizDigits = BIZ.bizNo.replace(/\D/g, '');
+  var FOOT_INFO = '<nav class="foot__links" aria-label="약관 · 정책">'
+    + '<a href="/terms/" data-i18n="footTerms">이용약관</a>'
+    + '<a class="is-strong" href="/privacy/" data-i18n="footPrivacy">개인정보처리방침</a>'
+    + (bizDigits.length === 10 ? '<a href="https://www.ftc.go.kr/bizCommPop.do?wrkr_no=' + bizDigits + '" target="_blank" rel="noopener" data-i18n="footBizCheck">사업자정보확인</a>' : '')
+    + '</nav>\n    <dl class="foot__biz">'
+    + bizItem('footCompany', '상호', BIZ.name)
+    + bizItem('footCeo', '대표', BIZ.ceo)
+    + bizItem('footBizNo', '사업자등록번호', BIZ.bizNo)
+    + bizItem('footMailOrder', '통신판매업 신고', BIZ.mailOrderNo)
+    + bizItem('footAddr', '주소', BIZ.addr)
+    + bizItem('footCs', '고객센터', BIZ.phone, BIZ.phone ? '<a href="tel:' + BIZ.phone.replace(/[^\d+]/g, '') + '">' + escH(BIZ.phone) + '</a>' + (BIZ.hours ? ' <span class="foot__hours">' + escH(BIZ.hours) + '</span>' : '') : '')
+    + bizItem('footEmail', '이메일', BIZ.email, BIZ.email ? '<a href="mailto:' + escH(BIZ.email) + '">' + escH(BIZ.email) + '</a>' : '')
+    + bizItem('footPrivacyOfficer', '개인정보보호책임자', BIZ.privacyOfficer)
+    + bizItem('footHosting', '호스팅 서비스', BIZ.hosting)
+    + '</dl>';
+
   var BOTTOM = `  <!-- ───────── 하단 ───────── -->
   <footer class="foot">
-    <span class="foot__copy">© PLANT MATTER</span>
-    <button class="foot__lang" type="button" data-lang-open aria-controls="lang-drawer" aria-expanded="false"><span data-i18n="footLang">VIEW IN KOREAN</span><svg viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg></button>
+    ${FOOT_INFO}
+    <div class="foot__bar">
+      <span class="foot__copy">© PLANT MATTER</span>
+      <button class="foot__lang" type="button" data-lang-open aria-controls="lang-drawer" aria-expanded="false"><span data-i18n="footLang">VIEW IN KOREAN</span><svg viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg></button>
+    </div>
   </footer>
 
   <!-- ───────── 검색 ───────── -->
@@ -322,6 +361,15 @@ ${collabItems}
   function insertHere(html) { document.currentScript.insertAdjacentHTML('afterend', html); }
   window.PM_LAYOUT = {
     top: function () { insertHere(TOP); },
-    bottom: function () { insertHere(BOTTOM); }
+    bottom: function () {
+      insertHere(BOTTOM);
+      /* 이용약관 · 개인정보처리방침 본문의 사업자 정보 칸 채우기 */
+      document.querySelectorAll('[data-biz]').forEach(function (el) {
+        var v = BIZ[el.getAttribute('data-biz')];
+        if (v) { el.textContent = v; return; }
+        var row = el.closest('[data-biz-row]');
+        if (row) row.hidden = true;
+      });
+    }
   };
 })();
