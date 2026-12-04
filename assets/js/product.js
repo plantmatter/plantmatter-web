@@ -29,15 +29,39 @@
   const MINUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"/></svg>';
   const PLUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M8 3v10"/></svg>';
 
-  /* ---------- 개체 정보 추가 줄 (스마트스토어 'PLANT MATTER SPECIMEN INFO.' 와 같은 내용) ----------
+  /* ---------- 상세 정보 (식물): 개체 정보 (학명 · 계통 코드 · 원산지 · 자생 환경 · 자생 해발 · 자생지 온도 · 습도)
+                               + 재배 정보 (분류 · 증식지 · 증식 방식 · 판매 형태 · 발근 상태 · 판매 규격)
+     재배 정보 줄은 스마트스토어 'PLANT MATTER SPECIMEN INFO.' 와 같은 내용 ----------
      Supabase specimen = { place{ko,en,ja}, method, form, rooted, size{min,max} cm } (supabase/web14_plant_specimen.sql)
      없는 칸은 줄이 안 보임 · 문구는 i18n.js 의 sp… */
   const SP = { method: ['division', 'cutting', 'division_cutting', 'seed', 'tissue'], form: ['pot', 'bareroot', 'cutting'], rooted: ['rooted', 'rooting', 'unrooted'] };
   const cm = (n) => (Number.isFinite(Number(n)) && n !== '' && n != null ? String(Number(n)) : '');
+  const row = (label, value, extra = '') => (value ? `<dt>${esc(t(label))}</dt><dd>${esc(value)}${extra}</dd>` : '');
+  /* 자생지 기후 (Supabase climate · supabase/web17_plant_climate.sql) — 숫자만 저장, 표기는 언어마다 i18n.js
+     { elevation: [1400] 또는 [1200, 1600], day: [22, 25], night: [15, 18], humidity: [75, 95] } */
+  const nums = (v) => (Array.isArray(v) ? v : v != null ? [v] : []).map((x) => (x === '' || x == null ? NaN : Number(x))).filter(Number.isFinite);
+  const span = (v, fmt = String) => {
+    const n = nums(v);
+    if (!n.length) return '';
+    const a = Math.min(...n);
+    const b = Math.max(...n);
+    return a === b ? fmt(a) : t('spRange', { a: fmt(a), b: fmt(b) });
+  };
+  const climateRows = () => {
+    const c = p.climate;
+    if (!c || p.sub) return '';
+    const thousands = (x) => x.toLocaleString('en-US');
+    const ev = nums(c.elevation);
+    const elev = !ev.length ? '' : Math.min(...ev) === Math.max(...ev) ? t('elevOne', { n: thousands(ev[0]) }) : t('elevRange', { r: span(ev, thousands) });
+    const day = span(c.day);
+    const night = span(c.night);
+    const temp = [day ? t('tempDay', { r: day }) : '', night ? t('tempNight', { r: night }) : ''].filter(Boolean).join(' / ');
+    const hum = span(c.humidity);
+    return row('elevLabel', elev) + row('tempLabel', temp) + row('humidLabel', hum ? t('humidValue', { r: hum }) : '');
+  };
   const specimenRows = (lang) => {
     const sp = p.specimen;
     if (!sp || p.sub) return '';
-    const row = (label, value, extra = '') => (value ? `<dt>${esc(t(label))}</dt><dd>${esc(value)}${extra}</dd>` : '');
     const pick = (k, key) => (SP[k].includes(sp[k]) ? t(`${key}_${sp[k]}`) : '');
     const a = cm(sp.size && sp.size.min);
     const b = cm(sp.size && sp.size.max);
@@ -321,16 +345,24 @@
         <div class="pd__cta"><button class="btn-buy" type="button" disabled>${esc(sold ? t('soldOut') : t('priceAsk'))}</button></div>`}
         <div class="acc">
           <details class="acc__item">
-            <summary>${esc(t(p.sub || col ? 'infoTitle' : 'specimenTitle'))}${CHEV}</summary>
+            ${p.sub || col ? `<summary>${esc(t('infoTitle'))}${CHEV}</summary>
             <dl class="acc__body">
               <dt>${esc(t(p.sub ? 'modelLabel' : 'sciLabel'))}</dt><dd>${S.sciNameHtml(p)}</dd>
-              ${p.code && !p.sub ? `<dt>${esc(t('codeLabel'))}</dt><dd>${S.codeHtml(p)}</dd>` : ''}
-              ${S.textOf(p.origin, lang) ? `<dt>${esc(t('originLabel'))}</dt><dd>${esc(S.textOf(p.origin, lang))}</dd>` : ''}
-              ${S.textOf(p.habitat, lang) ? `<dt>${esc(t('habitatLabel'))}</dt><dd>${esc(S.textOf(p.habitat, lang))}</dd>` : ''}
-              ${specimenRows(lang)}
-              ${cat ? `<dt>${esc(t('catLabel'))}</dt><dd><a href="/plant/?c=${esc(cat.id)}">${esc(cat.name)}</a></dd>` : ''}
               ${col ? `<dt>${esc(col.section === 'COLLAB' ? t('collabLabel') : col.section)}</dt><dd><a href="${col.base}?c=${esc(col.id)}">${esc(col.name)}</a></dd>` : ''}
+            </dl>` : `<summary>${esc(t('detailTitle'))}${CHEV}</summary>
+            <p class="acc__group">${esc(t('specimenTitle'))}</p>
+            <dl class="acc__body">
+              <dt>${esc(t('sciLabel'))}</dt><dd>${S.sciNameHtml(p)}</dd>
+              ${p.code ? `<dt>${esc(t('codeLabel'))}</dt><dd>${S.codeHtml(p)}</dd>` : ''}
+              ${row('originLabel', S.textOf(p.origin, lang))}
+              ${row('habitatLabel', S.textOf(p.habitat, lang))}
+              ${climateRows()}
             </dl>
+            ${cat || p.specimen ? `<p class="acc__group">${esc(t('grpCulture'))}</p>
+            <dl class="acc__body">
+              ${cat ? `<dt>${esc(t('catLabel'))}</dt><dd><a href="/plant/?c=${esc(cat.id)}">${esc(cat.name)}</a></dd>` : ''}
+              ${specimenRows(lang)}
+            </dl>` : ''}`}
           </details>
           ${p.sub || col ? '' : `<details class="acc__item">
             <summary>${esc(t('buyNoteTitle'))}${CHEV}</summary>

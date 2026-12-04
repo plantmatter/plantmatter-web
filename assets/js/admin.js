@@ -217,6 +217,12 @@
       F.sp_rooted.value = sp.rooted || '';
       F.sp_min.value = (sp.size && sp.size.min) ?? '';
       F.sp_max.value = (sp.size && sp.size.max) ?? '';
+      const cl = p.climate || {};
+      CLIMATE.forEach(([k, a, b]) => {
+        const v = Array.isArray(cl[k]) ? cl[k] : cl[k] != null ? [cl[k]] : [];
+        F[a].value = v[0] ?? '';
+        F[b].value = v.length > 1 && v[1] !== v[0] ? v[1] : '';
+      });
     }
     showPreview(p && p.image);
     F.id.dataset.touched = p ? '1' : '';
@@ -234,6 +240,21 @@
   /* ---------- 식물 이름 구성 → 유통명 · 학명 · 영어 이름 ----------
      속명 · 동정 한정어(종소명 앞: sp. aff. cf.) · 종소명 · 종하 분류 계급(종소명 뒤: subsp. var. f.) · 종하소명 · 명명자 · 별칭 및 식별명 */
   const isPlantKind = () => F.where.value.startsWith('category:');
+  /* 자생지 기후 칸: [climate 키, 최소 칸, 최대 칸, 허용 최소, 허용 최대, 이름] */
+  const CLIMATE = [
+    ['elevation', 'cl_elev_min', 'cl_elev_max', 0, 6000, '자생 해발'],
+    ['day', 'cl_day_min', 'cl_day_max', -20, 50, '주간 기온'],
+    ['night', 'cl_night_min', 'cl_night_max', -20, 50, '야간 기온'],
+    ['humidity', 'cl_hum_min', 'cl_hum_max', 0, 100, '습도'],
+  ];
+  /* '1,400' → 1400 · '22.5' / '22,5' → 22.5 · 빈칸 → null · 숫자가 아니면 NaN */
+  const climateNum = (raw) => {
+    let v = String(raw).trim().replace(/\s/g, '').replace(/(m|°C|℃|%)$/i, '');
+    if (!v) return null;
+    v = /^-?\d{1,3}(,\d{3})+$/.test(v) ? v.replace(/,/g, '') : v.replace(',', '.');
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.round(n * 10) / 10 : NaN;
+  };
   const TX_FIELDS = [['genus', 'tx_genus'], ['qualifier', 'tx_qual'], ['epithet', 'tx_epithet'], ['rank', 'tx_rank'], ['infra', 'tx_infra'], ['author', 'tx_author'], ['ident', 'tx_ident']];
   const taxonFromForm = () => {
     const t = {};
@@ -445,6 +466,18 @@
     if (num(F.sp_max.value) != null) size.max = num(F.sp_max.value);
     if (size.min != null && size.max != null && size.min > size.max) [size.min, size.max] = [size.max, size.min];
     if (Object.keys(size).length) specimen.size = size;
+    /* 자생지 기후 → climate { elevation, day, night, humidity } — 칸마다 [값] 또는 [최소, 최대] · 모두 비면 null (web17) */
+    const climate = {};
+    let climateBad = '';
+    CLIMATE.forEach(([k, a, b, lo, hi, label]) => {
+      const vals = [F[a].value, F[b].value].map(climateNum).filter((v) => v !== null);
+      if (vals.some((v) => Number.isNaN(v) || v < lo || v > hi)) { climateBad = climateBad || `${label}는 ${lo}~${hi} 사이 숫자로 써 주세요.`; return; }
+      if (!vals.length) return;
+      const mn = Math.min(...vals);
+      const mx = Math.max(...vals);
+      climate[k] = mn === mx ? [mn] : [mn, mx];
+    });
+    if (plant && climateBad) { showFormErr(climateBad); btn.disabled = false; btn.textContent = '저장'; return; }
     const byLang = (k) => { const o = {}; ['ko', 'en', 'ja'].forEach((l) => { const v = F[`${k}_${l}`].value.trim(); if (v) o[l] = v.slice(0, 200); }); return Object.keys(o).length ? o : null; };
     const row = {
       id,
@@ -464,6 +497,7 @@
       description: Object.keys(desc).length ? desc : null,
       origin: byLang('origin'),
       habitat: byLang('habitat'),
+      climate: plant && Object.keys(climate).length ? climate : null,
       specimen: Object.keys(specimen).length ? specimen : null,
     };
     try {

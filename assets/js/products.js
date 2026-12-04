@@ -38,7 +38,8 @@ window.PM_PRODUCTS = [
     desc: { ko: "피커스 sp. ‘무룽 라야’는 인도네시아 보르네오섬 중부칼리만탄주 무룽 라야 지역에서 하세 케이스케가 채집한 덩굴성 무화과나무속 식물입니다.\n자그마한 잎 표면에 은은하게 감도는 은빛 광택이 매력적인 식물입니다.", en: "Ficus sp. ‘Murung Raya’ is a climbing Ficus collected by Keisuke Hase in Murung Raya, Central Kalimantan, on the island of Borneo, Indonesia.\nIts charm lies in the soft silvery sheen that glimmers across the surface of its small leaves.", ja: "フィカス sp.「ムルン・ラヤ」は、インドネシア・ボルネオ島、中部カリマンタン州ムルン・ラヤ地域で長谷圭祐氏が採集した、つる性のイチジク属植物です。\n小さな葉の表面にほのかに漂う銀色の光沢が魅力の植物です。" },
     code: 'LA0515-05',   // 계통 코드 (LA熱帯草屋 · 長谷圭祐 채집 편 · supabase/web12_product_code.sql)
     origin: { ko: '인도네시아 보르네오섬, 중부칼리만탄주 무룽 라야', en: 'Murung Raya, Central Kalimantan, Borneo, Indonesia', ja: 'インドネシア・ボルネオ島、中部カリマンタン州ムルン・ラヤ' },
-    habitat: { ko: '해발 1,400m 내외의 산지 운무림', en: 'Montane cloud forest at ca. 1,400 m elevation', ja: '標高1,400m前後の山地雲霧林' },
+    habitat: { ko: '산지 운무림', en: 'Montane cloud forest', ja: '山地雲霧林' },
+    climate: { elevation: [1400], day: [22, 25], night: [15, 18], humidity: [75, 95] },   // 자생지 기후 (web17 · 추정값 근거는 그 SQL)
     specimen: { place: { ko: '대한민국 / 책방의 게코', en: 'South Korea / Gecko in the Library', ja: '韓国 / 書房のヤモリ' }, method: 'division_cutting', form: 'pot', rooted: 'rooted', size: { min: 5, max: 8 } },
     price: 22000,
     status: 'available',
@@ -203,7 +204,8 @@ window.PM_PRODUCTS = [
     if (r.sub) p.sub = r.sub;
     if (r.code) p.code = r.code;
     if (r.origin) p.origin = r.origin;     // 원산지 { ko, en, ja } (web13)
-    if (r.habitat) p.habitat = r.habitat;  // 자생지 { ko, en, ja }
+    if (r.habitat) p.habitat = r.habitat;  // 자생 환경 { ko, en, ja }
+    if (r.climate) p.climate = r.climate;  // 자생 해발 · 주간/야간 기온 · 습도 (web17)
     if (r.specimen) p.specimen = r.specimen;   // 증식지 · 증식 방식 · 판매 형태 · 발근 · 크기 (web14)
     if (r.stock != null) p.stock = r.stock;
     if (r.exact) p.exact = true;
