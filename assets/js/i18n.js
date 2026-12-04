@@ -724,7 +724,7 @@ window.PM_I18N = {
     spMethod_seed: '実生',
     spMethod_tissue: '組織培養',
     spForm: '販売形態',
-    spForm_pot: 'ポット植え株',
+    spForm_pot: 'ポット苗',
     spForm_bareroot: '抜き苗',
     spForm_cutting: '挿し穂',
     spRooted: '発根',
