@@ -23,8 +23,9 @@
   let max = S.maxQty(p);
   let qty = 1;
 
-  /* 사진 보기 방식: 'slide' = 옆으로 넘기기 (PC · 모바일) · 'stack' = 예전처럼 세로로 쌓기 — 한 줄만 바꾸면 됨 */
-  const GALLERY = 'slide';
+  /* 상세 페이지 사진 보기 방식: 'slide' = 옆으로 넘기기 · 'stack' = 세로로 길게 이어 붙이기
+     사이트마다 assets/js/layout.js 의 window.PM_GALLERY 한 줄로 정함 (지금: PC stack · 모바일 slide) */
+  const GALLERY = window.PM_GALLERY === 'stack' ? 'stack' : 'slide';   // 사이트마다 layout.js 의 PM_GALLERY (PC: stack · 모바일: slide)
   const CHEV = '<svg class="acc__chev" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>';
   const MINUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"/></svg>';
   const PLUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M8 3v10"/></svg>';
