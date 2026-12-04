@@ -774,6 +774,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 /* 관리자 › 제품 편집: 묶음 제목 · 학명 미리보기 · 영어/일본어 접는 칸 */
 .adm-sec { margin: 22px 0 12px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.6; color: var(--mid); }
 .adm-taxon { margin: -4px 0 16px; font-size: 13px; line-height: 1.9; color: var(--text); }
+.field label .adm-en { display: block; margin-top: 2px; font-size: 11px; letter-spacing: .01em; color: var(--muted); }   /* 학명 칸의 영문 용어 */
 .adm-taxon:empty { display: none; }
 .adm-taxon span { display: inline-block; min-width: 92px; font-size: 11px; color: var(--muted); }
 .adm-taxon i { font-style: italic; }

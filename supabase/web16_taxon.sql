@@ -1,10 +1,13 @@
 -- PLANT MATTER — web16: 식물 이름 구성 (앱처럼 속명 · 한정어 · 종소명 · 명명자 · 추가 식별명)
 -- taxon = { "genus": "Ficus", "qualifier": "sp.", "epithet": "", "author": "", "ident": "Murung Raya" }
 --   genus     속명 (필수 · 이탤릭)
---   qualifier 한정어 (선택 · sp. aff. cf. var. subsp. f. — 이탤릭 아님)
---   epithet   종소명 (선택 · 이탤릭 · var./subsp./f. 일 때는 '종소명 변종명' 두 단어)
+--   qualifier 동정 한정어 (선택 · 종소명 앞: sp. aff. cf. — 이탤릭 아님)
+--   epithet   종소명 (선택 · 이탤릭 · 한 단어)
+--   rank      종하 분류 계급 (선택 · 종소명 뒤: subsp. var. f. — 이탤릭 아님)
+--   infra     종하소명 (선택 · 이탤릭 · 예: Ficus deltoidea var. borneensis)
 --   author    명명자 (선택 · 개체 정보의 학명에만)
---   ident     추가 식별명 (선택 · ‘ ’ 안에 · 예: Murung Raya)
+--   ident     별칭 및 식별명 (선택 · ‘ ’ 안에 · 예: Murung Raya)
+--   (예전 방식 qualifier = var. + epithet '종소명 변종명' 도 사이트 · 관리자에서 같은 꼴로 읽음)
 -- 관리자 페이지가 저장할 때 이것으로 유통명(sci) · 학명(sci_name) · 영어 이름을 만들고, 사이트는 이것으로 이탤릭을 정확히 그림.
 -- 여러 번 실행해도 안전합니다.
 

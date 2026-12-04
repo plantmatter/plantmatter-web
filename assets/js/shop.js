@@ -32,23 +32,33 @@
   /* 이름 아래 둘째 줄: 식물은 학명(앞부분 이탤릭), 협업 제품은 sub (예: BOWL LONG - 4)
      계통 코드(예: LA0515-05)는 여기 붙이지 않고 식물 상세 › 개체 정보를 펼쳤을 때만 보임 (codeHtml) */
   /* ---------- 식물 이름 구성 (Supabase taxon · supabase/web16_taxon.sql) ----------
-     { genus 속명, qualifier 한정어, epithet 종소명, author 명명자, ident 추가 식별명 } → 학명 표기
-     속명 · 종소명(변종명)만 이탤릭 · 한정어(sp. aff. cf. var. …) · 명명자 · 식별명은 바른 글씨 · 식별명은 ‘ ’ 안에
-     var. · subsp. · f. 는 종소명 칸에 '종소명 변종명' 두 단어로 (예: rex beta → rex var. beta) */
-  const INFRA = ['var.', 'subsp.', 'ssp.', 'f.'];
-  const taxonParts = (t, withAuthor) => {
-    const out = [];
-    if (!t || !String(t.genus || '').trim()) return out;
-    const q = String(t.qualifier || '').trim();
-    const ep = String(t.epithet || '').trim().split(/\s+/).filter(Boolean);
-    out.push([String(t.genus).trim(), true]);
-    if (q && INFRA.includes(q) && ep.length > 1) {
-      out.push([ep.slice(0, -1).join(' '), true], [q, false], [ep[ep.length - 1], true]);
-    } else {
-      if (q) out.push([q, false]);
-      if (ep.length) out.push([ep.join(' '), true]);
+     { genus 속명, qualifier 동정 한정어, epithet 종소명, rank 종하 분류 계급, infra 종하소명, author 명명자, ident 별칭 및 식별명 }
+     → Genus [sp. | aff. | cf.] epithet [subsp. | var. | f. infra] [Author] [‘ident’]
+     속명 · 종소명 · 종하소명만 이탤릭 · 한정어 · 계급 · 명명자 · 식별명은 바른 글씨 · 식별명은 ‘ ’ 안에 */
+  const INFRA = ['subsp.', 'var.', 'f.', 'ssp.'];
+  /* 예전 저장 방식(qualifier 에 var. · 종소명 칸에 '종소명 변종명')도 같은 꼴로 */
+  const normTaxon = (t) => {
+    if (!t) return {};
+    const n = { ...t };
+    const q = String(n.qualifier || '').trim();
+    if (INFRA.includes(q) && !n.rank) {
+      const ep = String(n.epithet || '').trim().split(/\s+/).filter(Boolean);
+      n.rank = q;
+      delete n.qualifier;
+      if (!n.infra && ep.length > 1) { n.infra = ep.pop(); n.epithet = ep.join(' '); }
     }
-    if (withAuthor && String(t.author || '').trim()) out.push([String(t.author).trim(), false]);
+    return n;
+  };
+  const taxonParts = (raw, withAuthor) => {
+    const out = [];
+    const t = normTaxon(raw);
+    const v = (k) => String(t[k] || '').trim();
+    if (!v('genus')) return out;
+    out.push([v('genus'), true]);
+    if (v('qualifier')) out.push([v('qualifier'), false]);
+    if (v('epithet')) out.push([v('epithet'), true]);
+    if (v('rank') && v('infra')) out.push([v('rank'), false], [v('infra'), true]);
+    if (withAuthor && v('author')) out.push([v('author'), false]);
     const ident = String(t.ident || '').trim().replace(/^['‘’"“”]+|['‘’"“”]+$/g, '').trim();
     if (ident) out.push([`‘${ident}’`, false]);
     return out;
@@ -122,5 +132,5 @@
   const saveOrder = (o) => { try { sessionStorage.setItem(ORDER_KEY, JSON.stringify(o)); } catch (e) {} };
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
-  window.PM_SHOP = { config, esc, won, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, isTest, sciHtml, sciNameHtml, taxonText, taxonHtml, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder };
+  window.PM_SHOP = { config, esc, won, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, isTest, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder };
 })();

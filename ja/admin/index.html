@@ -62,11 +62,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://qssrtzvipwvxcfszxomo.supabase.co" crossorigin>   <!-- 제품 목록(Supabase)을 빨리 읽도록 미리 연결 -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;0,700;0,800;1,300;1,700&family=Noto+Sans+KR:wght@300;700&family=Noto+Sans+JP:wght@300;700&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261204y">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261204z">
 </head>
 <body class="page-sub page-adm">
   <!-- 상단 바 · PLANT 메뉴 (공통: assets/js/layout.js) -->
-  <script src="/assets/js/layout.js?v=20261204y"></script>
+  <script src="/assets/js/layout.js?v=20261204z"></script>
   <script>PM_LAYOUT.top()</script>
 
   <!-- ───────── 관리자 페이지 — assets/js/admin.js (관리자 명단 public.app_admins 의 계정만) ───────── -->
@@ -124,14 +124,18 @@
         <div data-only="plant">
           <p class="adm-sec">학명 — 속명만 쓰면 되고 나머지는 선택입니다. 영어 이름 · 이름 아래 둘째 줄 · 개체 정보의 학명(명명자 포함)이 자동으로 만들어집니다.</p>
           <div class="adm-editor__two">
-            <div class="field"><label for="a-tx_genus">속명</label><input id="a-tx_genus" name="tx_genus" maxlength="60" autocomplete="off" spellcheck="false" placeholder="예: Ficus"></div>
-            <div class="field"><label for="a-tx_qual">한정어 (선택)</label><div class="select"><select id="a-tx_qual" name="tx_qual"><option value="">(없음)</option><option value="sp.">sp.</option><option value="aff.">aff.</option><option value="cf.">cf.</option><option value="var.">var.</option><option value="subsp.">subsp.</option><option value="f.">f.</option></select><svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></div></div>
+            <div class="field"><label for="a-tx_genus">속명 <span class="adm-en">Genus</span></label><input id="a-tx_genus" name="tx_genus" maxlength="60" autocomplete="off" spellcheck="false" placeholder="예: Ficus"></div>
+            <div class="field"><label for="a-tx_qual">동정 한정어 <span class="adm-en">Identification qualifier · 종소명 앞</span></label><div class="select"><select id="a-tx_qual" name="tx_qual"><option value="">(없음)</option><option value="sp.">sp.</option><option value="aff.">aff.</option><option value="cf.">cf.</option></select><svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></div></div>
           </div>
           <div class="adm-editor__two">
-            <div class="field"><label for="a-tx_epithet">종소명 (선택)</label><input id="a-tx_epithet" name="tx_epithet" maxlength="80" autocomplete="off" spellcheck="false" placeholder="예: punctata"></div>
-            <div class="field"><label for="a-tx_author">명명자 (선택 · 개체 정보 학명에만)</label><input id="a-tx_author" name="tx_author" maxlength="80" autocomplete="off" spellcheck="false" placeholder="예: C.B.Clarke"></div>
+            <div class="field"><label for="a-tx_epithet">종소명 <span class="adm-en">Specific epithet</span></label><input id="a-tx_epithet" name="tx_epithet" maxlength="60" autocomplete="off" spellcheck="false" placeholder="예: punctata"></div>
+            <div class="field"><label for="a-tx_rank">종하 분류 계급 <span class="adm-en">Infraspecific rank · 종소명 뒤</span></label><div class="select"><select id="a-tx_rank" name="tx_rank"><option value="">(없음)</option><option value="subsp.">subsp.</option><option value="var.">var.</option><option value="f.">f.</option></select><svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></div></div>
           </div>
-          <div class="field"><label for="a-tx_ident">추가 식별명 (선택 · 따옴표 없이)</label><input id="a-tx_ident" name="tx_ident" maxlength="80" autocomplete="off" spellcheck="false" placeholder="예: Murung Raya"></div>
+          <div class="adm-editor__two">
+            <div class="field"><label for="a-tx_infra">종하소명 <span class="adm-en">Infraspecific epithet</span></label><input id="a-tx_infra" name="tx_infra" maxlength="60" autocomplete="off" spellcheck="false" placeholder="예: borneensis"></div>
+            <div class="field"><label for="a-tx_author">명명자 <span class="adm-en">Author · 개체 정보 학명에만</span></label><input id="a-tx_author" name="tx_author" maxlength="80" autocomplete="off" spellcheck="false" placeholder="예: C.B.Clarke"></div>
+          </div>
+          <div class="field"><label for="a-tx_ident">별칭 및 식별명 <span class="adm-en">Informal designation · 따옴표 없이</span></label><input id="a-tx_ident" name="tx_ident" maxlength="80" autocomplete="off" spellcheck="false" placeholder="예: Murung Raya, Mini"></div>
           <p class="adm-taxon" data-adm-taxon aria-live="polite"></p>
           <div class="field"><label for="a-code">계통 코드 (선택 · 수입 · 채집처가 붙인 개체 코드 그대로 · 개체 정보에만 보임)</label><input id="a-code" name="code" maxlength="40" autocomplete="off" placeholder="예: LA0515-05"></div>
         </div>
@@ -214,14 +218,14 @@
   <!-- 하단 · 검색 · 언어 창 (공통: assets/js/layout.js) -->
   <script>PM_LAYOUT.bottom()</script>
 
-  <script src="/assets/js/i18n.js?v=20261204y" defer></script>
-  <script src="/assets/js/main.js?v=20261204y" defer></script>
-  <script src="/assets/js/products.js?v=20261204y" defer></script>
-  <script src="/assets/js/shop.js?v=20261204y" defer></script>
-  <script src="/assets/js/cart.js?v=20261204y" defer></script>
+  <script src="/assets/js/i18n.js?v=20261204z" defer></script>
+  <script src="/assets/js/main.js?v=20261204z" defer></script>
+  <script src="/assets/js/products.js?v=20261204z" defer></script>
+  <script src="/assets/js/shop.js?v=20261204z" defer></script>
+  <script src="/assets/js/cart.js?v=20261204z" defer></script>
   <script src="/assets/vendor/supabase-2.118.0.js" defer></script>
-  <script src="/assets/js/auth.js?v=20261204y" defer></script>
-  <script src="/assets/js/events.js?v=20261204y" defer></script>
-  <script src="/assets/js/admin.js?v=20261204y" defer></script>
+  <script src="/assets/js/auth.js?v=20261204z" defer></script>
+  <script src="/assets/js/events.js?v=20261204z" defer></script>
+  <script src="/assets/js/admin.js?v=20261204z" defer></script>
 </body>
 </html>
