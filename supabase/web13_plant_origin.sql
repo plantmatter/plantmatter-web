@@ -10,7 +10,7 @@ alter table public.shop_products add column if not exists habitat jsonb;
 -- 피커스 sp. '무룽 라야'
 update public.shop_products set
   origin = jsonb_build_object(
-    'ko', '인도네시아 보르네오섬, 중앙칼리만탄 무룽 라야',
+    'ko', '인도네시아 보르네오섬, 중부칼리만탄주 무룽 라야',
     'en', 'Murung Raya, Central Kalimantan, Borneo, Indonesia',
     'ja', 'インドネシア・ボルネオ島、中部カリマンタン州ムルン・ラヤ'),
   habitat = jsonb_build_object(
