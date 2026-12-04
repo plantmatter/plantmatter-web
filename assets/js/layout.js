@@ -227,7 +227,7 @@ ${collabItems}
     privacyOfficer: '이성범',
     hosting: 'GitHub, Supabase',
     courier: '',             // 택배사 (개인정보처리방침 › 처리 위탁에 표시)
-    instagram: '',           // 인스타그램 계정 이름 (예: plantmatter) — 넣으면 하단 '소셜 미디어'에 나옴
+    instagram: 'plant.matter_',   // 인스타그램 계정 이름 — 하단 '소셜 미디어'에 나옴
     kakao: ''                // 카카오톡 채널 주소 (예: https://pf.kakao.com/_abcd)
   };
   var escH = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
