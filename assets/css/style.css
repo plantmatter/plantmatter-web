@@ -882,8 +882,22 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .legal__body li { margin: 2px 0; }
 .legal__body a { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .legal__scroll { margin: 10px 0 14px; overflow-x: auto; }
-.legal__body table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.7; }
-.legal__body th, .legal__body td { padding: 10px 14px 10px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+.legal__body table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; line-height: 1.7; }
+.legal__body th, .legal__body td { padding: 12px 20px 12px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+.legal__body th:last-child, .legal__body td:last-child { padding-right: 0; }
 .legal__body th { font-weight: 500; color: var(--text); white-space: nowrap; }
+.legal__body .legal__t--items { min-width: 620px; }
+.legal__body .legal__t--trust { min-width: 480px; }
+.legal__body .legal__t--abroad { min-width: 780px; }
+/* 표 칸 너비 고정 (table-layout: fixed) — 표마다 첫 칸(구분 · 업체) 너비를 같게 맞춰 위아래 표가 나란히 · 칸 사이 간격 같게 */
+.legal__t--items col:nth-child(1), .legal__t--trust col:nth-child(1), .legal__t--abroad col:nth-child(1) { width: 22%; }
+.legal__t--items col:nth-child(2) { width: 46%; }
+.legal__t--items col:nth-child(3) { width: 32%; }
+.legal__t--trust col:nth-child(2) { width: 78%; }
+.legal__t--abroad col:nth-child(2) { width: 10%; }
+.legal__t--abroad col:nth-child(3) { width: 17%; }
+.legal__t--abroad col:nth-child(4) { width: 21%; }
+.legal__t--abroad col:nth-child(5), .legal__t--abroad col:nth-child(6) { width: 15%; }
+.legal__url { display: block; margin-top: 2px; font-size: .92em; color: var(--muted); }   /* 업체 이름 아래 주소 */
 .legal__body tbody tr:last-child td { border-bottom: 1px solid var(--line); }
 .legal__body td:first-child { color: var(--text); }
