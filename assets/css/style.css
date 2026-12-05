@@ -890,14 +890,11 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .legal__body .legal__t--trust { min-width: 480px; }
 .legal__body .legal__t--abroad { min-width: 780px; }
 /* 표 칸 너비 고정 (table-layout: fixed) — 표마다 첫 칸(구분 · 업체) 너비를 같게 맞춰 위아래 표가 나란히 · 칸 사이 간격 같게 */
-.legal__t--items col:nth-child(1), .legal__t--trust col:nth-child(1), .legal__t--abroad col:nth-child(1) { width: 22%; }
+.legal__t--items col:nth-child(1), .legal__t--trust col:nth-child(1) { width: 22%; }
 .legal__t--items col:nth-child(2) { width: 46%; }
 .legal__t--items col:nth-child(3) { width: 32%; }
 .legal__t--trust col:nth-child(2) { width: 78%; }
-.legal__t--abroad col:nth-child(2) { width: 10%; }
-.legal__t--abroad col:nth-child(3) { width: 17%; }
-.legal__t--abroad col:nth-child(4) { width: 21%; }
-.legal__t--abroad col:nth-child(5), .legal__t--abroad col:nth-child(6) { width: 15%; }
+.legal__t--abroad col { width: calc(100% / 6); }   /* 국외 이전 표: 6칸 모두 같은 너비 → 제목 간격 일정 (사장님 지시 2026-12) */
 .legal__url { display: block; margin-top: 2px; font-size: .92em; color: var(--muted); }   /* 업체 이름 아래 주소 */
 .legal__body tbody tr:last-child td { border-bottom: 1px solid var(--line); }
 .legal__body td:first-child { color: var(--text); }
