@@ -894,7 +894,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .legal__t--items col:nth-child(2) { width: 46%; }
 .legal__t--items col:nth-child(3) { width: 32%; }
 .legal__t--trust col:nth-child(2) { width: 78%; }
-.legal__t--abroad col { width: calc(100% / 6); }   /* 국외 이전 표: 6칸 모두 같은 너비 → 제목 간격 일정 (사장님 지시 2026-12) */
+.legal__t--abroad col { width: calc(100% / 6); }   /* 국외 이전 표: 제목 사이 간격이 같게 — 실제 너비는 layout.js evenTables 가 제목 글자 폭에 맞춰 나눔 (이 값은 대비용) */
 .legal__url { display: block; margin-top: 2px; font-size: .92em; color: var(--muted); }   /* 업체 이름 아래 주소 */
 .legal__body tbody tr:last-child td { border-bottom: 1px solid var(--line); }
 .legal__body td:first-child { color: var(--text); }

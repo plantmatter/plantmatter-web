@@ -394,6 +394,32 @@ ${collabItems}
         var row = el.closest('[data-biz-row]');
         if (row) row.hidden = true;
       });
+
+      /* 표 제목 사이 간격을 모두 같게 (table[data-even] · 개인정보처리방침 국외 이전 표)
+         칸 너비 = 제목 글자 폭 + 같은 간격 — 글자 폭은 CSS 로 알 수 없어 여기서 잼 (글꼴이 늦게 와도 다시) */
+      var evenTables = function () {
+        Array.prototype.forEach.call(document.querySelectorAll('table[data-even]'), function (t) {
+          var ths = t.querySelectorAll('thead th');
+          var cols = t.querySelectorAll('col');
+          if (!ths.length || ths.length !== cols.length) return;
+          var w = [];
+          var sum = 0;
+          Array.prototype.forEach.call(ths, function (th) {
+            var r = document.createRange();
+            r.selectNodeContents(th);
+            var x = r.getBoundingClientRect().width;
+            w.push(x);
+            sum += x;
+          });
+          var total = t.getBoundingClientRect().width;
+          var gap = (total - sum) / ths.length;
+          if (!total || gap < 24) return;   // 너무 좁으면 CSS 의 같은 너비 그대로
+          Array.prototype.forEach.call(cols, function (c, i) { c.style.width = ((w[i] + gap) / total * 100) + '%'; });
+        });
+      };
+      evenTables();
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(evenTables);
+      window.addEventListener('resize', evenTables);
     }
   };
 })();
