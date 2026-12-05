@@ -26,13 +26,21 @@
 
   const q = new URLSearchParams(location.search);
   const fromCart = q.get('from') === 'cart';
+  /* 상품 페이지 '구매하기'를 장바구니에 담긴 것이 있을 때 누르면 ?from=cart&add=상품&qty=수량
+     → 장바구니의 식물 + 이 상품을 함께 결제 (이 상품은 장바구니에 넣지 않고 주문에만 더함) */
+  const addOne = fromCart && q.get('add') ? S.find(q.get('add')) : null;
   const C = window.PM_CART;
   testBadge.hidden = !S.isTest();
 
   /* 주문할 식물들: [{ p, qty }] */
   const single = fromCart ? null : S.find(q.get('id'));
   const getLines = () => {
-    if (fromCart) return C ? C.orderable().map((x) => ({ p: x.p, qty: x.qty })) : [];
+    if (fromCart) {
+      const base = C ? C.orderable().map((x) => ({ p: x.p, qty: x.qty })) : [];
+      if (!addOne || addOne.status === 'soldout' || addOne.price == null) return base;
+      const now = { p: addOne, qty: Math.min(S.maxQty(addOne), Math.max(1, parseInt(q.get('qty'), 10) || 1)) };
+      return [now, ...base.filter((l) => l.p.id !== addOne.id)];   // 지금 산 상품을 맨 앞에 (장바구니에도 있으면 상품 페이지에서 고른 수량으로)
+    }
     const p = single;
     if (!p || p.status === 'soldout' || p.price == null) return [];
     return [{ p, qty: Math.min(S.maxQty(p), Math.max(1, parseInt(q.get('qty'), 10) || 1)) }];
@@ -228,6 +236,7 @@
     const buyer = { name: F.buyerName.value.trim(), phone: F.buyerPhone.value, email: F.buyerEmail.value.trim() };
     const order = {
       orderId: '', orderName, amount, subtotal, shipping, fromCart,
+      buyNow: addOne && lines.some((l) => l.p.id === addOne.id) ? { id: addOne.id, qty: lines.find((l) => l.p.id === addOne.id).qty } : null,   // 결제 실패 → '다시 시도'에서도 함께 (result.js)
       items: lines.map(({ p, qty }) => ({ id: p.id, name: S.nameOf(p, 'ko'), price: p.price, qty })),
       buyer,
       ship: { same, name: same ? buyer.name : F.recvName.value.trim(), phone: same ? buyer.phone : F.recvPhone.value,

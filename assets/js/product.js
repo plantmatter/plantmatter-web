@@ -332,7 +332,14 @@
     galStep(e.key === 'ArrowRight' ? 1 : -1);
   });
 
-  const buyHref = () => `/checkout/?id=${encodeURIComponent(p.id)}&qty=${qty}`;
+  /* 구매하기: 장바구니에 담긴 식물이 있으면 장바구니 + 이 상품을 함께 결제 (checkout.js ?from=cart&add=), 없으면 이 상품만
+     누르는 순간 다시 정함 (이 페이지에서 '장바구니에 담기'를 먼저 눌렀을 수도 있어서 — 아래 click) */
+  const buyHref = () => {
+    const C = window.PM_CART;
+    return C && C.orderable().length
+      ? `/checkout/?from=cart&add=${encodeURIComponent(p.id)}&qty=${qty}`
+      : `/checkout/?id=${encodeURIComponent(p.id)}&qty=${qty}`;
+  };
   const pcs = (n) => t('pieces', { n });
 
   /* keepField: 숫자를 직접 입력하는 중에는 입력 칸은 그대로 두고 금액만 바꿈 */
@@ -445,6 +452,10 @@
     if (sibHere && sibList.scrollWidth > sibList.clientWidth) sibList.scrollLeft = Math.max(0, sibHere.parentElement.offsetLeft - 24);
   };
 
+  main.addEventListener('click', (e) => {
+    const buy = e.target.closest('[data-buy]');
+    if (buy && p) buy.href = buyHref();
+  });
   main.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-step]');
     if (!btn || !p) return;

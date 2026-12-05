@@ -53,7 +53,7 @@
     if (state === 'test' || ((state === 'done' || state === 'waiting') && server && server.test)) text = t('testDoneText');
     if (state === 'waiting') text = [t('waitingText'), text].filter(Boolean).join(' ');
     if (state === 'error' || state === 'fail') text = detail;
-    const retry = !mine ? '' : mine.fromCart ? '/checkout/?from=cart'
+    const retry = !mine ? '' : mine.fromCart ? `/checkout/?from=cart${mine.buyNow ? `&add=${encodeURIComponent(mine.buyNow.id)}&qty=${mine.buyNow.qty}` : ''}`
       : mine.items && mine.items[0] ? `/checkout/?id=${encodeURIComponent(mine.items[0].id)}&qty=${mine.items[0].qty}` : '';
     const actions = state === 'confirming' ? '' : `<div class="res__actions">
         ${(state === 'fail' || state === 'error') && retry ? `<a class="btn-buy" href="${retry}">${esc(t('retry'))}</a>` : ''}
