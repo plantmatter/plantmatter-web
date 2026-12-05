@@ -221,7 +221,7 @@ button, input, select { font: inherit; color: inherit; }
 .pd__media { display: grid; gap: 0; padding: 24px 0 24px var(--side); }   /* 사진끼리 딱 붙여 첫 장 그라데이션에서 이어지게 */
 .pd__img {
   position: relative; margin: 0 auto; overflow: hidden; background: #f4f4f2;
-  width: min(100%, calc((100vh - var(--gnb-h) - 48px) * .75)); aspect-ratio: 3 / 4;
+  width: min(100%, calc(100vh - var(--gnb-h) - 48px)); aspect-ratio: 1 / 1;   /* 상세 사진은 1:1 (목록 썸네일은 3:4) · 사장님 지시 2026-12 */
 }
 .pd__img::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to bottom, rgba(23, 23, 23, 0) 68%, rgba(23, 23, 23, .055) 100%); }
 .pd__img img { width: 100%; height: 100%; object-fit: cover; }
@@ -229,11 +229,11 @@ button, input, select { font: inherit; color: inherit; }
 .pd__img.is-tone::after { background: rgba(23, 23, 23, .055); }   /* 둘째 장부터: 첫 장 그라데이션이 끝나는 회색 톤 그대로 (흰 배경 → 같은 회색) */
 /* 사진 옆으로 넘기기 (product.js GALLERY = 'slide') — 같은 3:4 틀 · 3초마다 저절로 · 사진 위 점 (.pd-dot) */
 .pd__media.is-slide { display: block; }
-.pd-gal { position: relative; width: min(100%, calc((100vh - var(--gnb-h) - 48px) * .75)); margin: 0 auto; }
+.pd-gal { position: relative; width: min(100%, calc(100vh - var(--gnb-h) - 48px)); margin: 0 auto; }
 .pd-gal__track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; outline: none; }
 .pd-gal__track::-webkit-scrollbar { display: none; }
 .pd-gal__track > .pd__img { flex: 0 0 100%; width: 100%; margin: 0; scroll-snap-align: start; scroll-snap-stop: always; }
-.pd__media.is-slide .pd__img.is-wide { aspect-ratio: 3 / 4; }
+.pd__media.is-slide .pd__img.is-wide { aspect-ratio: 1 / 1; }
 .pd__media.is-slide .pd__img.is-wide img { object-fit: contain; }
 .pd__img.is-tone { background: #fff; }   /* 가로 사진 위아래 여백도 흰색 + 톤 = 같은 회색 */
 .pd-gal__dots { position: absolute; left: 50%; top: 14px; z-index: 2; display: flex; transform: translateX(-50%); mix-blend-mode: difference; }   /* 사진 위쪽 가운데 (아래는 잎·화분·손 · 모바일은 구매 버튼에 가림) · difference: 밝은 배경에선 어둡게 */

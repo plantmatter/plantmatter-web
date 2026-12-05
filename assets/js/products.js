@@ -60,7 +60,7 @@ window.PM_PRODUCTS = [
     price: 60000,
     status: 'available',
     image: '/assets/img/products/ficus-punctata.jpg?v=7',
-    images: ['/assets/img/products/ficus-punctata.jpg?v=7', '/assets/img/products/ficus-punctata-2.jpg?v=1#grad', '/assets/img/products/ficus-punctata-3.jpg?v=1#grad', '/assets/img/products/ficus-punctata-4.jpg?v=1#grad']   // 2 줄기 · 3 새순 · 4 잎 · 공중뿌리 — 흰 배경 (그림자 원본 그대로)
+    images: ['/assets/img/products/ficus-punctata-1.jpg?v=1', '/assets/img/products/ficus-punctata-2.jpg?v=2#grad', '/assets/img/products/ficus-punctata-3.jpg?v=2#grad', '/assets/img/products/ficus-punctata-4.jpg?v=2#grad']   // 상세 1:1 — 1 대표 · 2 줄기 · 3 새순 · 4 잎 · 공중뿌리 (image = 목록 썸네일 3:4)
   },
   {
     id: 'ficus-trichocarpa',
@@ -70,7 +70,7 @@ window.PM_PRODUCTS = [
     price: 120000,
     status: 'available',
     image: '/assets/img/products/ficus-trichocarpa.jpg?v=4',
-    images: ['/assets/img/products/ficus-trichocarpa.jpg?v=4', '/assets/img/products/ficus-trichocarpa-3.jpg?v=2#grad', '/assets/img/products/ficus-trichocarpa-4.jpg?v=1#grad', '/assets/img/products/ficus-trichocarpa-2.jpg?v=1#grad']   // 2 신엽 (가장 어린 잎이 가운데) · 3 잎 · 4 잎 확대 — 흰 배경 (그림자 원본 그대로) · #grad = 모바일 아래 그라데이션 (PC는 회색 톤)
+    images: ['/assets/img/products/ficus-trichocarpa-1.jpg?v=1', '/assets/img/products/ficus-trichocarpa-3.jpg?v=3#grad', '/assets/img/products/ficus-trichocarpa-4.jpg?v=2#grad', '/assets/img/products/ficus-trichocarpa-2.jpg?v=2#grad']   // 상세 1:1 — 1 대표 · 2 신엽 (가장 어린 잎이 가운데) · 3 잎 · 4 잎 확대 (image = 목록 썸네일 3:4) — 흰 배경 (그림자 원본 그대로) · #grad = 모바일 아래 그라데이션 (PC는 회색 톤)
   },
   {
     id: 'specklinia-grobyi-1',
