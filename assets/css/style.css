@@ -218,7 +218,7 @@ button, input, select { font: inherit; color: inherit; }
 
 /* ---------- 제품 상세 (/product/) — 왼쪽 큰 사진, 오른쪽 정보 ---------- */
 .pd { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-top: var(--gnb-h); }
-.pd__media { display: grid; gap: 0; padding: 24px 0 24px var(--side); }   /* 사진끼리 딱 붙여 첫 장 그라데이션에서 이어지게 */
+.pd__media { position: relative; display: grid; gap: 0; padding: 24px 0 24px var(--side); }   /* 사진끼리 딱 붙여 첫 장 그라데이션에서 이어지게 */
 .pd__img {
   position: relative; margin: 0 auto; overflow: hidden; background: #f4f4f2;
   width: min(100%, calc(100vh - var(--gnb-h) - 48px)); aspect-ratio: 1 / 1;   /* 상세 사진은 1:1 (목록 썸네일은 3:4) · 사장님 지시 2026-12 */
@@ -226,7 +226,14 @@ button, input, select { font: inherit; color: inherit; }
 .pd__img::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to bottom, rgba(23, 23, 23, 0) 68%, rgba(23, 23, 23, .055) 100%); }
 .pd__img img { width: 100%; height: 100%; object-fit: cover; }
 .pd__img.is-wide { aspect-ratio: 16 / 9; }   /* 가로 사진은 제 비율로 (product.js) */
-.pd__img.is-tone::after { background: rgba(23, 23, 23, .055); }   /* 둘째 장부터: 첫 장 그라데이션이 끝나는 회색 톤 그대로 (흰 배경 → 같은 회색) */
+.pd__img.is-tone::after { background: rgba(23, 23, 23, .055); }
+/* PC 사진 옆 세로 점 (product.js setupStackDots) — 사진 왼쪽 옆 · 화면(메뉴 아래) 가운데에 붙어 따라옴 · 회색 점은 검은 점보다 작게 */
+.pd-vdots { position: absolute; top: 24px; bottom: 24px; width: 24px; pointer-events: none;
+  left: calc(var(--side) + (100% - var(--side) - min(100% - var(--side), 100vh - var(--gnb-h) - 48px)) / 2 - 34px); }   /* 사진 왼쪽 끝에서 10px 바깥 */
+.pd-vdots__list { position: sticky; top: calc(50vh + var(--gnb-h) / 2); display: flex; flex-direction: column; align-items: center; transform: translateY(-50%); pointer-events: auto; }
+.pd-vdot { position: relative; width: 24px; height: 18px; padding: 0; border: 0; background: none; cursor: pointer; }
+.pd-vdot::before { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(23, 23, 23, .25); transform: scale(.67); transition: background .3s, transform .3s; }
+.pd-vdot.is-active::before { background: #171717; transform: none; }   /* 둘째 장부터: 첫 장 그라데이션이 끝나는 회색 톤 그대로 (흰 배경 → 같은 회색) */
 /* 사진 옆으로 넘기기 (product.js GALLERY = 'slide') — 같은 3:4 틀 · 3초마다 저절로 · 사진 위 점 (.pd-dot) */
 .pd__media.is-slide { display: block; }
 .pd-gal { position: relative; width: min(100%, calc(100vh - var(--gnb-h) - 48px)); margin: 0 auto; }

@@ -157,7 +157,13 @@
     return `<figure class="pd__img${cls}"><img src="${esc(src)}" alt="${i ? '' : esc(name)}" width="750" height="1000"${i && lazy ? ' loading="lazy"' : ''}></figure>`;
   };
   const mediaHtml = (images, name) => {
-    if (GALLERY !== 'slide' || images.length < 2) return `<div class="pd__media">${images.map((src, i) => figureHtml(src, i, name, true)).join('')}</div>`;
+    if (GALLERY !== 'slide' || images.length < 2) {
+      /* PC (stack): 사진 옆 세로 점 — 지금 보고 있는 사진 · 누르면 그 사진으로 (setupStackDots) */
+      const vdots = GALLERY === 'stack' && images.length > 1
+        ? `<nav class="pd-vdots" data-vdots aria-label="${esc(t('galPick'))}"><div class="pd-vdots__list">${images.map((_, i) => `<button class="pd-vdot${i ? '' : ' is-active'}" type="button" data-vdot="${i}" aria-label="${esc(t('galGo', { n: i + 1, total: images.length }))}" aria-current="${i ? 'false' : 'true'}"></button>`).join('')}</div></nav>`
+        : '';
+      return `<div class="pd__media">${images.map((src, i) => figureHtml(src, i, name, true)).join('')}${vdots}</div>`;
+    }
     return `<div class="pd__media is-slide" data-gal>
         <div class="pd-gal">
           <div class="pd-gal__track" data-gal-track tabindex="0" role="group" aria-roledescription="carousel" aria-label="${esc(t('galLabel', { n: images.length }))}">${images.map((src, i) => figureHtml(src, i, name, false)).join('')}</div>
@@ -176,6 +182,40 @@
   const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);   // = cubic-bezier(.65, 0, .35, 1) (메인 슬라이드와 같은 곡선)
   let galStop = () => {};
   let galStep = null;   // 키보드 ← → 용
+  /* PC (stack) 세로 점: 화면(메뉴 아래) 가운데를 지나고 있는 사진을 표시 · 점을 누르면 그 사진이 메뉴 바로 아래로 */
+  let vdotsOff = () => {};
+  const setupStackDots = () => {
+    vdotsOff();
+    vdotsOff = () => {};
+    const media = main.querySelector('.pd__media:not(.is-slide)');
+    const nav = media && media.querySelector('[data-vdots]');
+    if (!nav) return;
+    const figs = [...media.querySelectorAll(':scope > .pd__img')];
+    const dots = [...nav.querySelectorAll('[data-vdot]')];
+    const gnbH = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gnb-h')) || 96;
+    let cur = 0;
+    const mark = () => {
+      const mid = (innerHeight + gnbH()) / 2;
+      let k = 0;
+      figs.forEach((f, i) => { if (f.getBoundingClientRect().top <= mid) k = i; });
+      if (k === cur) return;
+      cur = k;
+      dots.forEach((d, i) => { d.classList.toggle('is-active', i === k); d.setAttribute('aria-current', i === k ? 'true' : 'false'); });
+    };
+    let raf = 0;
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; mark(); }); };
+    addEventListener('scroll', onScroll, { passive: true });
+    addEventListener('resize', onScroll);
+    nav.addEventListener('click', (e) => {
+      const d = e.target.closest('[data-vdot]');
+      if (!d) return;
+      const k = Number(d.dataset.vdot);
+      const top = k ? figs[k].getBoundingClientRect().top + scrollY - gnbH() : 0;
+      scrollTo({ top, behavior: reduceMotion() ? 'auto' : 'smooth' });
+    });
+    vdotsOff = () => { removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); };
+    mark();
+  };
   const setupGallery = () => {
     galStop();
     galStop = () => {};
@@ -393,6 +433,7 @@
       + `<span aria-hidden="true">/</span><span aria-current="page">${esc(name)}</span>`;
     if (canBuy) update();
     setupGallery();
+    setupStackDots();
     /* 가로 사진(예: 16:9): stack 이면 제 비율로, slide 면 3:4 틀 가운데에 (.pd__img.is-wide) */
     main.querySelectorAll('.pd__img img').forEach((img) => {
       const fit = () => { if (img.naturalWidth) img.parentElement.classList.toggle('is-wide', img.naturalWidth > img.naturalHeight * 1.05); };
