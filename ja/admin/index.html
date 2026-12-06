@@ -62,11 +62,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://qssrtzvipwvxcfszxomo.supabase.co" crossorigin>   <!-- 제품 목록(Supabase)을 빨리 읽도록 미리 연결 -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;0,700;0,800;1,300;1,700&family=Noto+Sans+KR:wght@300;700&family=Noto+Sans+JP:wght@300;700&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261207h">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261207i">
 </head>
 <body class="page-sub page-adm">
   <!-- 상단 바 · PLANT 메뉴 (공통: assets/js/layout.js) -->
-  <script src="/assets/js/layout.js?v=20261207h"></script>
+  <script src="/assets/js/layout.js?v=20261207i"></script>
   <script>PM_LAYOUT.top()</script>
 
   <!-- ───────── 관리자 페이지 — assets/js/admin.js (관리자 명단 public.app_admins 의 계정만) ───────── -->
@@ -224,6 +224,8 @@
         </div>
         <div class="field"><label for="e-venue">장소 (이름 · 주소)</label><input id="e-venue" name="venue" maxlength="160" autocomplete="off" placeholder="예: 풀집 PULLZIP · 서울 구로구 고척로27길 42"></div>
         <div class="field"><label for="e-map">지도 링크 (선택 · 네이버 지도에서 장소를 열고 주소창 주소를 복사해 붙여 넣기 · 비우면 장소의 주소로 검색)</label><input id="e-map" name="map_url" type="url" maxlength="2000" autocomplete="off" placeholder="https://map.naver.com/p/entry/place/…"></div>
+        <div class="field"><label for="e-vendors">참여 업체 (선택 · 한 줄에 한 곳 · 이름 뒤에 @인스타그램 아이디 또는 인스타그램 주소 — 행사 페이지에서 이름을 누르면 그 인스타그램으로)</label><textarea id="e-vendors" name="vendors" rows="5" placeholder="필인유어블랭크 @fillinyourblank&#10;책방의 게코 @gecko_in_the_library"></textarea></div>
+        <div class="field"><label for="e-sponsors">스폰서 (선택 · 쓰는 법은 참여 업체와 같음)</label><textarea id="e-sponsors" name="sponsors" rows="3" placeholder="스폰서 이름 @instagram_id"></textarea></div>
         <div class="field"><label for="e-desc">소개 글 (선택 · 줄바꿈 그대로 보임)</label><textarea id="e-desc" name="description" rows="7" maxlength="2000"></textarea></div>
         <div class="field"><label for="e-link">링크 (선택 · 신청 · 예약 · 인스타그램 등)</label><input id="e-link" name="link_url" type="url" maxlength="500" autocomplete="off" placeholder="https://"></div>
         <p class="auth__err" data-adm-ev-err role="alert" hidden></p>
@@ -236,14 +238,14 @@
   <!-- 하단 · 검색 · 언어 창 (공통: assets/js/layout.js) -->
   <script>PM_LAYOUT.bottom()</script>
 
-  <script src="/assets/js/i18n.js?v=20261207h" defer></script>
-  <script src="/assets/js/main.js?v=20261207h" defer></script>
-  <script src="/assets/js/products.js?v=20261207h" defer></script>
-  <script src="/assets/js/shop.js?v=20261207h" defer></script>
-  <script src="/assets/js/cart.js?v=20261207h" defer></script>
+  <script src="/assets/js/i18n.js?v=20261207i" defer></script>
+  <script src="/assets/js/main.js?v=20261207i" defer></script>
+  <script src="/assets/js/products.js?v=20261207i" defer></script>
+  <script src="/assets/js/shop.js?v=20261207i" defer></script>
+  <script src="/assets/js/cart.js?v=20261207i" defer></script>
   <script src="/assets/vendor/supabase-2.118.0.js" defer></script>
-  <script src="/assets/js/auth.js?v=20261207h" defer></script>
-  <script src="/assets/js/events.js?v=20261207h" defer></script>
-  <script src="/assets/js/admin.js?v=20261207h" defer></script>
+  <script src="/assets/js/auth.js?v=20261207i" defer></script>
+  <script src="/assets/js/events.js?v=20261207i" defer></script>
+  <script src="/assets/js/admin.js?v=20261207i" defer></script>
 </body>
 </html>

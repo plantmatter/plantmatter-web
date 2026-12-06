@@ -65,7 +65,24 @@
     const addr = venue.includes('·') ? venue.split('·').pop().trim() : venue;   // '풀집 PULLZIP · 서울 구로구 …' → 주소 부분
     return `https://map.naver.com/p/search/${encodeURIComponent(addr.replace(/,?\s*\d+층.*$/, '') || venue)}`;
   };
-  window.PM_EVENTS = { posterUrl, stateOf, dateRange, todayKst, seriesOf, cleanMap, extrasOf, mapUrl };
+  /* 참여 업체 · 스폰서 (사이트 전용 표 matter_event_extras.vendors / sponsors · supabase/web20) — [{ name, ig }]
+     관리자 입력: 한 줄에 한 곳 '이름 @인스타그램아이디' (인스타그램 주소를 붙여 넣어도 됨 · 아이디 없이 이름만도 됨) */
+  const igHandle = (h) => (/^[A-Za-z0-9._]{1,30}$/.test(String(h || '')) ? String(h) : '');
+  const parsePeople = (text) => String(text || '').split(/\n+/).map((line) => {
+    let s = line.trim();
+    if (!s) return null;
+    let ig = '';
+    const m = s.match(/(?:https?:\/\/)?(?:www\.)?instagram\.com\/([A-Za-z0-9._]{1,30})\/?\S*/i) || s.match(/@([A-Za-z0-9._]{1,30})/);
+    if (m) { ig = m[1]; s = s.replace(m[0], ' '); }
+    const name = s.replace(/\s+/g, ' ').replace(/^[\s·|,:\-–—]+|[\s·|,:\-–—()]+$/g, '').trim().slice(0, 60) || ig;
+    return name ? { name, ig: igHandle(ig) } : null;
+  }).filter(Boolean);
+  const peopleText = (list) => (Array.isArray(list) ? list : []).map((x) => `${x.name}${x.ig ? ` @${x.ig}` : ''}`).join('\n');
+  const peopleHtml = (list) => (Array.isArray(list) ? list : []).filter((x) => x && x.name).map((x) => {
+    const h = igHandle(x.ig);
+    return h ? `<a class="ev__ig" href="https://www.instagram.com/${h}/" target="_blank" rel="noopener" title="@${h}">${esc(x.name)}</a>` : `<span>${esc(x.name)}</span>`;
+  }).join('<span class="ev__sep" aria-hidden="true">·</span>');
+  window.PM_EVENTS = { posterUrl, stateOf, dateRange, todayKst, seriesOf, cleanMap, extrasOf, mapUrl, igHandle, parsePeople, peopleText };
 
   /* ---------- 목록 (/matter/) ---------- */
   const listMain = document.querySelector('[data-events]');
@@ -184,6 +201,34 @@
     const crumb = document.querySelector('[data-ev-crumb]');
     let ev = null;
     let state = 'loading';   // loading | ok | none
+    /* 포스터 넘겨 보기: 손가락 · 트랙패드로 옆으로 밀기 (scroll-snap) · 점 · 화살표(PC) · 키보드 ← → */
+    const setupGal = () => {
+      const track = detail.querySelector('[data-ev-track]');
+      const dots = [...detail.querySelectorAll('[data-ev-dot]')];
+      if (!track || dots.length < 2) return;
+      const steps = [...detail.querySelectorAll('[data-ev-step]')];
+      const cur = () => Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+      const go = (k) => {
+        const i = Math.max(0, Math.min(dots.length - 1, k));
+        track.scrollTo({ left: i * track.clientWidth, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      };
+      let raf = 0;
+      const mark = () => {
+        raf = 0;
+        const k = cur();
+        dots.forEach((d, i) => { d.classList.toggle('is-active', i === k); d.setAttribute('aria-current', String(i === k)); });
+        steps.forEach((b) => { b.disabled = Number(b.dataset.evStep) < 0 ? k === 0 : k === dots.length - 1; });
+      };
+      track.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(mark); }, { passive: true });
+      dots.forEach((d) => d.addEventListener('click', () => go(Number(d.dataset.evDot))));
+      steps.forEach((b) => b.addEventListener('click', () => go(cur() + Number(b.dataset.evStep))));
+      track.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        e.preventDefault();
+        go(cur() + (e.key === 'ArrowRight' ? 1 : -1));
+      });
+      mark();
+    };
     const render = () => {
       const lang = PM.getLang();
       if (state === 'loading') { detail.innerHTML = ''; return; }
@@ -197,9 +242,21 @@
       const posters = ev.poster_paths || [];
       const map = ev.venue ? mapUrl(ev) : '';
       const link = /^https?:\/\//i.test(ev.link_url || '') ? ev.link_url : '';
+      const n = posters.length;
+      const X = extrasOf(ev);
+      const vendors = peopleHtml(X.vendors);
+      const sponsors = peopleHtml(X.sponsors);
+      const CHEV = '<svg viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>';
+      /* 포스터: 옆으로 넘겨 보기 (모바일 상품 사진처럼 · 점) · 한 장이 화면 높이에 다 들어오게 (style.css .ev-gal) · PC 는 화살표도 */
       detail.innerHTML = `
         <div class="pd__media ev__media">
-          ${posters.length ? posters.map((p, i) => `<figure class="ev__poster"><img src="${esc(posterUrl(p))}" alt="${esc(i ? `${ev.title} ${i + 1}` : ev.title)}"${i ? ' loading="lazy"' : ''}></figure>`).join('')
+          ${n ? `<div class="ev-gal">
+            <div class="ev-gal__track" data-ev-track${n > 1 ? ` tabindex="0" role="group" aria-roledescription="carousel" aria-label="${esc(ev.title)}"` : ''}>
+              ${posters.map((p, i) => `<figure class="ev__poster"><img src="${esc(posterUrl(p))}" alt="${esc(i ? `${ev.title} ${i + 1}` : ev.title)}"${i ? ' loading="lazy"' : ''}></figure>`).join('')}
+            </div>
+            ${n > 1 ? `<button class="ev-gal__arrow is-prev" type="button" data-ev-step="-1" aria-label="${esc(t('evPrev'))}">${CHEV}</button><button class="ev-gal__arrow is-next" type="button" data-ev-step="1" aria-label="${esc(t('evNext'))}">${CHEV}</button>` : ''}
+          </div>
+          ${n > 1 ? `<div class="ev-gal__dots" role="group" aria-label="${esc(t('evPick'))}">${posters.map((_, i) => `<button class="ev-dot${i ? '' : ' is-active'}" type="button" data-ev-dot="${i}" aria-label="${esc(t('evGo', { n: i + 1, total: n }))}" aria-current="${i ? 'false' : 'true'}"></button>`).join('')}</div>` : ''}`
             : '<figure class="ev__poster ev__poster--empty"></figure>'}
         </div>
         <div class="pd__info">
@@ -210,6 +267,8 @@
             <dl class="ev__dl">
               <div><dt>${esc(t('evWhen'))}</dt><dd>${esc(dateRange(ev, lang))}</dd></div>
               ${ev.venue ? `<div><dt>${esc(t('evWhere'))}</dt><dd>${esc(ev.venue)}${map ? ` <a class="ev__map" href="${esc(map)}" target="_blank" rel="noopener">${esc(t('evMap'))}</a>` : ''}</dd></div>` : ''}
+              ${vendors ? `<div><dt>${esc(t('evVendors'))}</dt><dd class="ev__people">${vendors}</dd></div>` : ''}
+              ${sponsors ? `<div><dt>${esc(t('evSponsors'))}</dt><dd class="ev__people">${sponsors}</dd></div>` : ''}
             </dl>
             ${ev.description ? `<p class="pd__desc ev__desc">${esc(ev.description)}</p>` : ''}
             <div class="ev__actions">
@@ -218,6 +277,7 @@
             </div>
           </div>
         </div>`;
+      setupGal();
       if (crumb) {
         crumb.hidden = false;
         const x = seriesOf(ev);
@@ -229,7 +289,7 @@
     PM.onLang(render);
     if (!/^[0-9a-f-]{36}$/i.test(id)) { state = 'none'; render(); }
     else {
-      fetch(`${SUPA}/rest/v1/matter_events?select=*,matter_event_extras(map_url)&id=eq.${encodeURIComponent(id)}`, { headers: { apikey: KEY } })
+      fetch(`${SUPA}/rest/v1/matter_events?select=*,matter_event_extras(*)&id=eq.${encodeURIComponent(id)}`, { headers: { apikey: KEY } })   // 옆 표 전체 (지도 링크 · 참여 업체 · 스폰서)
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
         .then((rows) => { ev = rows && rows[0]; state = ev ? 'ok' : 'none'; render(); })
         .catch((err) => { console.error(err); state = 'none'; render(); });

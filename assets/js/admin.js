@@ -609,7 +609,7 @@
 
   const loadEvents = async () => {
     evList.innerHTML = '<p class="adm__empty">불러오는 중…</p>';
-    const { data, error } = await db.from('matter_events').select('*, matter_event_extras(map_url)').order('starts_on', { ascending: false });
+    const { data, error } = await db.from('matter_events').select('*, matter_event_extras(*)').order('starts_on', { ascending: false });   // 옆 표: 지도 링크 · 참여 업체 · 스폰서
     if (error) { evList.innerHTML = `<p class="adm__err">불러오지 못했습니다. ${esc(errText(error))}</p>`; return; }
     evRows = data || [];
     evCount.textContent = `${evRows.length}개의 행사`;
@@ -655,6 +655,8 @@
     EF.description.value = (e && e.description) || '';
     EF.link_url.value = (e && e.link_url) || '';
     EF.map_url.value = (e && EVX().extrasOf(e).map_url) || '';
+    EF.vendors.value = e ? EVX().peopleText(EVX().extrasOf(e).vendors) : '';   // 한 줄에 한 곳 '이름 @인스타그램아이디'
+    EF.sponsors.value = e ? EVX().peopleText(EVX().extrasOf(e).sponsors) : '';
     evDel.hidden = !e;
     evDel.dataset.armed = '';
     evDel.textContent = '행사 삭제';
@@ -724,6 +726,14 @@
     const map = EVX().cleanMap(mapRaw);
     if (mapRaw && !map) { showEvErr('지도 링크는 https:// 로 시작하는 주소로 써 주세요. (네이버 지도에서 장소를 열고 주소창 주소 복사)'); EF.map_url.focus(); return; }
     const mapBefore = (evEditing && EVX().extrasOf(evEditing).map_url) || '';
+    /* 참여 업체 · 스폰서 (supabase/web20) — 이름을 누르면 인스타그램 */
+    const vendors = EVX().parsePeople(EF.vendors.value);
+    const sponsors = EVX().parsePeople(EF.sponsors.value);
+    if (vendors.length > 80) { showEvErr('참여 업체는 80곳까지 쓸 수 있습니다.'); EF.vendors.focus(); return; }
+    if (sponsors.length > 40) { showEvErr('스폰서는 40곳까지 쓸 수 있습니다.'); EF.sponsors.focus(); return; }
+    const xBefore = (evEditing && EVX().extrasOf(evEditing)) || {};
+    const same = (a, b) => JSON.stringify(a || []) === JSON.stringify(b || []);
+    const extrasChanged = map !== mapBefore || !same(vendors, xBefore.vendors) || !same(sponsors, xBefore.sponsors);
     evSave.disabled = true;
     evSave.textContent = '저장하는 중…';
     const id = evEditing ? evEditing.id : crypto.randomUUID();
@@ -750,13 +760,13 @@
       saved = true;
       const dropped = before.filter((x) => !paths.includes(x));
       if (dropped.length) await db.storage.from(EV_BUCKET).remove(dropped);
-      evEditing = { ...row, matter_event_extras: { map_url: mapBefore } };   // 지도 링크만 실패해도 다시 [저장]하면 수정으로
+      evEditing = { ...row, matter_event_extras: { map_url: mapBefore, vendors: xBefore.vendors || [], sponsors: xBefore.sponsors || [] } };   // 옆 표만 실패해도 다시 [저장]하면 수정으로
       evPosters = paths.map((path) => ({ path }));
-      if (map !== mapBefore) {
-        const { error: mapErr } = map
-          ? await db.from('matter_event_extras').upsert({ event_id: id, map_url: map, updated_at: new Date().toISOString() }, { onConflict: 'event_id' })
-          : await db.from('matter_event_extras').delete().eq('event_id', id);
-        if (mapErr) throw mapErr;
+      if (extrasChanged) {   // 지도 링크 · 참여 업체 · 스폰서 — 모두 비면 옆 표 줄을 지움
+        const { error: xErr } = !map && !vendors.length && !sponsors.length
+          ? await db.from('matter_event_extras').delete().eq('event_id', id)
+          : await db.from('matter_event_extras').upsert({ event_id: id, map_url: map || null, vendors, sponsors, updated_at: new Date().toISOString() }, { onConflict: 'event_id' });
+        if (xErr) throw xErr;
       }
       setEvEditor(false);
       PM.toast('행사를 저장했습니다.');
