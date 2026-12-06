@@ -468,18 +468,18 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 
 /* 마이페이지 (탬버린즈처럼) — 왼쪽 메뉴 + 오른쪽에 한 칸씩 (account.js · 주소 끝 #orders · #info · #address · #password) */
 .acct:has(> .my:not([hidden])) { padding-top: calc(var(--gnb-h) + 84px); }
-.my { display: grid; grid-template-columns: minmax(200px, 26%) minmax(0, 1fr); align-items: start; }
-.my-nav { position: sticky; top: calc(var(--gnb-h) + 24px); padding-right: 32px; }
-.my-nav__title { margin: 0; font-size: 18px; font-weight: 500; line-height: 1.4; letter-spacing: .02em; }
-.my__hello { margin-top: 6px; font-size: 13px; color: var(--muted); }
-.my-nav__group { margin-top: 44px; }
-.my-nav__h { margin: 0 0 10px; font-size: 14px; font-weight: 500; letter-spacing: .02em; }
-.my-nav__a { display: block; width: fit-content; padding: 8px 0; border: 0; background: none; cursor: pointer; text-align: left; font-family: inherit; font-size: 14px; font-weight: 300; letter-spacing: .02em; color: var(--mid); transition: color .2s; }
+.my { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 940px) minmax(0, 1fr); align-items: start; }   /* 메뉴는 왼쪽, 내용(표)은 화면 가운데 · 오른쪽 여백 = 왼쪽 여백 */
+.my-nav { grid-column: 1; position: sticky; top: calc(var(--gnb-h) + 24px); padding-right: 32px; }
+.my-nav__title { margin: 0; font-size: 16px; font-weight: 500; line-height: 1.4; letter-spacing: .02em; }
+.my__hello { margin-top: 6px; font-size: 12px; color: var(--muted); }
+.my-nav__group { margin-top: 40px; }
+.my-nav__h { margin: 0 0 8px; font-size: 13px; font-weight: 500; letter-spacing: .02em; }
+.my-nav__a { display: block; width: fit-content; padding: 7px 0; border: 0; background: none; cursor: pointer; text-align: left; font-family: inherit; font-size: 13px; font-weight: 300; letter-spacing: .02em; color: var(--mid); transition: color .2s; }
 .my-nav__a:hover { color: var(--text); }
 .my-nav__a.is-active { color: var(--text); font-weight: 400; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
-.my-main { min-width: 0; max-width: 1040px; }
+.my-main { grid-column: 2; min-width: 0; }
 .my-back { display: none; }
-.my__ptitle { margin: 0 0 30px; font-size: 18px; font-weight: 500; line-height: 1.4; letter-spacing: .02em; }
+.my__ptitle { margin: 0 0 28px; font-size: 16px; font-weight: 500; line-height: 1.4; letter-spacing: .02em; }
 .my__pad { max-width: 480px; }   /* 입력 칸은 좁게 */
 .my__pad > .check { margin: 2px 0 24px; }
 .my .agree--first { margin: 0 0 24px; }
@@ -517,43 +517,43 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .ord__st.is-waiting { color: #b3561b; }
 .ord__st.is-canceled { color: var(--muted); }
 .ord__receipt { color: var(--mid); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-.ord-board__cell { padding: 28px 0 24px; }
-.ord-board__n { font-size: 30px; }
-.ord-board__label { font-size: 13px; }
+.ord-board__cell { padding: 24px 0 20px; }
+.ord-board__n { font-size: 26px; }
+.ord-board__label { font-size: 12px; }
 .ord-board__arrow svg { width: 7px; height: 12px; }
 .ords__msg { margin: 56px 0; }
-.ords__bar { margin: 40px 0 12px; font-size: 13px; }
-.ords__links button { font-size: 12px; }
+.ords__bar { margin: 34px 0 10px; font-size: 12px; }
+.ords__links button { font-size: 11px; }
 .ords__none { padding: 44px 0; font-size: 13px; }
 .ords__empty { padding: 72px 0 16px; }
-.ords__empty p { margin: 0 0 30px; font-size: 14px; }
+.ords__empty p { margin: 0 0 30px; font-size: 13px; }
 .ords__empty .btn-buy { width: min(100%, 430px); margin: 0 auto; }
 /* PC 주문 표 — 주문일자 · 상품 정보 · 수량 · 상품 금액 · 주문 상태 (한 주문의 상품이 여러 개면 주문일자 · 상태 칸을 합침) */
 .ord-scroll { overflow-x: auto; }
-.ord-table { width: 100%; min-width: 760px; border-collapse: collapse; table-layout: fixed; font-size: 13px; line-height: 1.6; }
+.ord-table { width: 100%; min-width: 760px; border-collapse: collapse; table-layout: fixed; font-size: 12px; line-height: 1.6; }
 .ord-table__c1 { width: 19%; }
 .ord-table__c3 { width: 8%; }
 .ord-table__c4 { width: 14%; }
 .ord-table__c5 { width: 19%; }
-.ord-table th { padding: 13px 12px; border-top: 1px solid var(--text); border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 500; letter-spacing: .03em; color: var(--text); text-align: center; }
+.ord-table th { padding: 12px 12px; border-top: 1px solid var(--text); border-bottom: 1px solid var(--line); font-size: 11px; font-weight: 500; letter-spacing: .03em; color: var(--text); text-align: center; }
 .ord-table th:nth-child(2) { text-align: left; }
-.ord-table td { padding: 16px 12px; border-bottom: 1px solid #f0f0ee; vertical-align: middle; text-align: center; color: var(--text); }
+.ord-table td { padding: 14px 12px; border-bottom: 1px solid #f0f0ee; vertical-align: middle; text-align: center; color: var(--text); }
 .ord-table__order tr:last-child td, .ord-table td[rowspan] { border-bottom-color: var(--line); }
-.ord-table__date b { display: block; font-size: 14px; font-weight: 400; }
-.ord-table__date span { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); word-break: break-all; }
+.ord-table__date b { display: block; font-size: 13px; font-weight: 400; }
+.ord-table__date span { display: block; margin-top: 4px; font-size: 10.5px; color: var(--muted); word-break: break-all; }
 .ord-table__date .ord__test { display: inline-block; }
 .ord-table__item { text-align: left !important; }
-.ord-table__item .ord__img { display: inline-block; width: 54px; margin-right: 16px; vertical-align: middle; }
-.ord-table__item .ord__name { display: inline-block; max-width: calc(100% - 74px); font-size: 14px; vertical-align: middle; }
-.ord-table__st .ord__st { display: block; font-size: 14px; }
-.ord-table__sum { display: block; margin-top: 4px; font-size: 12px; color: var(--mid); }
-.ord-table__st .ord__receipt { display: inline-block; margin-top: 6px; font-size: 12px; }
-.ord-table__bank td { padding: 0 12px 16px; border-bottom-color: var(--line); text-align: left; font-size: 12px; color: var(--mid); }
+.ord-table__item .ord__img { display: inline-block; width: 48px; margin-right: 14px; vertical-align: middle; }
+.ord-table__item .ord__name { display: inline-block; max-width: calc(100% - 66px); font-size: 13px; vertical-align: middle; }
+.ord-table__st .ord__st { display: block; font-size: 13px; }
+.ord-table__sum { display: block; margin-top: 4px; font-size: 11px; color: var(--mid); }
+.ord-table__st .ord__receipt { display: inline-block; margin-top: 6px; font-size: 11px; }
+.ord-table__bank td { padding: 0 12px 14px; border-bottom-color: var(--line); text-align: left; font-size: 11px; color: var(--mid); }
 
 /* 주문 취소 (마이페이지 · assets/js/account.js) — 상태 아래 작은 안내, 작은 테두리 버튼, 가운데 창 */
-.ord__note { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.ord__note { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
 .ord__note.is-req { color: #b3561b; }
-.ord__cancel { display: block; height: 30px; margin: 10px auto 0; padding: 0 12px; border: 1px solid #d6d6d6; border-radius: 0; background: #fff; cursor: pointer; font-size: 12px; letter-spacing: .02em; color: var(--mid); transition: border-color .2s, color .2s; }
+.ord__cancel { display: block; height: 28px; margin: 10px auto 0; padding: 0 12px; border: 1px solid #d6d6d6; border-radius: 0; background: #fff; cursor: pointer; font-size: 11px; letter-spacing: .02em; color: var(--mid); transition: border-color .2s, color .2s; }
 .ord__cancel:hover { border-color: var(--text); color: var(--text); }
 .ocx { width: min(calc(100% - 32px), 460px); max-height: calc(100% - 32px); margin: auto; padding: 32px 32px 28px; border: 0; background: #fff; color: var(--text); overflow: auto; }
 .ocx__title { font-size: 18px; }
