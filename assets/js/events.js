@@ -79,10 +79,10 @@
   }).filter(Boolean);
   const label = (x) => (x.ig && x.name === x.ig ? `@${x.ig}` : x.name);   // 이름 없이 아이디만 쓴 곳은 '@아이디'로
   const peopleText = (list) => (Array.isArray(list) ? list : []).map((x) => (x.ig && x.name === x.ig ? `@${x.ig}` : `${x.name}${x.ig ? ` @${x.ig}` : ''}`)).join('\n');
-  const peopleItems = (list) => (Array.isArray(list) ? list : []).filter((x) => x && x.name).map((x) => {
+  const peopleHtml = (list) => (Array.isArray(list) ? list : []).filter((x) => x && x.name).map((x) => {
     const h = igHandle(x.ig);
     return h ? `<a class="ev__ig" href="https://www.instagram.com/${h}/" target="_blank" rel="noopener" title="@${h}">${esc(label(x))}</a>` : `<span>${esc(x.name)}</span>`;
-  });
+  }).join('<span class="ev__sep" aria-hidden="true">·</span>');
   window.PM_EVENTS = { posterUrl, stateOf, dateRange, todayKst, seriesOf, cleanMap, extrasOf, mapUrl, igHandle, parsePeople, peopleText };
 
   /* ---------- 목록 (/matter/) ---------- */
@@ -242,12 +242,8 @@
       const link = /^https?:\/\//i.test(ev.link_url || '') ? ev.link_url : '';
       const n = posters.length;
       const X = extrasOf(ev);
-      const vendors = peopleItems(X.vendors);   // 참여 업체: 상품 페이지 '개체 정보'처럼 접었다 펴는 칸 (처음엔 접힘)
-      const sponsors = peopleItems(X.sponsors);   // 스폰서도 접었다 펴는 칸 — 둘 다 장소 바로 아래
-      const accRow = (key, items) => (items.length ? `<details class="acc__item">
-                <summary><span>${esc(t(key))}<span class="ev__count">${items.length}</span></span><svg class="acc__chev" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg></summary>
-                <ul class="ev__plist">${items.map((x) => `<li>${x}</li>`).join('')}</ul>
-              </details>` : '');
+      const vendors = peopleHtml(X.vendors);
+      const sponsors = peopleHtml(X.sponsors);
       /* 포스터: 옆으로 넘겨 보기 (모바일 상품 사진처럼 · 점 · 화살표 없음) — PC 는 왼쪽 칸 너비에 꽉 차게 (style.css .ev-gal) */
       detail.innerHTML = `
         <div class="pd__media ev__media">
@@ -267,14 +263,14 @@
             <dl class="ev__dl">
               <div><dt>${esc(t('evWhen'))}</dt><dd>${esc(dateRange(ev, lang))}</dd></div>
               ${ev.venue ? `<div><dt>${esc(t('evWhere'))}</dt><dd>${esc(ev.venue)}${map ? ` <a class="ev__map" href="${esc(map)}" target="_blank" rel="noopener">${esc(t('evMap'))}</a>` : ''}</dd></div>` : ''}
+              ${vendors ? `<div><dt>${esc(t('evVendors'))}</dt><dd class="ev__people">${vendors}</dd></div>` : ''}
+              ${sponsors ? `<div><dt>${esc(t('evSponsors'))}</dt><dd class="ev__people">${sponsors}</dd></div>` : ''}
             </dl>
-            ${sponsors.length || vendors.length ? `<div class="acc ev__acc">${accRow('evSponsors', sponsors)}${accRow('evVendors', vendors)}</div>` : ''}
             ${ev.description ? `<p class="pd__desc ev__desc">${esc(ev.description)}</p>` : ''}
             <div class="ev__actions">
               ${link ? `<a class="btn-buy" href="${esc(link)}" target="_blank" rel="noopener">${esc(t('evMore'))}</a>` : ''}
               <a class="btn-line" href="/matter/">${esc(t('evBack'))}</a>
             </div>
-
           </div>
         </div>`;
       setupGal();
