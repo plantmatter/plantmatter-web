@@ -201,12 +201,11 @@
     const crumb = document.querySelector('[data-ev-crumb]');
     let ev = null;
     let state = 'loading';   // loading | ok | none
-    /* 포스터 넘겨 보기: 손가락 · 트랙패드로 옆으로 밀기 (scroll-snap) · 점 · 화살표(PC) · 키보드 ← → */
+    /* 포스터 넘겨 보기: 손가락 · 트랙패드로 옆으로 밀기 (scroll-snap) · 점 · 키보드 ← → */
     const setupGal = () => {
       const track = detail.querySelector('[data-ev-track]');
       const dots = [...detail.querySelectorAll('[data-ev-dot]')];
       if (!track || dots.length < 2) return;
-      const steps = [...detail.querySelectorAll('[data-ev-step]')];
       const cur = () => Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
       const go = (k) => {
         const i = Math.max(0, Math.min(dots.length - 1, k));
@@ -217,11 +216,9 @@
         raf = 0;
         const k = cur();
         dots.forEach((d, i) => { d.classList.toggle('is-active', i === k); d.setAttribute('aria-current', String(i === k)); });
-        steps.forEach((b) => { b.disabled = Number(b.dataset.evStep) < 0 ? k === 0 : k === dots.length - 1; });
       };
       track.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(mark); }, { passive: true });
       dots.forEach((d) => d.addEventListener('click', () => go(Number(d.dataset.evDot))));
-      steps.forEach((b) => b.addEventListener('click', () => go(cur() + Number(b.dataset.evStep))));
       track.addEventListener('keydown', (e) => {
         if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
         e.preventDefault();
@@ -246,15 +243,13 @@
       const X = extrasOf(ev);
       const vendors = peopleHtml(X.vendors);
       const sponsors = peopleHtml(X.sponsors);
-      const CHEV = '<svg viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>';
-      /* 포스터: 옆으로 넘겨 보기 (모바일 상품 사진처럼 · 점) · 한 장이 화면 높이에 다 들어오게 (style.css .ev-gal) · PC 는 화살표도 */
+      /* 포스터: 옆으로 넘겨 보기 (모바일 상품 사진처럼 · 점 · 화살표 없음) — PC 는 왼쪽 칸 너비에 꽉 차게 (style.css .ev-gal) */
       detail.innerHTML = `
         <div class="pd__media ev__media">
           ${n ? `<div class="ev-gal">
             <div class="ev-gal__track" data-ev-track${n > 1 ? ` tabindex="0" role="group" aria-roledescription="carousel" aria-label="${esc(ev.title)}"` : ''}>
               ${posters.map((p, i) => `<figure class="ev__poster"><img src="${esc(posterUrl(p))}" alt="${esc(i ? `${ev.title} ${i + 1}` : ev.title)}"${i ? ' loading="lazy"' : ''}></figure>`).join('')}
             </div>
-            ${n > 1 ? `<button class="ev-gal__arrow is-prev" type="button" data-ev-step="-1" aria-label="${esc(t('evPrev'))}">${CHEV}</button><button class="ev-gal__arrow is-next" type="button" data-ev-step="1" aria-label="${esc(t('evNext'))}">${CHEV}</button>` : ''}
           </div>
           ${n > 1 ? `<div class="ev-gal__dots" role="group" aria-label="${esc(t('evPick'))}">${posters.map((_, i) => `<button class="ev-dot${i ? '' : ' is-active'}" type="button" data-ev-dot="${i}" aria-label="${esc(t('evGo', { n: i + 1, total: n }))}" aria-current="${i ? 'false' : 'true'}"></button>`).join('')}</div>` : ''}`
             : '<figure class="ev__poster ev__poster--empty"></figure>'}
