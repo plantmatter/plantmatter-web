@@ -77,10 +77,11 @@
     const name = s.replace(/\s+/g, ' ').replace(/^[\s·|,:\-–—]+|[\s·|,:\-–—()]+$/g, '').trim().slice(0, 60) || ig;
     return name ? { name, ig: igHandle(ig) } : null;
   }).filter(Boolean);
-  const peopleText = (list) => (Array.isArray(list) ? list : []).map((x) => `${x.name}${x.ig ? ` @${x.ig}` : ''}`).join('\n');
+  const label = (x) => (x.ig && x.name === x.ig ? `@${x.ig}` : x.name);   // 이름 없이 아이디만 쓴 곳은 '@아이디'로
+  const peopleText = (list) => (Array.isArray(list) ? list : []).map((x) => (x.ig && x.name === x.ig ? `@${x.ig}` : `${x.name}${x.ig ? ` @${x.ig}` : ''}`)).join('\n');
   const peopleHtml = (list) => (Array.isArray(list) ? list : []).filter((x) => x && x.name).map((x) => {
     const h = igHandle(x.ig);
-    return h ? `<a class="ev__ig" href="https://www.instagram.com/${h}/" target="_blank" rel="noopener" title="@${h}">${esc(x.name)}</a>` : `<span>${esc(x.name)}</span>`;
+    return h ? `<a class="ev__ig" href="https://www.instagram.com/${h}/" target="_blank" rel="noopener" title="@${h}">${esc(label(x))}</a>` : `<span>${esc(x.name)}</span>`;
   }).join('<span class="ev__sep" aria-hidden="true">·</span>');
   window.PM_EVENTS = { posterUrl, stateOf, dateRange, todayKst, seriesOf, cleanMap, extrasOf, mapUrl, igHandle, parsePeople, peopleText };
 
