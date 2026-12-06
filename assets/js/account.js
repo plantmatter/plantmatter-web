@@ -180,6 +180,7 @@
       const url = cur ? `#${cur}` : location.pathname + location.search;
       if (push) history.pushState({ my: 1 }, '', url); else history.replaceState(history.state, '', url);
       window.scrollTo(0, 0);
+      myEl.querySelector('.my-main').scrollTop = 0;   // PC: 내용 칸이 따로 스크롤되므로 맨 위로
     };
     myEl.addEventListener('click', (e) => {
       const a = e.target.closest('[data-my-go]');
