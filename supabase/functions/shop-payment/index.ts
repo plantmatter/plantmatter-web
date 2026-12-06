@@ -6,6 +6,11 @@
 //   action=confirm : 결제창이 끝나고 돌아오면 — 금액 확인 → 재고 잡기(shop_order_reserve) → 토스 결제 승인
 //                    → 성공: paid (가상계좌는 입금 전까지 waiting) · 실패: 재고 되돌림(shop_order_release) → 운영자에게 메일
 //   ?hook=toss     : 토스 웹훅 (가상계좌 입금 · 취소). 내용은 믿지 않고 토스에 주문 상태를 다시 물어봐서 반영
+//   action=cancel  : 회원이 마이페이지에서 주문 취소 (네이버 주문처럼 · supabase/web22_order_cancel.sql)
+//                    관리자 결제 확인 전 → 바로 취소 (토스 결제 취소 = 환불 → 재고 되돌림 → canceled)
+//                    관리자 결제 확인 후 · 입금 끝난 가상계좌(환불 계좌 필요) → '취소 요청'만 저장 → 관리자가 수락해야 취소
+//                    배송 중 · 배송 완료 → 취소할 수 없음
+//   action=cancel_accept : 관리자가 취소 요청 수락 → 위와 같이 취소 (거부 · 결제 확인은 관리자 화면이 표에 바로 저장)
 //
 // ▸ 비밀값은 코드에 넣지 않습니다. Supabase 대시보드 > Edge Functions > Secrets
 //     TOSS_SECRET_KEY : 토스페이먼츠 '시크릿 키' (test_gsk_… 또는 live_gsk_…). 사이트의 클라이언트 키(shop.js)와 같은 짝
@@ -105,7 +110,8 @@ const BANKS: Record<string, string> = {
   '35': '제주은행', '37': '전북은행', '39': '경남은행', '45': '새마을금고', '48': '신협', '50': '저축은행', '54': 'HSBC',
   '64': '산림조합', '71': '우체국', '81': '하나은행', '88': '신한은행', '89': '케이뱅크', '90': '카카오뱅크', '92': '토스뱅크',
 };
-const STATUS_KO: Record<string, string> = { paid: '결제 완료', waiting: '입금 대기 (가상계좌)', shipped: '발송 완료', failed: '실패', canceled: '취소' };
+const STATUS_KO: Record<string, string> = { paid: '결제 완료', waiting: '입금 대기 (가상계좌)', shipped: '배송 중', delivered: '배송 완료', failed: '실패', canceled: '취소' };
+const CANCEL_REASONS: Record<string, string> = { change: '단순 변심', mistake: '주문 실수 (상품 · 수량을 잘못 고름)', reorder: '다른 상품으로 다시 주문', delay: '배송 지연', other: '기타' };
 
 /* ---------- 주문 만들기 ---------- */
 const handleCreate = async (req: Request, b: Record<string, unknown>) => {
@@ -193,7 +199,7 @@ const summary = (o: Record<string, any>) => ({
 });
 
 /* 운영자에게 주문 알림 메일 */
-const notify = async (o: Record<string, any>, headline: string) => {
+const notify = async (o: Record<string, any>, headline: string, tag?: string) => {
   const resend = Deno.env.get('RESEND_API_KEY') ?? '';
   const to = (Deno.env.get('ORDER_TO') || Deno.env.get('WHOLESALE_TO') || '').split(',').map((s) => s.trim()).filter(Boolean);
   if (!resend || !to.length) return 'mail not set up';
@@ -209,6 +215,7 @@ const notify = async (o: Record<string, any>, headline: string) => {
     ['주소', `(${o.ship?.zip ?? ''}) ${o.ship?.addr ?? ''} ${o.ship?.addr2 ?? ''}`.trim()],
     ...(o.ship?.memo ? [['배송 메모', o.ship.memo] as [string, string]] : []),
     ...(va ? [['입금 계좌', `${va.bank} ${va.accountNumber} (기한 ${va.dueDate ? kst(new Date(va.dueDate)) : '-'})`] as [string, string]] : []),
+    ...(o.cancel_reason ? [['취소 사유', o.cancel_reason] as [string, string]] : []),
     ['회원', o.user_id ? '회원 주문' : '비회원 주문'],
     ['주문 시각', kst(new Date(o.created_at))],
   ];
@@ -217,7 +224,7 @@ const notify = async (o: Record<string, any>, headline: string) => {
 <table style="border-collapse:collapse;width:100%;max-width:640px">${rows.map(([k, v]) =>
     `<tr><th style="text-align:left;vertical-align:top;width:120px;padding:10px 12px 10px 0;border-top:1px solid #e8e8e8;color:#777;font-weight:400">${esc(k)}</th><td style="padding:10px 0;border-top:1px solid #e8e8e8;white-space:pre-wrap">${esc(v)}</td></tr>`).join('')}</table>
 <p style="margin:16px 0 0;color:#777;font-size:12px">관리자 페이지(plantmatter.kr/admin/) › 주문 에서도 볼 수 있습니다.${o.test ? ' 테스트 키로 받은 주문이라 실제 결제·재고 변화는 없습니다.' : ''}</p></div>`;
-  const subject = `${o.test ? '[테스트] ' : ''}[${o.status === 'waiting' ? '입금 대기' : '주문'}] ${o.order_name} · ${won(o.amount)}`;
+  const subject = `${o.test ? '[테스트] ' : ''}[${tag ?? (o.status === 'waiting' ? '입금 대기' : '주문')}] ${o.order_name} · ${won(o.amount)}`;
   try {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -256,7 +263,7 @@ const handleConfirm = async (req: Request, b: Record<string, unknown>) => {
 
   const o = await getOrder(orderId);
   if (!o) return json(req, 404, { error: 'not_found' });
-  if (['paid', 'waiting', 'shipped'].includes(o.status)) {
+  if (['paid', 'waiting', 'shipped', 'delivered', 'canceled'].includes(o.status)) {
     return o.payment_key === paymentKey ? json(req, 200, summary(o)) : json(req, 409, { error: 'state' });   // 새로고침 등: 다시 승인하지 않음
   }
   if (o.status !== 'pending') return json(req, 409, { error: 'state', status: o.status });
@@ -301,6 +308,105 @@ const handleConfirm = async (req: Request, b: Record<string, unknown>) => {
   return json(req, 200, summary(saved));
 };
 
+/* ---------- 주문 취소 ---------- */
+const isAdmin = async (uid: string) => {
+  const r = await api(`/rest/v1/app_admins?select=user_id&user_id=eq.${encodeURIComponent(uid)}&limit=1`);
+  return r.ok && (await r.json()).length > 0;
+};
+/* 입금이 끝난 가상계좌 주문: 토스가 돌려줄 환불 계좌가 필요해 자동으로 환불하지 않음 (관리자가 토스 상점관리자에서 환불) */
+const vaPaid = (o: Record<string, any>) => o.status === 'paid' && !!o.pay_info?.virtualAccount;
+/* 바로 취소할 수 있는지: 입금 대기 · (관리자 결제 확인 전 + 카드 · 간편결제) */
+const instant = (o: Record<string, any>) => o.status === 'waiting' || (o.status === 'paid' && !o.confirmed_at && !vaPaid(o));
+
+/* 토스 결제 취소 (전액) → 재고 되돌림 → canceled. manual: 환불은 관리자가 토스에서 직접 (입금 끝난 가상계좌) */
+const cancelNow = async (o: Record<string, any>, reason: string, manual = false) => {
+  if (!manual) {
+    if (!o.payment_key) return { error: 'state' };
+    let t: Record<string, any> = {};
+    try {
+      const tr = await tossFetch(`/payments/${encodeURIComponent(o.payment_key)}/cancel`, {
+        method: 'POST', body: JSON.stringify({ cancelReason: reason.slice(0, 200) || '고객 요청' }),
+      });
+      t = await tr.json().catch(() => ({}));
+      if (!(tr.ok && t.status === 'CANCELED') && t.code !== 'ALREADY_CANCELED_PAYMENT') {
+        return { error: 'toss', code: t.code ?? null, message: t.message ?? null };
+      }
+    } catch (e) {
+      return { error: 'toss', code: 'NETWORK', message: String(e).slice(0, 200) };
+    }
+  }
+  const rr = await rpc('shop_order_release', { p_id: o.id, p_status: 'canceled', p_reason: `cancel ${reason}`.slice(0, 300) });
+  if (!rr.ok) { console.error('release', rr.status, await rr.text()); }
+  await patchOrder(o.id, { canceled_at: new Date().toISOString() });
+  return { error: null };
+};
+
+/* 회원: 마이페이지 '주문 취소' / '취소 요청' */
+const handleCancel = async (req: Request, b: Record<string, unknown>) => {
+  const orderId = String(b.orderId ?? '');
+  if (!ORDER_RE.test(orderId)) return json(req, 400, { error: 'invalid' });
+  if (!SECRET) return json(req, 503, { error: 'setup' });
+  const uid = await userIdOf(req);
+  if (!uid) return json(req, 401, { error: 'login' });
+  const o = await getOrder(orderId);
+  if (!o || o.user_id !== uid) return json(req, 404, { error: 'not_found' });   // 남의 주문은 없는 것처럼
+  if (o.status === 'canceled') return json(req, 200, { ok: true, result: 'canceled' });
+  if (['shipped', 'delivered'].includes(o.status)) return json(req, 409, { error: 'shipped' });
+  if (!['paid', 'waiting'].includes(o.status)) return json(req, 409, { error: 'state' });
+  if (o.cancel_requested_at) return json(req, 200, { ok: true, result: 'requested' });
+  const code = String(b.reason ?? '');
+  const note = text(b.note, 200);
+  const reason = `${CANCEL_REASONS[code] ?? CANCEL_REASONS.other}${note ? ` — ${note}` : ''}`;
+  const now = new Date().toISOString();
+
+  // 먼저 표에 '취소 요청'을 걸어 둠 (조건부: 그 사이 관리자가 결제 확인 · 발송했으면 아무것도 바뀌지 않음)
+  //  → 관리자 화면은 취소 요청이 걸린 주문을 발송 처리하지 않음 (admin.js)
+  const mode = instant(o) ? 'instant' : 'request';
+  const cond = `id=eq.${encodeURIComponent(orderId)}&status=eq.${o.status}&cancel_requested_at=is.null${mode === 'instant' && o.status === 'paid' ? '&confirmed_at=is.null' : ''}`;
+  const claim = await api(`/rest/v1/shop_orders?${cond}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
+    body: JSON.stringify({ cancel_requested_at: now, cancel_reason: reason, cancel_rejected_at: null, updated_at: now }),
+  });
+  const claimed = claim.ok ? await claim.json() : [];
+  if (!claimed.length) return json(req, 409, { error: 'state' });   // 상태가 바뀜 → 화면을 새로 읽게
+  const cur = { ...claimed[0] };
+
+  if (mode === 'request') {
+    const mailErr = await notify(cur, '고객이 주문 취소를 요청했습니다. 관리자 페이지 › 주문에서 수락하거나 거부해 주세요.'
+      + (vaPaid(cur) ? ' (가상계좌 입금 주문 — 환불 계좌를 받아 토스페이먼츠 상점관리자에서 환불해 주세요)' : ''), '취소 요청');
+    if (mailErr) console.error(mailErr);
+    return json(req, 200, { ok: true, result: 'requested' });
+  }
+  const r = await cancelNow(cur, reason);
+  if (r.error) {
+    await patchOrder(orderId, { cancel_requested_at: null, cancel_reason: null });   // 되돌림 (결제는 그대로)
+    console.error('cancel', orderId, JSON.stringify(r));
+    return json(req, 502, r);
+  }
+  const mailErr = await notify({ ...cur, status: 'canceled' }, '고객이 주문을 취소했습니다. 결제가 취소(환불)되고 재고가 되돌아갔습니다.', '주문 취소');
+  if (mailErr) console.error(mailErr);
+  return json(req, 200, { ok: true, result: 'canceled' });
+};
+
+/* 관리자: 취소 요청 수락 */
+const handleCancelAccept = async (req: Request, b: Record<string, unknown>) => {
+  const orderId = String(b.orderId ?? '');
+  if (!ORDER_RE.test(orderId)) return json(req, 400, { error: 'invalid' });
+  if (!SECRET) return json(req, 503, { error: 'setup' });
+  const uid = await userIdOf(req);
+  if (!uid || !(await isAdmin(uid))) return json(req, 403, { error: 'forbidden' });
+  const o = await getOrder(orderId);
+  if (!o) return json(req, 404, { error: 'not_found' });
+  if (o.status === 'canceled') return json(req, 200, { ok: true, result: 'canceled' });
+  if (!['paid', 'waiting'].includes(o.status)) return json(req, 409, { error: o.status === 'shipped' || o.status === 'delivered' ? 'shipped' : 'state' });
+  if (!o.cancel_requested_at) return json(req, 409, { error: 'no_request' });
+  const manual = vaPaid(o);
+  const r = await cancelNow(o, o.cancel_reason || '고객 요청', manual);
+  if (r.error) { console.error('cancel_accept', orderId, JSON.stringify(r)); return json(req, 502, r); }
+  return json(req, 200, { ok: true, result: 'canceled', manualRefund: manual });
+};
+
 /* ---------- 토스 웹훅: 가상계좌 입금 · 결제 취소 ----------
    토스 개발자센터 > 웹훅에 https://qssrtzvipwvxcfszxomo.supabase.co/functions/v1/shop-payment?hook=toss 등록
    (PAYMENT_STATUS_CHANGED · DEPOSIT_CALLBACK). 보낸 내용은 믿지 않고 토스에 주문 상태를 직접 다시 물어봄 */
@@ -317,6 +423,7 @@ const handleHook = async (b: Record<string, any>) => {
     await notify({ ...o, status: 'paid' }, '가상계좌 입금이 확인되었습니다. 발송을 준비해 주세요.');
   } else if (['CANCELED', 'PARTIAL_CANCELED', 'EXPIRED', 'ABORTED'].includes(t.status)) {
     await rpc('shop_order_release', { p_id: orderId, p_status: 'canceled', p_reason: `toss ${t.status}` });
+    await patchOrder(orderId, { canceled_at: new Date().toISOString() });   // 토스 상점관리자에서 직접 환불한 경우 등
   }
   return new Response('ok');
 };
@@ -334,6 +441,8 @@ Deno.serve(async (req) => {
   try {
     if (b.action === 'create') return await handleCreate(req, b);
     if (b.action === 'confirm') return await handleConfirm(req, b);
+    if (b.action === 'cancel') return await handleCancel(req, b);
+    if (b.action === 'cancel_accept') return await handleCancelAccept(req, b);
     return json(req, 400, { error: 'invalid' });
   } catch (e) {
     console.error(e);

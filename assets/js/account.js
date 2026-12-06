@@ -321,7 +321,10 @@
        배송 현황 표: 입금 대기 › 결제 완료 › 배송 중 › 배송 완료 — 단계별 건수 (네이버 주문처럼) · 누르면 그 단계 주문만, 한 번 더 누르면 전체
        주문 목록: PC 는 표 (주문일자 · 상품 정보 · 수량 · 상품 금액 · 주문 상태), 모바일은 카드 + 진행 막대
        내 주문만 읽음 (supabase/web10 RLS — 관리자는 모든 주문이 읽히므로 user_id 로 꼭 거름) · 배송 완료(delivered): supabase/web19
-       결제를 시작만 하고 끝내지 않은 주문(pending · reserved · failed)은 보이지 않음 */
+       결제를 시작만 하고 끝내지 않은 주문(pending · reserved · failed)은 보이지 않음
+       주문 취소 (네이버 주문처럼 · supabase/web22 · 결제 서버 shop-payment action=cancel):
+         관리자 결제 확인 전 → '주문 취소' (바로 취소 · 환불) · 결제 확인 후 / 입금 끝난 가상계좌 → '취소 요청' (관리자가 수락해야 취소)
+         배송 중 · 배송 완료 → 버튼 없음 (취소할 수 없음) */
     const loadOrders = (() => {
       const ords = root.querySelector('.ords');
       const board = ords && ords.querySelector('[data-ord-board]');
@@ -362,6 +365,22 @@
         return k < 0 ? '' : `<ol class="ord__prog">${PROG.map((st, i) => `<li class="${i < k ? 'is-done' : i === k ? 'is-now' : ''}">${esc(t(`ordSt_${st}`))}</li>`).join('')}</ol>`;
       };
       const test = (o) => (o.test ? '<span class="ord__test">TEST</span>' : '');
+      /* 취소: '' (못 함) · now (바로 취소) · request (취소 요청) · pending (요청을 보내 둔 상태) — 서버(shop-payment)가 다시 판단함 */
+      const vaPaid = (o) => o.status === 'paid' && !!(o.pay_info && o.pay_info.virtualAccount);
+      const cancelMode = (o) => {
+        if (o.status !== 'paid' && o.status !== 'waiting') return '';
+        if (o.cancel_requested_at) return 'pending';
+        return o.status === 'waiting' || (!o.confirmed_at && !vaPaid(o)) ? 'now' : 'request';
+      };
+      const note = (o) => {
+        const m = cancelMode(o);
+        const k = m === 'pending' ? 'ordCancelPending' : o.status !== 'paid' ? '' : o.cancel_rejected_at ? 'ordCancelRejected' : o.confirmed_at ? 'ordPreparing' : '';
+        return k ? `<span class="ord__note${m === 'pending' ? ' is-req' : ''}">${esc(t(k))}</span>` : '';
+      };
+      const cancelBtn = (o) => {
+        const m = cancelMode(o);
+        return m === 'now' || m === 'request' ? `<button class="ord__cancel" type="button" data-ord-cancel="${esc(o.id)}">${esc(t(m === 'now' ? 'ordCancelBtn' : 'ordCancelReqBtn'))}</button>` : '';
+      };
 
       /* PC: 표 — 한 주문의 상품이 여러 개면 주문일자 · 주문 상태 칸을 세로로 합침 · 입금 계좌는 그 주문 아래 한 줄 */
       const tableHtml = (rows) => `<div class="ord-scroll"><table class="ord-table">
@@ -376,7 +395,7 @@
             <td class="ord-table__item">${thumb(x)}${nameHtml(x)}</td>
             <td class="ord-table__qty">${x.qty}</td>
             <td class="ord-table__price">${esc(won(x.sum))}</td>
-            ${i ? '' : `<td class="ord-table__st" rowspan="${n}">${stHtml(o)}<span class="ord-table__sum">${esc(t('ordTotal'))} ${esc(won(o.amount))}</span>${receipt(o)}</td>`}
+            ${i ? '' : `<td class="ord-table__st" rowspan="${n}">${stHtml(o)}${note(o)}<span class="ord-table__sum">${esc(t('ordTotal'))} ${esc(won(o.amount))}</span>${receipt(o)}${cancelBtn(o)}</td>`}
           </tr>`).join('')}${b ? `<tr class="ord-table__bank"><td></td><td colspan="4">${b}</td></tr>` : ''}</tbody>`;
         }).join('')}
       </table></div>`;
@@ -385,11 +404,12 @@
       const cardHtml = (o) => {
         const b = bank(o);
         return `<li class="ord">
-          <div class="ord__head"><span class="ord__date">${esc(ymd(o.created_at))}</span><span class="ord__no">${esc(o.id)}</span>${test(o)}${stHtml(o)}</div>
+          <div class="ord__head"><span class="ord__date">${esc(ymd(o.created_at))}</span><span class="ord__no">${esc(o.id)}</span>${test(o)}${stHtml(o)}${note(o)}</div>
           ${prog(o)}
           <ul class="ord__items">${itemsOf(o).map((x) => `<li class="ord__item">${thumb(x)}<span class="ord__text">${nameHtml(x)}<span class="ord__meta">${esc(t('qty'))} ${x.qty} · ${esc(won(x.sum))}</span></span></li>`).join('')}</ul>
           <div class="ord__foot"><span class="ord__sum">${esc(t('ordTotal'))} <b>${esc(won(o.amount))}</b>${o.shipping ? ` <span class="ord__ship">(${esc(t('shipFee'))} ${esc(won(o.shipping))})</span>` : ''}</span>${receipt(o)}</div>
           ${b ? `<p class="ord__bank">${b}</p>` : ''}
+          ${cancelBtn(o)}
         </li>`;
       };
 
@@ -412,7 +432,75 @@
         ordList.innerHTML = !rows.length ? `<p class="ords__none">${esc(t('ordNoneHere'))}</p>`
           : PC ? tableHtml(rows) : `<ul class="ords__cards">${rows.map(cardHtml).join('')}</ul>`;
       };
+      /* 취소 창 — 사유를 고르고 '주문 취소하기' / '취소 요청하기' */
+      let dlg = null;
+      let cur = null;
+      const CX_REASONS = ['change', 'mistake', 'reorder', 'delay', 'other'];
+      const dialog = () => {
+        if (dlg) return dlg;
+        dlg = document.createElement('dialog');
+        dlg.className = 'ocx';
+        dlg.setAttribute('aria-labelledby', 'ocx-title');
+        dlg.innerHTML = `<form class="ocx__box" novalidate>
+          <p class="ocx__title" id="ocx-title"></p>
+          <div class="ocx__order"></div>
+          <p class="ocx__info"></p>
+          <div class="field"><label for="ocx-reason"></label><div class="select"><select id="ocx-reason" name="reason"></select>
+            <svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></div></div>
+          <div class="field"><label for="ocx-note"></label><textarea id="ocx-note" name="note" rows="3" maxlength="200"></textarea></div>
+          <p class="field__err ocx__err" aria-live="polite"></p>
+          <div class="ocx__btns"><button class="btn-line" type="button" data-ocx-close></button><button class="btn-buy" type="submit" data-ocx-go></button></div>
+        </form>`;
+        document.body.appendChild(dlg);
+        const form = dlg.querySelector('form');
+        const err = dlg.querySelector('.ocx__err');
+        dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-ocx-close]')) dlg.close(); });   // 바깥 · 닫기
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (!cur) return;
+          const F = form.elements;
+          if (!F.reason.value) { err.textContent = t('ordCxPickErr'); F.reason.focus(); return; }
+          const go = dlg.querySelector('[data-ocx-go]');
+          go.disabled = true;
+          err.textContent = '';
+          let r = { ok: false, data: {} };
+          try {
+            r = await window.PM_SHOP.payCall({ action: 'cancel', orderId: cur.id, reason: F.reason.value, note: F.note.value.trim() }, await A.accessToken());
+          } catch (x) { console.error(x); }
+          go.disabled = false;
+          if (r.ok) {
+            dlg.close();
+            PM.toast(t(r.data.result === 'requested' ? 'ordCancelReqDone' : 'ordCancelDone'));
+            loadOrders();
+            return;
+          }
+          const code = r.data && r.data.error;
+          err.textContent = t(code === 'shipped' ? 'ordCancelShipped' : code === 'state' || code === 'not_found' ? 'ordCancelState' : 'ordCancelFail');
+          if (code === 'shipped' || code === 'state') loadOrders();   // 상태가 바뀌었으면 목록도 새로
+        });
+        return dlg;
+      };
+      const openCancel = (o) => {
+        const d = dialog();
+        cur = o;
+        const m = cancelMode(o);
+        const F = d.querySelector('form').elements;
+        d.querySelector('.ocx__title').textContent = t(m === 'now' ? 'ordCancelBtn' : 'ordCancelReqBtn');
+        const items = itemsOf(o);
+        d.querySelector('.ocx__order').innerHTML = `<p class="ocx__no">${esc(o.id)}</p><p class="ocx__name">${esc(items[0].name)}${items.length > 1 ? ` ${esc(t('ordMore', { n: items.length - 1 }))}` : ''}</p><p class="ocx__sum">${esc(t('ordTotal'))} <b>${esc(won(o.amount))}</b></p>`;
+        d.querySelector('.ocx__info').textContent = t(m === 'now' ? (o.status === 'waiting' ? 'ordCxInfoWaiting' : 'ordCxInfoNow') : vaPaid(o) ? 'ordCxInfoVa' : 'ordCxInfoReq');
+        d.querySelector('label[for="ocx-reason"]').textContent = t('ordCxReason');
+        d.querySelector('label[for="ocx-note"]').textContent = t('ordCxNote');
+        F.reason.innerHTML = `<option value="">${esc(t('ordCxPick'))}</option>${CX_REASONS.map((k) => `<option value="${k}">${esc(t(`ordCxR_${k}`))}</option>`).join('')}`;
+        F.note.value = '';
+        d.querySelector('.ocx__err').textContent = '';
+        d.querySelector('[data-ocx-close]').textContent = t('close');
+        d.querySelector('[data-ocx-go]').textContent = t(m === 'now' ? 'ordCxGoNow' : 'ordCxGoReq');
+        d.showModal();
+      };
       ords.addEventListener('click', (e) => {
+        const x = e.target.closest('[data-ord-cancel]');
+        if (x) { const o = (orders || []).find((r) => r.id === x.dataset.ordCancel); if (o && cancelMode(o)) openCancel(o); return; }
         const b = e.target.closest('[data-ord-view]');
         if (!b) return;
         const next = b.dataset.ordView;
@@ -434,7 +522,7 @@
         if (!c || !u) { ordMsg.textContent = t('ordLoadFail'); return; }
         try {
           const { data, error } = await c.from('shop_orders')
-            .select('id,status,test,amount,shipping,items,receipt_url,pay_info,created_at')
+            .select('id,status,test,amount,shipping,items,receipt_url,pay_info,created_at,confirmed_at,cancel_requested_at,cancel_rejected_at')
             .eq('user_id', u.id).in('status', SHOWN)
             .order('created_at', { ascending: false }).limit(100);
           if (error) throw error;
