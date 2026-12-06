@@ -913,12 +913,13 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .ev-dot { position: relative; width: 18px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
 .ev-dot::before { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(23, 23, 23, .25); transform: scale(.67); transition: background .3s, transform .3s; }   /* 회색 점은 검은 점보다 작게 (상품 사진 점과 같게) */
 .ev-dot.is-active::before { background: #171717; transform: none; }
-/* 참여 업체 · 스폰서: 이름을 누르면 인스타그램 (새 창) */
-.ev__people { line-height: 1.9; }
+/* 참여 업체 · 스폰서 이름: 누르면 인스타그램 (새 창) */
 .ev__ig { text-decoration: underline; text-decoration-color: rgba(23, 23, 23, .3); text-underline-offset: 4px; text-decoration-thickness: 1px; transition: text-decoration-color .2s; }
 .ev__ig:hover { text-decoration-color: currentColor; }
-.ev__sep { margin: 0 8px; color: #c8c8c8; }
-/* 참여 업체: 상품 페이지 '개체 정보'처럼 접었다 펴는 칸 (.acc · 처음엔 접힘) — 업체 수 · 두 줄씩 */
+/* 스폰서 · 참여 업체: 상품 페이지 '개체 정보'처럼 접었다 펴는 칸 (.acc · 처음엔 접힘) — 장소 바로 아래, 일정 · 장소 줄과 같은 구분선 · 업체 수 · 두 줄씩 */
+.ev__acc { margin: 0; }
+.ev__acc .acc__item { border-bottom: 1px solid var(--line); }
+.ev__acc .acc__item summary { padding: 14px 0; font-size: 14px; line-height: 1.7; }
 .ev__count { margin-left: 8px; font-size: 12px; color: var(--muted); }
 .ev__plist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; margin: 0 0 20px; padding: 0; list-style: none; font-size: 14px; line-height: 1.5; }
 .ev__plist li { min-width: 0; overflow-wrap: anywhere; }
