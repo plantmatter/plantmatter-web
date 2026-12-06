@@ -542,7 +542,7 @@
 
   /* ---------- 주문 (shop_orders — 결제 서버 'shop-payment' 가 저장) ---------- */
   const ordersEl = $('[data-adm-orders]');
-  const ORDER_STATUS = { paid: '결제 완료', waiting: '입금 대기', shipped: '발송 완료', canceled: '취소' };
+  const ORDER_STATUS = { paid: '결제 완료', waiting: '입금 대기', shipped: '배송 중', delivered: '배송 완료', canceled: '취소' };   // 배송 완료(delivered): supabase/web19
   const loadOrders = async () => {
     ordersEl.innerHTML = '<p class="adm__empty">불러오는 중…</p>';
     const { data, error } = await db.from('shop_orders').select('*').in('status', Object.keys(ORDER_STATUS)).order('created_at', { ascending: false }).limit(200);
@@ -568,8 +568,9 @@
           ${s.memo ? `<div><dt>배송 메모</dt><dd class="adm-card__msg">${esc(s.memo)}</dd></div>` : ''}
         </dl>
         <div class="adm-card__btns">
-          ${o.status === 'paid' ? '<button class="btn-line" type="button" data-ship="shipped">발송 완료로 표시</button>' : ''}
-          ${o.status === 'shipped' ? '<button class="btn-line" type="button" data-ship="paid">발송 전으로 되돌리기</button>' : ''}
+          ${o.status === 'paid' ? '<button class="btn-line" type="button" data-ship="shipped">발송 완료로 표시 (배송 중)</button>' : ''}
+          ${o.status === 'shipped' ? '<button class="btn-line" type="button" data-ship="delivered">배송 완료로 표시</button><button class="btn-line" type="button" data-ship="paid">발송 전으로 되돌리기</button>' : ''}
+          ${o.status === 'delivered' ? '<button class="btn-line" type="button" data-ship="shipped">배송 중으로 되돌리기</button>' : ''}
         </div>
       </li>`;
     }).join('')}</ul>` : '<p class="adm__empty">아직 주문이 없습니다.</p>';
@@ -581,7 +582,7 @@
     btn.disabled = true;
     const { error } = await db.from('shop_orders').update({ status: btn.dataset.ship, updated_at: new Date().toISOString() }).eq('id', li.dataset.id);
     if (error) { btn.disabled = false; PM.toast(`바꾸지 못했습니다: ${errText(error)}`); return; }
-    PM.toast(btn.dataset.ship === 'shipped' ? '발송 완료로 표시했습니다.' : '발송 전으로 되돌렸습니다.');
+    PM.toast({ shipped: '배송 중으로 표시했습니다.', delivered: '배송 완료로 표시했습니다.', paid: '발송 전으로 되돌렸습니다.' }[btn.dataset.ship] || '바꿨습니다.');
     loadOrders();
   });
 

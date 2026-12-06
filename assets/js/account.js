@@ -317,89 +317,135 @@
       if (ok && foot && !link) foot.insertAdjacentHTML('afterbegin', '<a class="btn-line" href="/admin/" data-admin-link>관리자 페이지</a>');
       if (!ok && link) link.remove();
     };
-    /* ---------- 주문내역/배송현황 (마이페이지 맨 위 · 탬버린즈처럼) ----------
-       내 주문만 읽음 (supabase/web10 RLS — 관리자는 모든 주문이 읽히므로 user_id 로 꼭 거름)
+    /* ---------- 주문내역/배송현황 (마이페이지 맨 위) ----------
+       배송 현황 표: 입금 대기 › 결제 완료 › 배송 중 › 배송 완료 — 단계별 건수 (네이버 주문처럼) · 누르면 그 단계 주문만, 한 번 더 누르면 전체
+       주문 목록: PC 는 표 (주문일자 · 상품 정보 · 수량 · 상품 금액 · 주문 상태), 모바일은 카드 + 진행 막대
+       내 주문만 읽음 (supabase/web10 RLS — 관리자는 모든 주문이 읽히므로 user_id 로 꼭 거름) · 배송 완료(delivered): supabase/web19
        결제를 시작만 하고 끝내지 않은 주문(pending · reserved · failed)은 보이지 않음 */
     const loadOrders = (() => {
-    const ords = root.querySelector('.ords');
-    if (!ords) return () => {};   // 예전 페이지(주문 칸 없음)와 섞여도 나머지 마이페이지는 그대로 동작
-    const ordList = ords.querySelector('[data-ord-list]');
-    const ordEmpty = ords.querySelector('[data-ord-empty]');
-    const ordMsg = ords.querySelector('[data-ord-msg]');
-    const ordFilter = ords.querySelector('[data-ord-filter]');
-    const ORD_SHOWN = ['waiting', 'paid', 'shipped', 'canceled'];
-    /* 상태 탭: 전체 · 배송 준비 · 발송 완료는 늘 · 입금 대기 · 취소는 그런 주문이 있을 때만 */
-    const ORD_TABS = [['all', 'ordAll', true], ['waiting', 'ordSt_waiting', false], ['paid', 'ordSt_paid', true], ['shipped', 'ordSt_shipped', true], ['canceled', 'ordSt_canceled', false]];
-    let orders = null;   // null: 아직 읽는 중 · 실패
-    let ordView = 'all';
-    const ymd = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
-    const when = (iso) => { try { return new Date(iso).toLocaleString({ ko: 'ko-KR', en: 'en-US', ja: 'ja-JP' }[PM.getLang()] || 'ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return iso; } };
-    const orderHtml = (o) => {
-      const S = window.PM_SHOP;
-      const won = S ? S.won : (n) => `₩ ${Number(n).toLocaleString('ko-KR')}`;
-      const lang = PM.getLang();
-      const items = (Array.isArray(o.items) ? o.items : []).map((it) => {
-        const p = S && S.find(it.id);
-        const name = p ? S.nameOf(p, lang) : it.name;
-        const href = p ? `/product/?id=${encodeURIComponent(p.id)}` : '';
-        const img = p && p.image ? `<img src="${esc(p.image)}" alt="" width="750" height="1000" loading="lazy">` : '';
-        return `<li class="ord__item">${href ? `<a class="ord__img" href="${href}" tabindex="-1" aria-hidden="true">${img}</a>` : `<span class="ord__img">${img}</span>`}
-            <span class="ord__text"><span class="ord__name">${href ? `<a href="${href}">${esc(name)}</a>` : esc(name)}</span><span class="ord__meta">${esc(t('qty'))} ${Number(it.qty) || 1} · ${esc(won((Number(it.price) || 0) * (Number(it.qty) || 1)))}</span></span></li>`;
-      }).join('');
-      const va = o.status === 'waiting' && o.pay_info && o.pay_info.virtualAccount;
-      const bank = va ? `<p class="ord__bank">${esc(t('vaAccount'))}: ${esc(va.bank)} ${esc(va.accountNumber)}${va.dueDate ? ` · ${esc(t('vaDue'))} ${esc(when(va.dueDate))}` : ''}</p>` : '';
-      const receipt = o.receipt_url && /^https:\/\//.test(o.receipt_url) ? `<a class="ord__receipt" href="${esc(o.receipt_url)}" target="_blank" rel="noopener">${esc(t('receiptView'))}</a>` : '';
-      return `<li class="ord">
-          <div class="ord__head"><span class="ord__date">${esc(ymd(o.created_at))}</span><span class="ord__no">${esc(t('orderNo'))} ${esc(o.id)}</span>${o.test ? '<span class="ord__test">TEST</span>' : ''}<span class="ord__st is-${esc(o.status)}">${esc(t(`ordSt_${o.status}`))}</span></div>
-          <ul class="ord__items">${items}</ul>
-          <div class="ord__foot"><span class="ord__sum">${esc(t('ordTotal'))} <b>${esc(won(o.amount))}</b>${o.shipping ? ` <span class="ord__ship">(${esc(t('shipFee'))} ${esc(won(o.shipping))})</span>` : ''}</span>${receipt}</div>
-          ${bank}
+      const ords = root.querySelector('.ords');
+      const board = ords && ords.querySelector('[data-ord-board]');
+      if (!board) return () => {};   // 예전 페이지(주문 칸 없음)와 섞여도 나머지 마이페이지는 그대로 동작
+      const bar = ords.querySelector('[data-ord-bar]');
+      const ordList = ords.querySelector('[data-ord-list]');
+      const ordEmpty = ords.querySelector('[data-ord-empty]');
+      const ordMsg = ords.querySelector('[data-ord-msg]');
+      const PC = window.PM_GALLERY === 'stack';   // PC 사이트 (layout.js) — 표로 · 모바일은 카드로
+      const SHOWN = ['waiting', 'paid', 'shipped', 'delivered', 'canceled'];
+      const STEPS = ['waiting', 'paid', 'shipped', 'delivered'];
+      const PROG = ['paid', 'shipped', 'delivered'];   // 주문마다 진행 막대 (입금 대기 · 취소는 막대 없이 상태만)
+      const CHEV = '<svg viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>';
+      let orders = null;   // null: 아직 읽는 중 · 실패
+      let view = 'all';
+      const ymd = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
+      const when = (iso) => { try { return new Date(iso).toLocaleString({ ko: 'ko-KR', en: 'en-US', ja: 'ja-JP' }[PM.getLang()] || 'ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return iso; } };
+      const won = (n) => (window.PM_SHOP ? window.PM_SHOP.won(n) : `₩ ${Number(n).toLocaleString('ko-KR')}`);
+      const itemsOf = (o) => (Array.isArray(o.items) && o.items.length ? o.items : [{ id: '', name: o.id, qty: 1, price: o.amount }]).map((it) => {
+        const S = window.PM_SHOP;
+        const p = S && it.id && S.find(it.id);
+        const qty = Number(it.qty) || 1;
+        return { name: p ? S.nameOf(p, PM.getLang()) : it.name, href: p ? `/product/?id=${encodeURIComponent(p.id)}` : '', img: p ? p.image : '', qty, sum: (Number(it.price) || 0) * qty };
+      });
+      const thumb = (x) => {
+        const img = x.img ? `<img src="${esc(x.img)}" alt="" width="750" height="1000" loading="lazy">` : '';
+        return x.href ? `<a class="ord__img" href="${x.href}" tabindex="-1" aria-hidden="true">${img}</a>` : `<span class="ord__img">${img}</span>`;
+      };
+      const nameHtml = (x) => `<span class="ord__name">${x.href ? `<a href="${x.href}">${esc(x.name)}</a>` : esc(x.name)}</span>`;
+      const stHtml = (o) => `<span class="ord__st is-${esc(o.status)}">${esc(t(`ordSt_${o.status}`))}</span>`;
+      const receipt = (o) => (o.receipt_url && /^https:\/\//.test(o.receipt_url) ? `<a class="ord__receipt" href="${esc(o.receipt_url)}" target="_blank" rel="noopener">${esc(t('receiptView'))}</a>` : '');
+      const bank = (o) => {
+        const va = o.status === 'waiting' && o.pay_info && o.pay_info.virtualAccount;
+        return va ? `${esc(t('vaAccount'))}: ${esc(va.bank)} ${esc(va.accountNumber)}${va.dueDate ? ` · ${esc(t('vaDue'))} ${esc(when(va.dueDate))}` : ''}` : '';
+      };
+      const prog = (o) => {
+        const k = PROG.indexOf(o.status);
+        return k < 0 ? '' : `<ol class="ord__prog">${PROG.map((st, i) => `<li class="${i < k ? 'is-done' : i === k ? 'is-now' : ''}">${esc(t(`ordSt_${st}`))}</li>`).join('')}</ol>`;
+      };
+      const test = (o) => (o.test ? '<span class="ord__test">TEST</span>' : '');
+
+      /* PC: 표 — 한 주문의 상품이 여러 개면 주문일자 · 주문 상태 칸을 세로로 합침 · 입금 계좌는 그 주문 아래 한 줄 */
+      const tableHtml = (rows) => `<div class="ord-scroll"><table class="ord-table">
+        <colgroup><col class="ord-table__c1"><col><col class="ord-table__c3"><col class="ord-table__c4"><col class="ord-table__c5"></colgroup>
+        <thead><tr><th>${esc(t('ordColDate'))}</th><th>${esc(t('ordColItem'))}</th><th>${esc(t('qty'))}</th><th>${esc(t('ordColPrice'))}</th><th>${esc(t('ordColStatus'))}</th></tr></thead>
+        ${rows.map((o) => {
+          const items = itemsOf(o);
+          const n = items.length;
+          const b = bank(o);
+          return `<tbody class="ord-table__order">${items.map((x, i) => `<tr>
+            ${i ? '' : `<td class="ord-table__date" rowspan="${n}"><b>${esc(ymd(o.created_at))}</b><span>${esc(o.id)}</span>${test(o)}</td>`}
+            <td class="ord-table__item">${thumb(x)}${nameHtml(x)}</td>
+            <td class="ord-table__qty">${x.qty}</td>
+            <td class="ord-table__price">${esc(won(x.sum))}</td>
+            ${i ? '' : `<td class="ord-table__st" rowspan="${n}">${stHtml(o)}<span class="ord-table__sum">${esc(t('ordTotal'))} ${esc(won(o.amount))}</span>${receipt(o)}</td>`}
+          </tr>`).join('')}${b ? `<tr class="ord-table__bank"><td></td><td colspan="4">${b}</td></tr>` : ''}</tbody>`;
+        }).join('')}
+      </table></div>`;
+
+      /* 모바일: 카드 — 위 날짜 · 주문번호 · 상태, 진행 막대, 상품, 결제 금액 */
+      const cardHtml = (o) => {
+        const b = bank(o);
+        return `<li class="ord">
+          <div class="ord__head"><span class="ord__date">${esc(ymd(o.created_at))}</span><span class="ord__no">${esc(o.id)}</span>${test(o)}${stHtml(o)}</div>
+          ${prog(o)}
+          <ul class="ord__items">${itemsOf(o).map((x) => `<li class="ord__item">${thumb(x)}<span class="ord__text">${nameHtml(x)}<span class="ord__meta">${esc(t('qty'))} ${x.qty} · ${esc(won(x.sum))}</span></span></li>`).join('')}</ul>
+          <div class="ord__foot"><span class="ord__sum">${esc(t('ordTotal'))} <b>${esc(won(o.amount))}</b>${o.shipping ? ` <span class="ord__ship">(${esc(t('shipFee'))} ${esc(won(o.shipping))})</span>` : ''}</span>${receipt(o)}</div>
+          ${b ? `<p class="ord__bank">${b}</p>` : ''}
         </li>`;
-    };
-    const renderOrders = () => {
-      const list = orders || [];
-      const tabs = ORD_TABS.filter(([k, , always]) => always || list.some((o) => o.status === k));
-      if (!tabs.some(([k]) => k === ordView)) ordView = 'all';
-      ordFilter.innerHTML = tabs.map(([k, key]) => `<button class="pill${k === ordView ? ' is-active' : ''}" type="button" data-ord-view="${k}" aria-pressed="${k === ordView}">${esc(t(key))}</button>`).join('');
-      if (orders === null) return;
-      ordMsg.hidden = true;
-      const rows = list.filter((o) => ordView === 'all' || o.status === ordView);
-      ordList.innerHTML = rows.map(orderHtml).join('');
-      ordList.hidden = !rows.length;
-      ordEmpty.hidden = Boolean(rows.length);
-    };
-    ordFilter.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-ord-view]');
-      if (!b || b.dataset.ordView === ordView) return;
-      ordView = b.dataset.ordView;
-      renderOrders();
-    });
-    PM.onLang(renderOrders);
-    return async () => {
-      orders = null;
-      ordView = 'all';
-      ordList.hidden = true;
-      ordEmpty.hidden = true;
-      ordMsg.hidden = false;
-      ordMsg.textContent = t('loading');
-      renderOrders();
-      const c = A.client && A.client();
-      const u = A.user();
-      if (!c || !u) { ordMsg.textContent = t('ordLoadFail'); return; }
-      try {
-        const { data, error } = await c.from('shop_orders')
-          .select('id,status,test,amount,shipping,items,receipt_url,pay_info,created_at')
-          .eq('user_id', u.id).in('status', ORD_SHOWN)
-          .order('created_at', { ascending: false }).limit(100);
-        if (error) throw error;
-        await (window.PM_PRODUCTS_READY || Promise.resolve());   // 상품 이름 · 사진 (목록을 다 읽은 뒤)
-        orders = data || [];
-        renderOrders();
-      } catch (err) {
-        console.error(err);
-        ordMsg.textContent = t('ordLoadFail');
-      }
-    };
+      };
+
+      const render = () => {
+        const list = orders || [];
+        const count = (st) => list.filter((o) => o.status === st).length;
+        board.innerHTML = STEPS.map((st, i) => `${i ? `<span class="ord-board__arrow">${CHEV}</span>` : ''}<button class="ord-board__cell${view === st ? ' is-active' : ''}${orders && !count(st) ? ' is-zero' : ''}" type="button" data-ord-view="${st}" aria-pressed="${view === st}">
+            <span class="ord-board__n">${orders === null ? '–' : count(st)}</span><span class="ord-board__label">${esc(t(`ordSt_${st}`))}</span></button>`).join('');
+        if (orders === null) return;
+        ordMsg.hidden = true;
+        const none = !list.length;
+        ordEmpty.hidden = !none;   // 주문이 하나도 없을 때만 '구매 내역이 없습니다' + 쇼핑하러 가기
+        bar.hidden = none;
+        ordList.hidden = none;
+        if (none) { bar.innerHTML = ''; ordList.innerHTML = ''; return; }
+        const rows = list.filter((o) => view === 'all' || o.status === view);
+        const canceled = count('canceled');
+        bar.innerHTML = `<p class="ords__count">${esc(view === 'all' ? t('ordAll') : t(`ordSt_${view}`))} <b>${esc(t('ordCount', { n: rows.length }))}</b></p>
+          <p class="ords__links">${canceled && view !== 'canceled' ? `<button type="button" data-ord-view="canceled">${esc(t('ordSt_canceled'))} ${canceled}</button>` : ''}${view !== 'all' ? `<button type="button" data-ord-view="all">${esc(t('ordShowAll'))}</button>` : ''}</p>`;
+        ordList.innerHTML = !rows.length ? `<p class="ords__none">${esc(t('ordNoneHere'))}</p>`
+          : PC ? tableHtml(rows) : `<ul class="ords__cards">${rows.map(cardHtml).join('')}</ul>`;
+      };
+      ords.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-ord-view]');
+        if (!b) return;
+        const next = b.dataset.ordView;
+        view = next === view && b.closest('.ord-board') ? 'all' : next;   // 표의 같은 칸을 한 번 더 누르면 전체
+        render();
+      });
+      PM.onLang(render);
+      return async () => {
+        orders = null;
+        view = 'all';
+        ordList.hidden = true;
+        ordEmpty.hidden = true;
+        bar.hidden = true;
+        ordMsg.hidden = false;
+        ordMsg.textContent = t('loading');
+        render();
+        const c = A.client && A.client();
+        const u = A.user();
+        if (!c || !u) { ordMsg.textContent = t('ordLoadFail'); return; }
+        try {
+          const { data, error } = await c.from('shop_orders')
+            .select('id,status,test,amount,shipping,items,receipt_url,pay_info,created_at')
+            .eq('user_id', u.id).in('status', SHOWN)
+            .order('created_at', { ascending: false }).limit(100);
+          if (error) throw error;
+          await (window.PM_PRODUCTS_READY || Promise.resolve());   // 상품 이름 · 사진 (목록을 다 읽은 뒤)
+          orders = data || [];
+          render();
+        } catch (err) {
+          console.error(err);
+          ordMsg.textContent = t('ordLoadFail');
+        }
+      };
     })();
 
     const openMy = async () => {

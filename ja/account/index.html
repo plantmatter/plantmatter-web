@@ -62,11 +62,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://qssrtzvipwvxcfszxomo.supabase.co" crossorigin>   <!-- 제품 목록(Supabase)을 빨리 읽도록 미리 연결 -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;0,700;0,800;1,300;1,700&family=Noto+Sans+KR:wght@300;700&family=Noto+Sans+JP:wght@300;700&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261207g">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261207h">
 </head>
 <body class="page-sub page-acct">
   <!-- 상단 바 · PLANT 메뉴 (공통: assets/js/layout.js) -->
-  <script src="/assets/js/layout.js?v=20261207g"></script>
+  <script src="/assets/js/layout.js?v=20261207h"></script>
   <script>PM_LAYOUT.top()</script>
 
   <!-- ───────── 로그인 · 마이페이지 (assets/js/account.js · auth.js) ───────── -->
@@ -118,18 +118,21 @@
         <p class="my__hello" data-hello></p>
       </div>
 
-      <!-- 주문내역/배송현황 — 맨 위 (탬버린즈 마이페이지처럼) · 상태 탭 · 주문 목록은 assets/js/account.js 가 그림 -->
+      <!-- 주문내역/배송현황 — 맨 위 · 배송 현황 표 (입금 대기 › 결제 완료 › 배송 중 › 배송 완료, 네이버 주문처럼 단계별 건수 · 누르면 그 단계만)
+           주문 목록: PC 는 표, 모바일은 카드 + 진행 막대 — assets/js/account.js 가 그림 -->
       <section class="ords" id="orders" aria-labelledby="ords-title">
-        <h2 class="ords__title" id="ords-title" data-i18n="ordersTitle">주문내역/배송현황</h2>
-        <div class="pills ords__filter" data-ord-filter role="group" aria-label="주문 상태" data-i18n-attr="aria-label: ordFilter"></div>
+        <h2 class="my__stitle" id="ords-title" data-i18n="ordersTitle">주문내역/배송현황</h2>
+        <div class="ord-board" data-ord-board role="group" aria-label="주문 상태" data-i18n-attr="aria-label: ordFilter"></div>
         <p class="ords__msg" data-ord-msg data-i18n="loading">불러오는 중</p>
-        <ul class="ords__list" data-ord-list hidden></ul>
+        <div class="ords__bar" data-ord-bar hidden></div>
+        <div class="ords__list" data-ord-list hidden></div>
         <div class="ords__empty" data-ord-empty hidden>
           <p data-i18n="ordersEmpty">구매 내역이 없습니다</p>
           <a class="btn-buy" href="/plant/" data-i18n="goShopping">쇼핑하러 가기</a>
         </div>
       </section>
 
+      <h2 class="my__stitle my__stitle--acct" data-i18n="accManage">회원 정보 관리</h2>
       <form class="my__sec" data-info novalidate>
         <h2 class="my__h"><button class="my__toggle" type="button" aria-expanded="false" aria-controls="sec-accInfo"><span data-i18n="accInfo">회원 정보</span><svg class="acc__chev" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg></button></h2>
         <div class="my__body" id="sec-accInfo"><div class="my__inner" inert><div class="my__pad">
@@ -251,15 +254,15 @@
   <!-- 하단 · 검색 · 언어 창 (공통: assets/js/layout.js) -->
   <script>PM_LAYOUT.bottom()</script>
 
-  <script src="/assets/js/i18n.js?v=20261207g" defer></script>
-  <script src="/assets/js/main.js?v=20261207g" defer></script>
-  <script src="/assets/js/products.js?v=20261207g" defer></script>
-  <script src="/assets/js/shop.js?v=20261207g" defer></script>
-  <script src="/assets/js/cart.js?v=20261207g" defer></script>
-  <script src="/assets/js/form.js?v=20261207g" defer></script>
-  <script src="/assets/js/postcode.js?v=20261207g" defer></script>
+  <script src="/assets/js/i18n.js?v=20261207h" defer></script>
+  <script src="/assets/js/main.js?v=20261207h" defer></script>
+  <script src="/assets/js/products.js?v=20261207h" defer></script>
+  <script src="/assets/js/shop.js?v=20261207h" defer></script>
+  <script src="/assets/js/cart.js?v=20261207h" defer></script>
+  <script src="/assets/js/form.js?v=20261207h" defer></script>
+  <script src="/assets/js/postcode.js?v=20261207h" defer></script>
   <script src="/assets/vendor/supabase-2.118.0.js" defer></script>
-  <script src="/assets/js/auth.js?v=20261207g" defer></script>
-  <script src="/assets/js/account.js?v=20261207g" defer></script>
+  <script src="/assets/js/auth.js?v=20261207h" defer></script>
+  <script src="/assets/js/account.js?v=20261207h" defer></script>
 </body>
 </html>
