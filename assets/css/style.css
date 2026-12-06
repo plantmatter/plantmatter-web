@@ -469,20 +469,20 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 /* 마이페이지 (탬버린즈처럼) — 왼쪽 메뉴 + 오른쪽에 한 칸씩 (account.js · 주소 끝 #orders · #info · #address · #password) */
 .acct:has(> .my:not([hidden])) { padding-top: var(--gnb-h); padding-bottom: 0; }
 /* 메뉴는 왼쪽, 내용(표)은 화면 가운데 (오른쪽 여백 = 왼쪽 여백)
-   메뉴 · 내용이 따로 스크롤: 상단 바 아래 화면 높이만큼 두 칸 — 마우스가 있는 쪽만 움직임
-   내용 칸은 오른쪽 끝까지 (오른쪽 여백에서 굴려도 주문이 움직임) · 내용을 끝까지 내리면 페이지 아래(하단 정보)로 이어짐 */
-.my { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 860px) minmax(0, 1fr); height: calc(100vh - var(--gnb-h)); }
-.my-nav, .my-main { height: 100%; padding-top: 84px; padding-bottom: 96px; overflow-y: auto; scrollbar-width: none; }
-.my-nav::-webkit-scrollbar, .my-main::-webkit-scrollbar { display: none; }
-.my-nav { grid-column: 1; padding-right: 32px; overscroll-behavior: contain; }   /* 메뉴를 굴려도 페이지는 그대로 */
+   왼쪽 메뉴는 고정, 스크롤은 오른쪽 내용만: 상단 바 아래 화면 높이만큼이 한 칸으로 스크롤되고 메뉴는 그 안에 붙어 있음
+   (메뉴 위 · 오른쪽 여백 어디서 굴려도 내용만 움직임) · 내용을 끝까지 내리면 페이지 아래(하단 정보)로 이어짐 */
+.my { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 860px) minmax(0, 1fr); align-items: start; height: calc(100vh - var(--gnb-h)); overflow-y: auto; scrollbar-width: none; }
+.my::-webkit-scrollbar { display: none; }
+.my-nav { grid-column: 1; position: sticky; top: 0; max-height: 100%; overflow-y: auto; scrollbar-width: none; padding: 72px 32px 16px 0; }   /* 창이 아주 낮을 때만 메뉴가 넘쳐 스스로 스크롤 */
+.my-nav::-webkit-scrollbar { display: none; }
 .my-nav__title { margin: 0; font-size: 16px; font-weight: 500; line-height: 1.4; letter-spacing: .02em; }
 .my__hello { margin-top: 6px; font-size: 12px; color: var(--muted); }
-.my-nav__group { margin-top: 40px; }
+.my-nav__group { margin-top: 30px; }
 .my-nav__h { margin: 0 0 8px; font-size: 13px; font-weight: 500; letter-spacing: .02em; }
-.my-nav__a { display: block; width: fit-content; padding: 7px 0; border: 0; background: none; cursor: pointer; text-align: left; font-family: inherit; font-size: 13px; font-weight: 300; letter-spacing: .02em; color: var(--mid); transition: color .2s; }
+.my-nav__a { display: block; width: fit-content; padding: 5px 0; border: 0; background: none; cursor: pointer; text-align: left; font-family: inherit; font-size: 13px; font-weight: 300; letter-spacing: .02em; color: var(--mid); transition: color .2s; }
 .my-nav__a:hover { color: var(--text); }
 .my-nav__a.is-active { color: var(--text); font-weight: 400; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
-.my-main { grid-column: 2 / -1; min-width: 0; }
+.my-main { grid-column: 2; min-width: 0; padding: 72px 0 96px; }
 .my-main > * { max-width: 860px; }
 .my-back { display: none; }
 .my__ptitle { margin: 0 0 28px; font-size: 16px; font-weight: 500; line-height: 1.4; letter-spacing: .02em; }
