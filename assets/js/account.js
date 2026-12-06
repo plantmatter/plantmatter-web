@@ -159,15 +159,37 @@
       box.hidden = !text;
     };
 
-    /* ---------- 마이페이지 칸: 제목을 눌러 접기·펼치기 (닫힌 칸 안은 Tab 으로도 들어가지 않음) ---------- */
-    const secs = [...root.querySelectorAll('[data-view="my"] .my__sec')];
-    const setOpen = (sec, open) => {
-      sec.classList.toggle('is-open', open);
-      sec.querySelector('.my__toggle').setAttribute('aria-expanded', String(open));
-      const inner = sec.querySelector('.my__inner');
-      if (open) inner.removeAttribute('inert'); else inner.setAttribute('inert', '');
+    /* ---------- 마이페이지 (탬버린즈처럼): 왼쪽 메뉴 → 오른쪽에 한 칸씩 · 주소 끝 #orders · #info · #address · #password ----------
+       PC: 메뉴와 칸이 나란히, 아무것도 안 고르면 주문/배송 · 모바일: 메뉴 목록이 먼저, 고르면 그 칸만 ('‹ 마이페이지' 로 돌아감) */
+    const myEl = root.querySelector('[data-view="my"]');
+    const panels = [...myEl.querySelectorAll('[data-my-panel]')];
+    const WIDE = window.PM_GALLERY === 'stack';   // PC 사이트 (layout.js)
+    const goPanel = (name) => {
+      const cur = panels.some((x) => x.dataset.myPanel === name) ? name : WIDE ? 'orders' : '';
+      myEl.classList.toggle('is-menu', !cur);
+      panels.forEach((x) => { x.hidden = x.dataset.myPanel !== cur; });
+      myEl.querySelectorAll('[data-my-go]').forEach((a) => {
+        const on = a.dataset.myGo === cur;
+        a.classList.toggle('is-active', on);
+        if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      });
+      return cur;
     };
-    secs.forEach((sec) => sec.querySelector('.my__toggle').addEventListener('click', () => setOpen(sec, !sec.classList.contains('is-open'))));
+    const openPanel = (name, push = true) => {
+      const cur = goPanel(name);
+      const url = cur ? `#${cur}` : location.pathname + location.search;
+      if (push) history.pushState({ my: 1 }, '', url); else history.replaceState(history.state, '', url);
+      window.scrollTo(0, 0);
+    };
+    myEl.addEventListener('click', (e) => {
+      const a = e.target.closest('[data-my-go]');
+      if (a) { e.preventDefault(); if (a.dataset.myGo !== location.hash.slice(1)) openPanel(a.dataset.myGo); return; }
+      if (e.target.closest('[data-my-back]')) {
+        if (history.state && history.state.my) history.back(); else openPanel('');
+      }
+    });
+    window.addEventListener('popstate', () => { if (!myEl.hidden) { goPanel(location.hash.slice(1)); window.scrollTo(0, 0); } });
+    const setOpen = (sec, open) => { if (open) openPanel(sec.dataset.myPanel); };   // 그 칸으로 이동 (회원 정보를 먼저 저장해야 할 때 등)
 
     /* ---------- 배송지: 기본 배송지(회원 정보에 저장, 받는 분 = 회원) + 추가 배송지 2곳(서버에서도 2곳 제한 — supabase/web03) ---------- */
     const ADDR_MAX = 2;
@@ -309,16 +331,16 @@
     };
     PM.onLang(setHello);
 
-    /* 관리자 계정이면 마이페이지 아래에 '관리자 페이지' 버튼 (로그인할 때마다 확인) */
+    /* 관리자 계정이면 왼쪽 메뉴 맨 아래에 '관리자 페이지' (로그인할 때마다 확인) */
     const showAdminLink = async () => {
-      const foot = root.querySelector('.my__foot');
-      const link = foot && foot.querySelector('[data-admin-link]');
+      const nav = myEl.querySelector('.my-nav');
+      const link = nav.querySelector('[data-admin-link]');
       const ok = A.isAdmin ? await A.isAdmin() : false;
-      if (ok && foot && !link) foot.insertAdjacentHTML('afterbegin', '<a class="btn-line" href="/admin/" data-admin-link>관리자 페이지</a>');
+      if (ok && !link) nav.insertAdjacentHTML('beforeend', '<div class="my-nav__group" data-admin-link><a class="my-nav__a" href="/admin/">관리자 페이지</a></div>');
       if (!ok && link) link.remove();
     };
     /* ---------- 주문내역/배송현황 (마이페이지 맨 위) ----------
-       배송 현황 표: 입금 대기 › 결제 완료 › 배송 중 › 배송 완료 — 단계별 건수 (네이버 주문처럼) · 누르면 그 단계 주문만, 한 번 더 누르면 전체
+       상태 버튼 (탬버린즈처럼 둥근 버튼): 전체 · 입금 대기 · 결제 완료 · 배송 중 · 배송 완료 · 취소 — 건수 · 누르면 그 상태 주문만
        주문 목록: PC 는 표 (주문일자 · 상품 정보 · 수량 · 상품 금액 · 주문 상태), 모바일은 카드 + 진행 막대
        내 주문만 읽음 (supabase/web10 RLS — 관리자는 모든 주문이 읽히므로 user_id 로 꼭 거름) · 배송 완료(delivered): supabase/web19
        결제를 시작만 하고 끝내지 않은 주문(pending · reserved · failed)은 보이지 않음
@@ -329,15 +351,13 @@
       const ords = root.querySelector('.ords');
       const board = ords && ords.querySelector('[data-ord-board]');
       if (!board) return () => {};   // 예전 페이지(주문 칸 없음)와 섞여도 나머지 마이페이지는 그대로 동작
-      const bar = ords.querySelector('[data-ord-bar]');
       const ordList = ords.querySelector('[data-ord-list]');
       const ordEmpty = ords.querySelector('[data-ord-empty]');
       const ordMsg = ords.querySelector('[data-ord-msg]');
       const PC = window.PM_GALLERY === 'stack';   // PC 사이트 (layout.js) — 표로 · 모바일은 카드로
       const SHOWN = ['waiting', 'paid', 'shipped', 'delivered', 'canceled'];
-      const STEPS = ['waiting', 'paid', 'shipped', 'delivered'];
+      const FILTERS = ['all', 'waiting', 'paid', 'shipped', 'delivered', 'canceled'];
       const PROG = ['paid', 'shipped', 'delivered'];   // 주문마다 진행 막대 (입금 대기 · 취소는 막대 없이 상태만)
-      const CHEV = '<svg viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>';
       let orders = null;   // null: 아직 읽는 중 · 실패
       let view = 'all';
       const ymd = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
@@ -415,20 +435,18 @@
 
       const render = () => {
         const list = orders || [];
-        const count = (st) => list.filter((o) => o.status === st).length;
-        board.innerHTML = STEPS.map((st, i) => `${i ? `<span class="ord-board__arrow">${CHEV}</span>` : ''}<button class="ord-board__cell${view === st ? ' is-active' : ''}${orders && !count(st) ? ' is-zero' : ''}" type="button" data-ord-view="${st}" aria-pressed="${view === st}">
-            <span class="ord-board__n">${orders === null ? '–' : count(st)}</span><span class="ord-board__label">${esc(t(`ordSt_${st}`))}</span></button>`).join('');
+        const count = (st) => (st === 'all' ? list.length : list.filter((o) => o.status === st).length);
+        board.innerHTML = FILTERS.filter((st) => st !== 'canceled' || count(st) || view === st).map((st) => {   // '취소' 는 취소한 주문이 있을 때만
+          const n = orders === null ? 0 : count(st);
+          return `<button class="ord-pill${view === st ? ' is-active' : ''}" type="button" data-ord-view="${st}" aria-pressed="${view === st}">${esc(st === 'all' ? t('ordAll') : t(`ordSt_${st}`))}${n ? `<span class="ord-pill__n">${n}</span>` : ''}</button>`;
+        }).join('');
         if (orders === null) return;
         ordMsg.hidden = true;
         const none = !list.length;
         ordEmpty.hidden = !none;   // 주문이 하나도 없을 때만 '구매 내역이 없습니다' + 쇼핑하러 가기
-        bar.hidden = none;
         ordList.hidden = none;
-        if (none) { bar.innerHTML = ''; ordList.innerHTML = ''; return; }
+        if (none) { ordList.innerHTML = ''; return; }
         const rows = list.filter((o) => view === 'all' || o.status === view);
-        const canceled = count('canceled');
-        bar.innerHTML = `<p class="ords__count">${esc(view === 'all' ? t('ordAll') : t(`ordSt_${view}`))} <b>${esc(t('ordCount', { n: rows.length }))}</b></p>
-          <p class="ords__links">${canceled && view !== 'canceled' ? `<button type="button" data-ord-view="canceled">${esc(t('ordSt_canceled'))} ${canceled}</button>` : ''}${view !== 'all' ? `<button type="button" data-ord-view="all">${esc(t('ordShowAll'))}</button>` : ''}</p>`;
         ordList.innerHTML = !rows.length ? `<p class="ords__none">${esc(t('ordNoneHere'))}</p>`
           : PC ? tableHtml(rows) : `<ul class="ords__cards">${rows.map(cardHtml).join('')}</ul>`;
       };
@@ -503,8 +521,7 @@
         if (x) { const o = (orders || []).find((r) => r.id === x.dataset.ordCancel); if (o && cancelMode(o)) openCancel(o); return; }
         const b = e.target.closest('[data-ord-view]');
         if (!b) return;
-        const next = b.dataset.ordView;
-        view = next === view && b.closest('.ord-board') ? 'all' : next;   // 표의 같은 칸을 한 번 더 누르면 전체
+        view = b.dataset.ordView;
         render();
       });
       PM.onLang(render);
@@ -513,7 +530,6 @@
         view = 'all';
         ordList.hidden = true;
         ordEmpty.hidden = true;
-        bar.hidden = true;
         ordMsg.hidden = false;
         ordMsg.textContent = t('loading');
         render();
@@ -541,13 +557,14 @@
       const u = A.user();
       if (!u) return;
       show('my');
+      goPanel(location.hash.slice(1));
       loadOrders();
       const F = infoForm.elements;
       F.email.value = u.email || '';
       showErr(infoForm, null);
       try { customer = await A.getCustomer(); } catch (err) { customer = null; showErr(infoForm, err); }
       firstBox.hidden = Boolean(customer);
-      if (!customer) setOpen(infoForm, true);   // 웹을 처음 쓰는 회원: 정보·동의 입력이 필요하니 펼쳐 둠
+      if (!customer) openPanel('info', false);   // 웹을 처음 쓰는 회원: 정보·동의 입력이 필요하니 회원 정보 칸을 먼저
       const verified = Boolean(customer && customer.identity_verified_at);
       F.phone.readOnly = verified;   // 본인인증한 번호는 고정 (서버에서도 고정)
       root.querySelector('[data-phone-hint]').textContent = verified ? t('phoneVerified') : '';
@@ -660,7 +677,8 @@
         infoForm.reset();
         addresses = [];
         closeAddrForm();
-        secs.forEach((sec) => setOpen(sec, false));
+        history.replaceState(null, '', location.pathname + location.search);
+        goPanel('');
         PM.toast(t('loggedOut'));
         window.scrollTo(0, 0);
       } catch (err) {

@@ -243,7 +243,7 @@ ${collabItems}
   var bizBit = function (key, label, value, html, wrap) { return value ? '<span class="foot__bi' + (wrap ? ' is-wrap' : '') + '">' + (key ? '<span data-i18n="' + key + '">' + label + '</span>: ' : '') + (html || escH(value)) + '</span>' : ''; };
   var FOOT_INFO = '<div class="foot__cols">'
     + footCol('footColCs', '고객서비스', [
-      footLink('footOrders', '주문 조회', '/account/'),
+      footLink('footOrders', '주문 조회', '/account/#orders'),
       footLink('footReturns', '교환 및 반품', '/terms/#refund'),
       footLink('footB2B', '도매 문의', '/contact/?c=b2b'),
       footLink('footCollab', '협업 제안', '/contact/?c=collab')

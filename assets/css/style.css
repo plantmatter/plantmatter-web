@@ -466,49 +466,36 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .agree__err { margin: 2px 0 8px; font-size: 12px; color: #b3261e; }
 .agree__err:empty { display: none; }
 
-/* 마이페이지 */
-.my { max-width: 1080px; }   /* 다른 페이지처럼 왼쪽부터 (CONTACT · 이용약관과 같은 제목 · 여백) */
-.acct:has(> .my:not([hidden])) { padding-top: calc(var(--gnb-h) + 28px); }
-.my__head { margin-bottom: 48px; }
-.my__title { margin: 0; font-size: 34px; font-weight: 500; line-height: 1.2; letter-spacing: .02em; }   /* = .ct__title · .list__title */
-.my__hello { margin-top: 12px; font-size: 14px; color: var(--mid); }
-.my__sec { padding: 0; border-top: 1px solid var(--line); }
-.my__head + .my__sec { border-top-color: var(--text); }
-/* 제목을 눌러 접기·펼치기 */
-.my__h { margin: 0; }
-.my__toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 22px 0; border: 0; background: none; cursor: pointer; text-align: left; font-family: inherit; font-size: 16px; font-weight: 300; letter-spacing: .03em; color: var(--text); }
-.my__sec.is-open .my__toggle .acc__chev { transform: rotate(90deg); }
-.my__body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s var(--ease); }
-.my__sec.is-open > .my__body { grid-template-rows: 1fr; }
-.my__inner { min-height: 0; margin: 0 -6px; overflow: hidden; }
-.my__pad { max-width: 572px; padding: 2px 6px 32px; }   /* 입력 칸은 좁게 (줄은 넓게) */
+/* 마이페이지 (탬버린즈처럼) — 왼쪽 메뉴 + 오른쪽에 한 칸씩 (account.js · 주소 끝 #orders · #info · #address · #password) */
+.acct:has(> .my:not([hidden])) { padding-top: calc(var(--gnb-h) + 84px); }
+.my { display: grid; grid-template-columns: minmax(200px, 26%) minmax(0, 1fr); align-items: start; }
+.my-nav { position: sticky; top: calc(var(--gnb-h) + 24px); padding-right: 32px; }
+.my-nav__title { margin: 0; font-size: 18px; font-weight: 500; line-height: 1.4; letter-spacing: .02em; }
+.my__hello { margin-top: 6px; font-size: 13px; color: var(--muted); }
+.my-nav__group { margin-top: 44px; }
+.my-nav__h { margin: 0 0 10px; font-size: 14px; font-weight: 500; letter-spacing: .02em; }
+.my-nav__a { display: block; width: fit-content; padding: 8px 0; border: 0; background: none; cursor: pointer; text-align: left; font-family: inherit; font-size: 14px; font-weight: 300; letter-spacing: .02em; color: var(--mid); transition: color .2s; }
+.my-nav__a:hover { color: var(--text); }
+.my-nav__a.is-active { color: var(--text); font-weight: 400; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
+.my-main { min-width: 0; max-width: 1040px; }
+.my-back { display: none; }
+.my__ptitle { margin: 0 0 30px; font-size: 18px; font-weight: 500; line-height: 1.4; letter-spacing: .02em; }
+.my__pad { max-width: 480px; }   /* 입력 칸은 좁게 */
 .my__pad > .check { margin: 2px 0 24px; }
 .my .agree--first { margin: 0 0 24px; }
 .my .auth__err { margin: 0 0 12px; }
 .my__pad > .btn-buy { margin-top: 0; }
 .my__empty { margin: 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
-.my__foot { padding-top: 26px; border-top: 1px solid var(--line); text-align: right; }
 
 /* 추가 배송지 (마이페이지) · 배송지 고르기 (주문/결제) */
 .my__note { margin: 0 0 16px; font-size: 12px; line-height: 1.6; color: var(--muted); }
 /* 마이페이지 · 주문내역/배송현황 (account.js) — 배송 현황 표(단계별 건수 · 누르면 그 단계만) · 주문 목록(PC 표 / 모바일 카드) · 비었을 때 '쇼핑하러 가기' */
-.my__stitle { margin: 0 0 14px; font-size: 16px; font-weight: 500; line-height: 1.4; letter-spacing: .02em; }
-.my__stitle--acct + .my__sec { border-top-color: var(--text); }
-.ord-board { display: flex; align-items: center; border-top: 1px solid var(--text); border-bottom: 1px solid var(--line); }
-.ord-board__cell { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; border: 0; background: none; cursor: pointer; font-family: inherit; color: var(--text); }
-.ord-board__n { font-weight: 300; line-height: 1; letter-spacing: .02em; }
-.ord-board__label { color: var(--mid); letter-spacing: .03em; white-space: nowrap; }
-.ord-board__cell.is-zero .ord-board__n { color: #c8c8c8; }
-.ord-board__cell:hover .ord-board__label { color: var(--text); }
-.ord-board__cell.is-active .ord-board__label { color: var(--text); font-weight: 400; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
-.ord-board__arrow { flex: none; }
-.ord-board__arrow svg { display: block; fill: none; stroke: #c8c8c8; stroke-width: 1.2; }
+.ord-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.ord-pill { display: inline-flex; align-items: center; gap: 6px; padding: 0 22px; border: 0; border-radius: 999px; background: #f2f2f2; cursor: pointer; font-family: inherit; font-weight: 300; letter-spacing: .02em; white-space: nowrap; color: var(--muted); transition: background-color .2s, color .2s; }
+.ord-pill:hover { color: var(--text); }
+.ord-pill.is-active { background: var(--text); color: #fff; }
+.ord-pill__n { font-size: .86em; opacity: .75; }
 .ords__msg { text-align: center; font-size: 14px; color: var(--muted); }
-.ords__bar { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.ords__count { margin: 0; color: var(--mid); }
-.ords__count b { font-weight: 500; color: var(--text); }
-.ords__links { display: flex; gap: 16px; margin: 0; }
-.ords__links button { padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: var(--mid); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .ords__none { margin: 0; text-align: center; color: var(--muted); border-top: 1px solid var(--text); border-bottom: 1px solid var(--line); }
 .ords__empty { text-align: center; }
 .ords__empty p { color: var(--text); }
@@ -520,16 +507,11 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .ord__st.is-waiting { color: #b3561b; }
 .ord__st.is-canceled { color: var(--muted); }
 .ord__receipt { color: var(--mid); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-.ords { margin-bottom: 80px; }
-.ord-board__cell { padding: 28px 0 24px; }
-.ord-board__n { font-size: 30px; }
-.ord-board__label { font-size: 13px; }
-.ord-board__arrow svg { width: 7px; height: 12px; }
+.ord-pills { margin-bottom: 36px; }
+.ord-pill { height: 44px; font-size: 14px; }
 .ords__msg { margin: 56px 0; }
-.ords__bar { margin: 40px 0 12px; font-size: 13px; }
-.ords__links button { font-size: 12px; }
 .ords__none { padding: 44px 0; font-size: 13px; }
-.ords__empty { padding: 80px 0 16px; }
+.ords__empty { padding: 72px 0 16px; }
 .ords__empty p { margin: 0 0 30px; font-size: 14px; }
 .ords__empty .btn-buy { width: min(100%, 430px); margin: 0 auto; }
 /* PC 주문 표 — 주문일자 · 상품 정보 · 수량 · 상품 금액 · 주문 상태 (한 주문의 상품이 여러 개면 주문일자 · 상태 칸을 합침) */

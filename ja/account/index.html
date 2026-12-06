@@ -62,11 +62,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://qssrtzvipwvxcfszxomo.supabase.co" crossorigin>   <!-- 제품 목록(Supabase)을 빨리 읽도록 미리 연결 -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;0,700;0,800;1,300;1,700&family=Noto+Sans+KR:wght@300;700&family=Noto+Sans+JP:wght@300;700&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261207o">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261207p">
 </head>
 <body class="page-sub page-acct">
   <!-- 상단 바 · PLANT 메뉴 (공통: assets/js/layout.js) -->
-  <script src="/assets/js/layout.js?v=20261207o"></script>
+  <script src="/assets/js/layout.js?v=20261207p"></script>
   <script>PM_LAYOUT.top()</script>
 
   <!-- ───────── 로그인 · 마이페이지 (assets/js/account.js · auth.js) ───────── -->
@@ -113,33 +113,52 @@
     </section>
 
     <section class="my" data-view="my" hidden>
-      <div class="my__head">
-        <h1 class="my__title" data-i18n="myPage">마이페이지</h1>
+      <!-- 마이페이지 (탬버린즈처럼): 왼쪽 메뉴 + 오른쪽에 한 칸씩 — 주소 끝 #orders · #info · #address · #password (assets/js/account.js)
+           PC: 메뉴와 칸이 나란히 (아무것도 안 고르면 주문/배송) · 모바일: 메뉴 목록이 먼저, 누르면 그 칸만 (‹ 마이페이지 로 돌아감) -->
+      <nav class="my-nav" aria-label="마이페이지" data-i18n-attr="aria-label: myPage">
+        <h1 class="my-nav__title" data-i18n="myPage">마이페이지</h1>
         <p class="my__hello" data-hello></p>
-      </div>
-
-      <!-- 주문내역/배송현황 — 맨 위 · 배송 현황 표 (입금 대기 › 결제 완료 › 배송 중 › 배송 완료, 네이버 주문처럼 단계별 건수 · 누르면 그 단계만)
-           주문 목록: PC 는 표, 모바일은 카드 + 진행 막대 — assets/js/account.js 가 그림 -->
-      <section class="ords" id="orders" aria-labelledby="ords-title">
-        <h2 class="my__stitle" id="ords-title" data-i18n="ordersTitle">주문내역/배송현황</h2>
-        <div class="ord-board" data-ord-board role="group" aria-label="주문 상태" data-i18n-attr="aria-label: ordFilter"></div>
-        <p class="ords__msg" data-ord-msg data-i18n="loading">불러오는 중</p>
-        <div class="ords__bar" data-ord-bar hidden></div>
-        <div class="ords__list" data-ord-list hidden></div>
-        <div class="ords__empty" data-ord-empty hidden>
-          <p data-i18n="ordersEmpty">구매 내역이 없습니다</p>
-          <a class="btn-buy" href="/plant/" data-i18n="goShopping">쇼핑하러 가기</a>
+        <div class="my-nav__group">
+          <p class="my-nav__h" data-i18n="myShopInfo">쇼핑정보</p>
+          <a class="my-nav__a" href="#orders" data-my-go="orders" data-i18n="myNavOrders">주문/배송</a>
         </div>
-      </section>
-
-      <h2 class="my__stitle my__stitle--acct" data-i18n="accManage">회원 정보 관리</h2>
-      <form class="my__sec" data-info novalidate>
-        <h2 class="my__h"><button class="my__toggle" type="button" aria-expanded="false" aria-controls="sec-accInfo"><span data-i18n="accInfo">회원 정보</span><svg class="acc__chev" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg></button></h2>
-        <div class="my__body" id="sec-accInfo"><div class="my__inner" inert><div class="my__pad">
-        <div class="field">
-          <label for="m-email" data-i18n="fEmail">이메일</label>
-          <input id="m-email" name="email" type="email" readonly>
+        <div class="my-nav__group">
+          <p class="my-nav__h" data-i18n="myAcctInfo">계정정보</p>
+          <a class="my-nav__a" href="#info" data-my-go="info" data-i18n="accInfo">회원 정보</a>
+          <a class="my-nav__a" href="#address" data-my-go="address" data-i18n="myAddrBook">주소록</a>
+          <a class="my-nav__a" href="#password" data-my-go="password" data-i18n="pwChange">비밀번호 변경</a>
+          <button class="my-nav__a" type="button" data-logout data-i18n="logout">로그아웃</button>
         </div>
+        <div class="my-nav__group">
+          <p class="my-nav__h" data-i18n="myCs">고객센터</p>
+          <a class="my-nav__a" href="/terms/#refund" data-i18n="footReturns">교환 및 반품</a>
+          <a class="my-nav__a" href="/contact/" data-i18n="myContact">문의하기</a>
+        </div>
+      </nav>
+
+      <div class="my-main">
+        <button class="my-back" type="button" data-my-back><svg viewBox="0 0 8 14" aria-hidden="true"><path d="M7 1L1 7l6 6"/></svg><span data-i18n="myPage">마이페이지</span></button>
+
+        <!-- 주문내역/배송현황 — 상태 버튼(전체 · 입금 대기 · 결제 완료 · 배송 중 · 배송 완료 · 취소, 누르면 그 상태만)
+             주문 목록: PC 는 표, 모바일은 카드 + 진행 막대 · 취소 버튼 — assets/js/account.js 가 그림 -->
+        <section class="ords my-panel" data-my-panel="orders" aria-labelledby="ords-title">
+          <h2 class="my__ptitle" id="ords-title" data-i18n="ordersTitle">주문내역/배송현황</h2>
+          <div class="ord-pills" data-ord-board role="group" aria-label="주문 상태" data-i18n-attr="aria-label: ordFilter"></div>
+          <p class="ords__msg" data-ord-msg data-i18n="loading">불러오는 중</p>
+          <div class="ords__list" data-ord-list hidden></div>
+          <div class="ords__empty" data-ord-empty hidden>
+            <p data-i18n="ordersEmpty">구매 내역이 없습니다</p>
+            <a class="btn-buy" href="/plant/" data-i18n="goShopping">쇼핑하러 가기</a>
+          </div>
+        </section>
+
+        <form class="my-panel" data-my-panel="info" data-info novalidate hidden>
+          <h2 class="my__ptitle" data-i18n="accInfo">회원 정보</h2>
+          <div class="my__pad">
+          <div class="field">
+            <label for="m-email" data-i18n="fEmail">이메일</label>
+            <input id="m-email" name="email" type="email" readonly>
+          </div>
         <div class="field">
           <label for="m-name" data-i18n="fUserId">아이디</label>
           <input id="m-name" name="name" data-rule="userid" autocomplete="username" maxlength="20" placeholder="2~20자, 한글·영문·숫자 . _ -" data-i18n-attr="placeholder: idHint" required>
@@ -153,8 +172,8 @@
           <p class="field__hint" data-phone-hint aria-live="polite"></p>
         </div>
         <label class="check"><input type="checkbox" name="marketing"><span class="check__box" aria-hidden="true"></span><span data-i18n="agreeMarketing">[선택] 새 식물·행사 소식 받기 (이메일·문자)</span></label>
-        <div class="agree agree--first" data-first-agree hidden>
-          <p class="agree__lead" data-i18n="consentNeeded">웹사이트를 처음 이용하시네요. 아래 항목에 동의해 주세요.</p>
+          <div class="agree agree--first" data-first-agree hidden>
+            <p class="agree__lead" data-i18n="consentNeeded">웹사이트를 처음 이용하시네요. 아래 항목에 동의해 주세요.</p>
           <div class="agree__row">
             <label class="check"><input type="checkbox" data-agree="age14" required><span class="check__box" aria-hidden="true"></span><span data-i18n="agreeAge">[필수] 만 14세 이상입니다</span></label>
           </div>
@@ -170,22 +189,22 @@
             <p class="agree__text" data-i18n="privacyText" hidden></p>
             <a class="agree__text agree__full" href="/privacy/" target="_blank" rel="noopener" data-i18n="privacyFull" hidden>개인정보처리방침 전문 보기 →</a>
           </div>
-          <p class="agree__err" role="alert"></p>
-        </div>
-        <p class="auth__err" data-err role="alert" hidden></p>
-        <button class="btn-buy" type="submit" data-i18n="save">저장하기</button>
-        </div></div></div>
-      </form>
+            <p class="agree__err" role="alert"></p>
+          </div>
+          <p class="auth__err" data-err role="alert" hidden></p>
+          <button class="btn-buy" type="submit" data-i18n="save">저장하기</button>
+          </div>
+        </form>
 
-      <section class="my__sec" data-addr-book>
-        <h2 class="my__h"><button class="my__toggle" type="button" aria-expanded="false" aria-controls="sec-shipAddrs"><span data-i18n="shipAddrs">배송지</span><svg class="acc__chev" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg></button></h2>
-        <div class="my__body" id="sec-shipAddrs"><div class="my__inner" inert><div class="my__pad">
-        <p class="my__note" data-i18n="addrBookNote">기본 배송지 1곳과 추가 배송지 2곳까지 저장할 수 있습니다.</p>
-        <ul class="addr-list" data-addr-list></ul>
-        <button class="btn-line addr-add" type="button" data-addr-add data-i18n="addrAdd">+ 배송지 추가</button>
-        <form class="addr-form" data-addr-form novalidate hidden>
-          <p class="addr-form__title" data-addr-form-title></p>
-          <div data-addr-extra-fields>
+        <section class="my-panel" data-my-panel="address" data-addr-book hidden>
+          <h2 class="my__ptitle" data-i18n="myAddrBook">주소록</h2>
+          <div class="my__pad">
+          <p class="my__note" data-i18n="addrBookNote">기본 배송지 1곳과 추가 배송지 2곳까지 저장할 수 있습니다.</p>
+          <ul class="addr-list" data-addr-list></ul>
+          <button class="btn-line addr-add" type="button" data-addr-add data-i18n="addrAdd">+ 배송지 추가</button>
+          <form class="addr-form" data-addr-form novalidate hidden>
+            <p class="addr-form__title" data-addr-form-title></p>
+            <div data-addr-extra-fields>
           <div class="field">
             <label for="b-label" data-i18n="addrLabel">배송지 이름 (선택)</label>
             <input id="b-label" name="label" maxlength="20" placeholder="예: 회사, 부모님 댁" data-i18n-attr="placeholder: addrLabelHint">
@@ -201,7 +220,7 @@
             <input id="b-phone" name="phone" type="tel" data-rule="phone" data-digits inputmode="numeric" autocomplete="shipping tel" maxlength="13" placeholder="숫자만 입력 (예: 01012345678)" data-i18n-attr="placeholder: fPhoneHint" required>
             <p class="field__err" aria-live="polite"></p>
           </div>
-          </div>
+            </div>
           <div class="field">
             <label for="b-zip" data-i18n="fZip">우편번호</label>
             <div class="field__row">
@@ -220,18 +239,18 @@
             <input id="b-addr2" name="addr2" autocomplete="shipping address-line2" maxlength="80">
             <p class="field__err" aria-live="polite"></p>
           </div>
-          <p class="auth__err" data-err role="alert" hidden></p>
-          <div class="addr-form__btns">
-            <button class="btn-buy" type="submit" data-i18n="save">저장하기</button>
-            <button class="btn-line" type="button" data-addr-cancel data-i18n="cancel">취소</button>
+            <p class="auth__err" data-err role="alert" hidden></p>
+            <div class="addr-form__btns">
+              <button class="btn-buy" type="submit" data-i18n="save">저장하기</button>
+              <button class="btn-line" type="button" data-addr-cancel data-i18n="cancel">취소</button>
+            </div>
+          </form>
           </div>
-        </form>
-        </div></div></div>
-      </section>
+        </section>
 
-      <form class="my__sec" data-pw novalidate>
-        <h2 class="my__h"><button class="my__toggle" type="button" aria-expanded="false" aria-controls="sec-pwChange"><span data-i18n="pwChange">비밀번호 변경</span><svg class="acc__chev" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg></button></h2>
-        <div class="my__body" id="sec-pwChange"><div class="my__inner" inert><div class="my__pad">
+        <form class="my-panel" data-my-panel="password" data-pw novalidate hidden>
+          <h2 class="my__ptitle" data-i18n="pwChange">비밀번호 변경</h2>
+          <div class="my__pad">
         <div class="field">
           <label for="m-pw" data-i18n="fNewPw">새 비밀번호</label>
           <input id="m-pw" name="password" type="password" data-rule="password" autocomplete="new-password" maxlength="72" placeholder="8자 이상" data-i18n-attr="placeholder: pwHint" required>
@@ -242,27 +261,26 @@
           <input id="m-pw2" name="password2" type="password" autocomplete="new-password" maxlength="72" data-match="password" required>
           <p class="field__err" aria-live="polite"></p>
         </div>
-        <p class="auth__err" data-err role="alert" hidden></p>
-        <button class="btn-buy" type="submit" data-i18n="pwChange">비밀번호 변경</button>
-        </div></div></div>
-      </form>
-
-      <div class="my__foot"><button class="btn-line" type="button" data-logout data-i18n="logout">로그아웃</button></div>
+          <p class="auth__err" data-err role="alert" hidden></p>
+          <button class="btn-buy" type="submit" data-i18n="pwChange">비밀번호 변경</button>
+          </div>
+        </form>
+      </div>
     </section>
   </main>
 
   <!-- 하단 · 검색 · 언어 창 (공통: assets/js/layout.js) -->
   <script>PM_LAYOUT.bottom()</script>
 
-  <script src="/assets/js/i18n.js?v=20261207o" defer></script>
-  <script src="/assets/js/main.js?v=20261207o" defer></script>
-  <script src="/assets/js/products.js?v=20261207o" defer></script>
-  <script src="/assets/js/shop.js?v=20261207o" defer></script>
-  <script src="/assets/js/cart.js?v=20261207o" defer></script>
-  <script src="/assets/js/form.js?v=20261207o" defer></script>
-  <script src="/assets/js/postcode.js?v=20261207o" defer></script>
+  <script src="/assets/js/i18n.js?v=20261207p" defer></script>
+  <script src="/assets/js/main.js?v=20261207p" defer></script>
+  <script src="/assets/js/products.js?v=20261207p" defer></script>
+  <script src="/assets/js/shop.js?v=20261207p" defer></script>
+  <script src="/assets/js/cart.js?v=20261207p" defer></script>
+  <script src="/assets/js/form.js?v=20261207p" defer></script>
+  <script src="/assets/js/postcode.js?v=20261207p" defer></script>
   <script src="/assets/vendor/supabase-2.118.0.js" defer></script>
-  <script src="/assets/js/auth.js?v=20261207o" defer></script>
-  <script src="/assets/js/account.js?v=20261207o" defer></script>
+  <script src="/assets/js/auth.js?v=20261207p" defer></script>
+  <script src="/assets/js/account.js?v=20261207p" defer></script>
 </body>
 </html>
