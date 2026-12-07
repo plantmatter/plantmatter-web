@@ -101,7 +101,7 @@ window.PM_TITLE_FOLLOW = function (headEl, barEl) {
   /* PRODUCT 하위 항목 — 순서 · 이름 · 메뉴 썸네일(세로 3:4, 없으면 '') · PLANT 분류와 같은 방식
      제품은 관리자 페이지에서 구분을 이 항목으로 고르면 /products/ 페이지 그 탭에 나옵니다 (DB shop_products.line) */
   var PRODUCT_LINES = [
-    { id: 'base-series', name: 'BASE Series', img: '/assets/img/products/terra-base-s.jpg?v=3' },
+    { id: 'base-series', name: 'BASE Series', img: '/assets/img/products/terra-base-m.jpg?v=4' },
     { id: 'origin',      name: 'ORIGIN',      img: '' }
   ];
   window.PM_PRODUCT_LINES = PRODUCT_LINES;
