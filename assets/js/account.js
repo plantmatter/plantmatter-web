@@ -337,7 +337,7 @@
       if (!ok && link) link.remove();
     };
     /* ---------- 주문내역/배송현황 (마이페이지 맨 위) ----------
-       배송 현황 표: 입금 대기 › 결제 완료 › 배송 중 › 배송 완료 — 단계별 건수 (네이버 주문처럼) · 누르면 그 단계 주문만, 한 번 더 누르면 전체
+       배송 현황 표: 입금 대기 › 결제 완료 › 배송 중 › 배송 완료 — 단계별 건수를 점 · 선으로 이은 줄 (네이버 주문처럼) · 누르면 그 단계 주문만, 한 번 더 누르면 전체
        주문 목록: PC 는 표 (주문일자 · 상품 정보 · 수량 · 상품 금액 · 주문 상태), 모바일은 카드 + 진행 막대
        내 주문만 읽음 (supabase/web10 RLS — 관리자는 모든 주문이 읽히므로 user_id 로 꼭 거름) · 배송 완료(delivered): supabase/web19
        결제를 시작만 하고 끝내지 않은 주문(pending · reserved · failed)은 보이지 않음
@@ -355,8 +355,7 @@
       const PC = window.PM_GALLERY === 'stack';   // PC 사이트 (layout.js) — 표로 · 모바일은 카드로
       const SHOWN = ['waiting', 'paid', 'shipped', 'delivered', 'canceled'];
       const STEPS = ['waiting', 'paid', 'shipped', 'delivered'];
-      const PROG = ['paid', 'shipped', 'delivered'];   // 주문마다 진행 막대 — PC 표의 '주문 상태' 칸 · 모바일 카드 (입금 대기 · 취소는 막대 없이 상태만)
-      const CHEV = '<svg viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>';
+      const PROG = ['paid', 'shipped', 'delivered'];   // 모바일 카드마다 진행 막대 (입금 대기 · 취소는 막대 없이 상태만)
       let orders = null;   // null: 아직 읽는 중 · 실패
       let view = 'all';
       const ymd = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
@@ -414,7 +413,7 @@
             <td class="ord-table__item">${thumb(x)}${nameHtml(x)}</td>
             <td class="ord-table__qty">${x.qty}</td>
             <td class="ord-table__price">${esc(won(x.sum))}</td>
-            ${i ? '' : `<td class="ord-table__st" rowspan="${n}">${stHtml(o)}${note(o)}${prog(o)}<span class="ord-table__sum">${esc(t('ordTotal'))} ${esc(won(o.amount))}</span>${receipt(o)}${cancelBtn(o)}</td>`}
+            ${i ? '' : `<td class="ord-table__st" rowspan="${n}">${stHtml(o)}${note(o)}<span class="ord-table__sum">${esc(t('ordTotal'))} ${esc(won(o.amount))}</span>${receipt(o)}${cancelBtn(o)}</td>`}
           </tr>`).join('')}${b ? `<tr class="ord-table__bank"><td></td><td colspan="4">${b}</td></tr>` : ''}</tbody>`;
         }).join('')}
       </table></div>`;
@@ -435,8 +434,9 @@
       const render = () => {
         const list = orders || [];
         const count = (st) => list.filter((o) => o.status === st).length;
-        board.innerHTML = STEPS.map((st, i) => `${i ? `<span class="ord-board__arrow">${CHEV}</span>` : ''}<button class="ord-board__cell${view === st ? ' is-active' : ''}${orders && !count(st) ? ' is-zero' : ''}" type="button" data-ord-view="${st}" aria-pressed="${view === st}">
-            <span class="ord-board__n">${orders === null ? '–' : count(st)}</span><span class="ord-board__label">${esc(t(`ordSt_${st}`))}</span></button>`).join('');
+        /* 단계마다 건수 · 점 · 단계 이름 — 점끼리 선으로 이어짐 (주문이 있는 단계의 점은 검게) */
+        board.innerHTML = STEPS.map((st) => `<button class="ord-board__cell${view === st ? ' is-active' : ''}${orders && !count(st) ? ' is-zero' : ''}" type="button" data-ord-view="${st}" aria-pressed="${view === st}">
+            <span class="ord-board__n">${orders === null ? '–' : count(st)}</span><span class="ord-board__track" aria-hidden="true"><i></i></span><span class="ord-board__label">${esc(t(`ordSt_${st}`))}</span></button>`).join('');
         if (orders === null) return;
         ordMsg.hidden = true;
         const none = !list.length;
