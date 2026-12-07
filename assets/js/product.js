@@ -376,8 +376,6 @@
     const canBuy = !sold && p.price != null;
     const images = (p.images && p.images.length ? p.images : [p.image]).filter(Boolean);
     const desc = p.desc && (p.desc[lang] || p.desc.ko);
-    const fee = S.config.shippingFee;
-    const over = S.config.freeShippingOver;
     document.title = `${name} — PLANT MATTER`;
 
     main.innerHTML = `
@@ -389,7 +387,6 @@
         ${p.exact ? `<p class="pd__exact"><span>${esc(t('exactShip'))}</span>${esc(t('exactShipText'))}</p>` : ''}
         ${desc ? `<p class="pd__desc">${esc(desc)}</p>` : ''}
         ${siblingsHtml(lang)}
-        ${fee > 0 ? `<dl class="pd__ship"><dt>${esc(t('shipFee'))}</dt><dd>${esc(won(fee))}${over != null ? ` (${esc(t('freeOver', { amount: won(over) }))})` : ''}</dd></dl>` : ''}
         ${canBuy ? `
         <div class="pd__opt">
           <span class="pd__opt-label">${esc(t('qty'))}</span>

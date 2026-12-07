@@ -265,9 +265,6 @@ button, input, select { font: inherit; color: inherit; }
 .pd__exact { margin-top: 16px; font-size: 13px; line-height: 1.7; color: var(--mid); }
 .pd__exact span { display: inline-block; margin-right: 10px; padding: 3px 9px; border: 1px solid var(--text); font-size: 11px; letter-spacing: .06em; color: var(--text); }
 .pd__desc { margin-top: 28px; font-size: 14px; line-height: 1.9; color: var(--mid); white-space: pre-line; }
-.pd__ship { display: grid; grid-template-columns: auto 1fr; gap: 6px 20px; margin: 28px 0 0; font-size: 13px; }
-.pd__ship dt { color: var(--muted); }
-.pd__ship dd { margin: 0; }
 /* 같은 속 식물 줄 (product.js · 예: 피커스) — 사진 · 이름, 지금 식물은 테두리, 많으면 옆으로 밀기 */
 .pd-sib { margin-top: 28px; }
 .pd-sib__label { margin: 0 0 12px; font-size: 13px; color: var(--mid); }
@@ -328,7 +325,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .pd__total strong { font-size: 20px; font-weight: 300; letter-spacing: .01em; }
 .pd__total small { font-size: 13px; color: var(--muted); }
 .pd__cta { margin-top: 0; }
-.pd__price + .pd__cta, .pd__exact + .pd__cta, .pd__desc + .pd__cta, .pd__ship + .pd__cta { margin-top: 32px; }   /* 수량·총 금액 줄이 없을 때(가격 문의·품절) */
+.pd__price + .pd__cta, .pd__exact + .pd__cta, .pd__desc + .pd__cta { margin-top: 32px; }   /* 수량·총 금액 줄이 없을 때(가격 문의·품절) */
 .acc { margin-top: 36px; }
 .acc__item summary {
   display: flex; align-items: center; justify-content: space-between; padding: 18px 0; cursor: pointer;
@@ -793,6 +790,9 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .cart-sum dd { margin: 0; }
 .cart-sum__total dt { color: var(--text); }
 .cart-sum__total dd { font-size: 20px; letter-spacing: .01em; }
+.ship-row dt { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }   /* 장바구니 · 주문/결제: 배송비 [5만원 이상 구매 시 무료] (사장님 지시 2026-12 · 제품 상세에는 없음) */
+.cart-sum .ship-row, .co-sum .ship-row { align-items: center; }
+.ship-badge { display: inline-block; padding: 0 10px; border-radius: 999px; background: #f0f0ef; color: var(--muted); font-size: 12px; line-height: 22px; white-space: nowrap; }
 /* 제품 상세: [장바구니에 담기] [구매하기] 나란히 · 주문/결제: 여러 개 담았을 때 */
 .pd__cta { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .btn-buy--line { background: #fff; color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }

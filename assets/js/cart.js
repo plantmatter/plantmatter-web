@@ -124,7 +124,7 @@
     footEl.innerHTML = `
       <dl class="cart-sum">
         ${S.config.shippingFee > 0 ? `<div><dt>${esc(t('subtotal'))}</dt><dd>${esc(won(subtotal))}</dd></div>
-        <div><dt>${esc(t('shipFee'))}</dt><dd>${esc(shipping ? won(shipping) : t('free'))}</dd></div>` : ''}
+        ${S.shipRowHtml(shipping, t)}` : ''}
         <div class="cart-sum__total"><dt>${esc(t('cartTotal'))}</dt><dd>${esc(won(subtotal + shipping))}</dd></div>
       </dl>
       ${ok.length
