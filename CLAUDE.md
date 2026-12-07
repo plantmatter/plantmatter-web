@@ -31,3 +31,9 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - 모바일: 옆으로 넘김 (`'slide'`, 3초 자동 · 점은 사진 바로 아래) — 2번째부터 기본 회색 톤, 주소 끝 `#white` = 흰 배경 그대로, `#grad` = 흰 배경 + 아래 그라데이션.
 - 그래서 사진 파일에는 그라데이션을 넣지 않는다 (흰 배경 파일 + 화면이 톤/그라데이션을 입힘).
 - 사진 파일을 바꾸면 주소의 `?v=` 숫자를 올리고, 파일을 먼저 배포한 뒤 Supabase `shop_products.image / images` 를 바꾼다.
+
+## 배송비 표시 (사장님 지시 2026-12)
+
+- 배송비는 **장바구니 · 주문/결제에서만** 보임: `배송비 [5만원 이상 구매 시 무료]   ₩ 4,500` (무료면 ₩ 0) — shop.js `shipRowHtml` · style.css `.ship-badge`
+- 제품 상세 페이지(상품)에는 배송비를 넣지 않음.
+- 금액: 4,500원, 상품 합계 50,000원 이상 무료 — shop.js `shippingFee` · `freeShippingOver` = 함수 `SHIPPING` (세 곳 같게)

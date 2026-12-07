@@ -44,6 +44,16 @@
   const shippingFor = (subtotal) =>
     config.shippingFee > 0 && !(config.freeShippingOver != null && subtotal >= config.freeShippingOver) ? config.shippingFee : 0;
   const isTest = () => config.payTest === true;
+  /* 장바구니 · 주문/결제의 배송비 줄: 배송비 [5만원 이상 구매 시 무료]   ₩ 4,500 (무료면 ₩ 0)
+     사장님 지시 2026-12: 배송비는 장바구니 · 결제에서만 보임 (제품 상세에는 없음) */
+  const shipRowHtml = (shipping, t) => {
+    if (!(config.shippingFee > 0)) return '';
+    const over = config.freeShippingOver;
+    const lang = (window.PM && PM.getLang && PM.getLang()) || 'ko';
+    const amount = over != null && lang === 'ko' && over % 10000 === 0 ? `${over / 10000}만원` : won(over);
+    const badge = over != null ? ` <span class="ship-badge">${esc(t('freeOver', { amount }))}</span>` : '';
+    return `<div class="ship-row"><dt>${esc(t('shipFee'))}${badge}</dt><dd>${esc(won(shipping))}</dd></div>`;
+  };
   /* 이름 아래 둘째 줄: 식물은 학명(앞부분 이탤릭), 협업 제품은 sub (예: BOWL LONG - 4)
      계통 코드(예: LA0515-05)는 여기 붙이지 않고 식물 상세 › 개체 정보를 펼쳤을 때만 보임 (codeHtml) */
   /* ---------- 식물 이름 구성 (Supabase taxon · supabase/web16_taxon.sql) ----------
@@ -147,5 +157,5 @@
   const saveOrder = (o) => { try { sessionStorage.setItem(ORDER_KEY, JSON.stringify(o)); } catch (e) {} };
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
-  window.PM_SHOP = { config, esc, won, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, isTest, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
+  window.PM_SHOP = { config, esc, won, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
 })();
