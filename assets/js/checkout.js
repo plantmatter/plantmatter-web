@@ -1,9 +1,11 @@
 /* PLANT MATTER — 주문/결제
    /checkout/?id=식물id&qty=수량 → 그 식물 하나만 바로 구매
    /checkout/?from=cart           → 장바구니(assets/js/cart.js)에 담긴 식물 전부 (품절·가격 미정은 빠짐)
-   주문자 정보 · 배송지(주소 찾기: assets/js/postcode.js) · 결제 수단(토스페이먼츠 결제위젯) · 주문 금액
+   주문자 정보 · 배송지(주소 찾기: assets/js/postcode.js) · 결제 수단(카드 · 계좌이체 · 가상계좌 → KG이니시스 결제창) · 주문 금액
+   결제창: PC 는 이니시스 표준결제(INIStdPay, 이 화면 위에 뜸) · 휴대폰 · 태블릿은 이니시스 모바일 결제 페이지로 이동
+   결제창이 끝나면 이니시스 → 결제 서버(승인) → /checkout/success/ 또는 /checkout/fail/ (assets/js/result.js)
    로그인한 회원은 저장된 이름·휴대폰·배송지가 자동으로 채워집니다 (assets/js/auth.js). 비회원 주문도 됩니다.
-   결제 설정(키, 배송비)은 assets/js/shop.js 에 있습니다. */
+   결제 설정(서버 주소 · 배송비 · 결제 수단)은 assets/js/shop.js 에 있습니다. */
 /* 제품 목록(products.js → Supabase)을 다 읽은 뒤 시작 */
 (window.PM_PRODUCTS_READY || Promise.resolve()).then(() => {
   const PM = window.PM;
@@ -31,7 +33,7 @@
   const addOne = fromCart && q.get('add') ? S.find(q.get('add')) : null;
   const addQty = Math.max(1, parseInt(q.get('qty'), 10) || 1);   // 상품 페이지에서 고른 수량
   const C = window.PM_CART;
-  testBadge.hidden = !S.isTest();
+  testBadge.hidden = true;   // 테스트 상점인지는 결제 서버가 알려 줌 (아래 config)
 
   /* 주문할 식물들: [{ p, qty }] */
   const single = fromCart ? null : S.find(q.get('id'));
@@ -57,7 +59,7 @@
     subtotal = lines.reduce((sum, l) => sum + l.p.price * l.qty, 0);
     shipping = S.shippingFor(subtotal);
     amount = subtotal + shipping;
-    /* 결제창·영수증에 보이는 주문명 (토스페이먼츠: 100자까지) */
+    /* 화면에 보이는 주문명 (결제창의 상품명은 서버가 정함) */
     const first = lines[0] ? S.nameOf(lines[0].p, 'ko') : '';
     orderName = (lines.length > 1 ? `${first} 외 ${lines.length - 1}건`
       : `${first}${lines[0] && lines[0].qty > 1 ? ` × ${lines[0].qty}` : ''}`).slice(0, 100);
@@ -179,61 +181,95 @@
     });
   }
 
-  /* ---------- 결제 수단 · 약관 (토스페이먼츠 결제위젯) ---------- */
+  /* ---------- 결제 수단 · 동의 · KG이니시스 결제창 ---------- */
   const showPayErr = (text) => { payErr.textContent = text; payErr.hidden = !text; };
-  let widgets = null;
-  let ready = false;          // 결제 수단 화면을 다 그렸는지
-  let widgetAmount = null;    // 결제위젯에 마지막으로 알린 금액
-  let syncing = false;
-  /* 결제위젯 금액을 지금 주문 금액에 맞춤 (맞추는 동안은 결제 버튼을 잠깐 끔) */
-  const syncAmount = () => {
-    if (!ready || syncing || widgetAmount === amount) return;
-    const value = amount;
-    syncing = true;
-    payBtn.disabled = true;
-    widgets.setAmount({ currency: 'KRW', value })
-      .then(() => { widgetAmount = value; })
-      .catch((err) => { console.error(err); showPayErr(t('payLoadFail')); })
-      .finally(() => {
-        syncing = false;
-        if (widgetAmount === amount) payBtn.disabled = false;
-        else if (widgetAmount === value) syncAmount();   // 맞추는 사이에 또 바뀜
-      });
-  };
+  /* 쓰는 결제 수단만 보임 (shop.js config.payMethods · 이니시스 계약에 맞게) */
+  const allowed = S.config.payMethods || ['card'];
+  form.querySelectorAll('input[name="method"]').forEach((r) => {
+    const on = allowed.includes(r.value);
+    r.disabled = !on;
+    r.closest('label').hidden = !on;
+  });
+  if (!form.querySelector('input[name="method"]:checked:not(:disabled)')) {
+    const first = form.querySelector('input[name="method"]:not(:disabled)');
+    if (first) first.checked = true;
+  }
+  const vbankNote = document.querySelector('[data-vbank-note]');
+  const methodOf = () => (form.querySelector('input[name="method"]:checked') || {}).value || 'card';
+  const syncMethod = () => { vbankNote.hidden = methodOf() !== 'vbank'; };
+  form.addEventListener('change', (e) => {
+    if (e.target.name === 'method') syncMethod();
+    if (e.target.name === 'agree' && e.target.checked && payErr.textContent === t('errAgree')) showPayErr('');
+  });
+  syncMethod();
+
+  /* 휴대폰 · 태블릿 → 이니시스 모바일 결제 (iPad 는 데스크톱처럼 보여도 터치로 구분) */
+  const ua = navigator.userAgent;
+  const mobile = /Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  let ready = false;
+  const loadScript = (src) => new Promise((res, rej) => {
+    const el = document.createElement('script');
+    el.src = src; el.charset = 'UTF-8'; el.onload = res; el.onerror = () => rej(new Error('sdk'));
+    document.head.appendChild(el);
+  });
+  (async () => {
+    const r = await S.payCall({ action: 'config' });
+    if (!r.ok) throw new Error(r.data && r.data.error || 'config');
+    testBadge.hidden = !r.data.test;
+    if (!mobile) {
+      if (!/^https:\/\/(stg)?stdpay\.inicis\.com\//.test(r.data.stdJs || '')) throw new Error('sdk');
+      await loadScript(r.data.stdJs);
+      if (!window.INIStdPay || typeof window.INIStdPay.pay !== 'function') throw new Error('sdk');
+    }
+    ready = true;
+    payBtn.disabled = false;
+  })().catch((err) => {
+    console.error(err);
+    showPayErr(t('payLoadFail'));
+  });
+
   /* 장바구니 주문: 이 화면을 연 채로 장바구니를 바꾸면 주문 상품·금액도 바로 바뀜 */
   if (fromCart && C) {
     C.onChange(() => {
       compute();
       if (!lines.length) { showNone(); return; }
       renderSummary();
-      syncAmount();
     });
   }
-  (async () => {
-    if (typeof window.TossPayments !== 'function') throw new Error('sdk');
-    const toss = window.TossPayments(S.config.clientKey);
-    widgets = toss.widgets({ customerKey: window.TossPayments.ANONYMOUS || '@@ANONYMOUS' });
-    const first = amount;
-    await widgets.setAmount({ currency: 'KRW', value: first });
-    await Promise.all([
-      widgets.renderPaymentMethods({ selector: '#pay-methods', variantKey: 'DEFAULT' }),
-      widgets.renderAgreement({ selector: '#pay-agreement', variantKey: 'AGREEMENT' }),
-    ]);
-    widgetAmount = first;
-    ready = true;
-    if (first === amount) payBtn.disabled = false;
-    else syncAmount();
-  })().catch((err) => {
-    widgets = null;
-    ready = false;
-    console.error(err);
-    showPayErr(t('payLoadFail'));
-  });
+
+  /* 서버가 만들어 준 값(서명 포함)으로 이니시스 결제창 열기 */
+  const PAY_FORM = 'pm-inicis-pay';
+  const openPay = (pay) => {
+    const old = document.getElementById(PAY_FORM);
+    if (old) old.remove();
+    const f = document.createElement('form');
+    f.id = PAY_FORM;
+    f.name = PAY_FORM;
+    f.method = 'post';
+    f.hidden = true;
+    Object.entries(mobile ? pay.mobile : pay.std).forEach(([k, v]) => {
+      const i = document.createElement('input');
+      i.type = 'hidden'; i.name = k; i.value = String(v);
+      f.appendChild(i);
+    });
+    document.body.appendChild(f);
+    if (mobile) {
+      f.action = pay.mobileUrl;
+      f.acceptCharset = 'EUC-KR';   // 이니시스 모바일 결제는 EUC-KR 로 받음 (결과는 P_CHARSET=utf8)
+      f.submit();
+      return;
+    }
+    window.INIStdPay.pay(PAY_FORM);
+    /* 결제창은 이 화면 위에 뜸 → 고객이 창을 닫으면(/checkout/close/) 다시 누를 수 있게 */
+    setTimeout(() => { payBtn.disabled = false; }, 1500);
+  };
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     showPayErr('');
-    if (!check.validate() || !ready || !lines.length || widgetAmount !== amount) return;
+    if (!check.validate() || !ready || !lines.length) return;
+    if (!F.agree.checked) { showPayErr(t('errAgree')); F.agree.focus(); return; }
+    const method = methodOf();
     const same = sameBox.checked;
     const buyer = { name: F.buyerName.value.trim(), phone: F.buyerPhone.value, email: F.buyerEmail.value.trim() };
     const order = {
@@ -251,7 +287,7 @@
     let made;
     try {
       const token = A && A.accessToken ? await A.accessToken() : null;
-      made = await S.payCall({ action: 'create', items: order.items.map(({ id, qty }) => ({ id, qty })), buyer, ship: order.ship, lang: order.lang }, token);
+      made = await S.payCall({ action: 'create', items: order.items.map(({ id, qty }) => ({ id, qty })), buyer, ship: order.ship, lang: order.lang, method }, token);
     } catch (err) {
       console.error(err);
       payBtn.disabled = false;
@@ -273,24 +309,18 @@
     if (made.data.amount !== amount) { payBtn.disabled = false; showPayErr(t('payPriceChanged')); return; }   // 화면의 가격이 예전 것
     order.orderId = made.data.orderId;
     order.orderName = made.data.orderName;
+    order.method = method;
     S.saveOrder(order);
-    /* 2) 토스 결제창 */
+    testBadge.hidden = !made.data.test;
+    /* 2) 이니시스 결제창 */
     try {
-      await widgets.requestPayment({
-        orderId: order.orderId,
-        orderName: order.orderName,
-        successUrl: `${location.origin}/checkout/success/`,
-        failUrl: `${location.origin}/checkout/fail/`,
-        customerName: buyer.name,
-        customerEmail: buyer.email,
-        customerMobilePhone: buyer.phone,
-      });
+      openPay(made.data.pay);
     } catch (err) {
+      console.error(err);
       payBtn.disabled = false;
-      if (err && err.code === 'USER_CANCEL') return;   // 결제창을 닫음
       showPayErr(t('payError', { msg: (err && err.message) || '' }));
     }
   });
   /* 결제창에서 '뒤로'로 돌아온 경우 버튼 다시 켜기 */
-  window.addEventListener('pageshow', (e) => { if (e.persisted && ready && widgetAmount === amount) payBtn.disabled = false; });
+  window.addEventListener('pageshow', (e) => { if (e.persisted && ready) payBtn.disabled = false; });
 });

@@ -542,7 +542,9 @@
 
   /* ---------- 주문 (shop_orders — 결제 서버 'shop-payment' 가 저장) ----------
      취소 (네이버 주문처럼 · supabase/web22): '결제 확인'(발주 확인)을 누르기 전에는 고객이 마이페이지에서 바로 취소할 수 있고,
-     누른 뒤에는 고객이 '취소 요청'만 보냄 → 여기서 수락(결제 서버가 토스 결제 취소 · 재고 되돌림) 또는 거부(그대로 발송)
+     누른 뒤에는 고객이 '취소 요청'만 보냄 → 여기서 수락(결제 서버가 이니시스 결제 취소 · 재고 되돌림) 또는 거부(그대로 발송)
+     '주문 취소 (판매자)': 요청 없이 관리자가 바로 취소 (품절 · 전화로 받은 취소 등) — 사유가 고객 메일에 그대로 나감
+     ▸ 이니시스 상점관리자에서 직접 취소하면 사이트에 알려 주는 통보가 없어 주문이 그대로 남음 → 취소는 여기서
      취소 요청이 걸린 주문은 발송 처리하지 않음 (수락 · 거부 먼저) · 배송 중 · 배송 완료는 취소할 수 없음
      발송 처리 (supabase/web23): 택배사 · 송장번호를 넣으면 결제 서버(action=ship)가 배송 중으로 바꾸고 고객에게 발송 안내 메일
      고객 메일 기록(mail_log): 주문 완료 · 입금 안내 · 입금 확인 · 발송 안내 · 취소 안내 — 실패하면 빨간 글씨로 이유 */
@@ -576,6 +578,16 @@
       <div class="adm-ship__btns"><button class="btn-line" type="submit">${edit ? '송장 저장' : '발송 완료 · 고객에게 알림'}</button><button class="btn-line" type="button" data-ship-close>닫기</button></div>
     </form>`;
   };
+  /* 판매자 취소 칸 (요청 없이 바로 취소 · 결제 서버 action=cancel_accept direct) */
+  const cancelFormHtml = (o, vaPaid) => `<form class="adm-ship" data-cancel-form hidden novalidate>
+      <label class="adm-row__field"><span>취소 사유</span><input name="reason" maxlength="200" autocomplete="off" placeholder="예: 품절되어 보내 드릴 수 없습니다"></label>
+      <p class="adm-ship__note">${o.status === 'waiting' ? '입금 전 가상계좌 주문입니다. 취소하면 입금 계좌도 닫히고' : vaPaid ? '입금이 끝난 가상계좌 주문이라 자동 환불이 되지 않습니다. 고객에게 환불 계좌를 받아 이니시스 상점관리자에서 먼저 환불해 주세요. 취소하면' : '취소하면 이니시스에서 전액 환불되고'} 재고가 되돌아가며, 고객에게 위 사유가 담긴 취소 안내 메일이 갑니다. 되돌릴 수 없습니다.</p>
+      <p class="adm-ship__err" data-cancel-err hidden></p>
+      <div class="adm-ship__btns"><button class="btn-line" type="submit" data-label="주문 취소 · 고객에게 알림">주문 취소 · 고객에게 알림</button><button class="btn-line" type="button" data-cancel-close>닫기</button></div>
+    </form>`;
+  const cancelFailText = (d, status) => (d.error === 'pg' ? `이니시스 결제 취소 실패: ${d.message || d.code || ''}` : d.error === 'shipped' ? '이미 발송된 주문입니다.'
+    : d.error === 'forbidden' ? '관리자만 할 수 있습니다.' : d.error === 'state' ? '그 사이 주문 상태가 바뀌었습니다. 목록을 새로 불러옵니다.' : `취소하지 못했습니다 (${d.error || status || '연결 실패'}).`);
+  const cancelDoneText = (d) => (d.manualRefund ? '주문을 취소했습니다. 환불은 이니시스 상점관리자에서 해 주세요.' : '주문을 취소하고 전액 환불했습니다.');
   const ORDER_STATUS = { paid: '결제 완료', waiting: '입금 대기', shipped: '배송 중', delivered: '배송 완료', canceled: '취소' };   // 배송 완료(delivered): supabase/web19
   const loadOrders = async () => {
     ordersEl.innerHTML = '<p class="adm__empty">불러오는 중…</p>';
@@ -587,7 +599,7 @@
       const va = o.pay_info && o.pay_info.virtualAccount;
       const open = o.status === 'paid' || o.status === 'waiting';
       const req = open && !!o.cancel_requested_at;
-      const vaPaid = o.status === 'paid' && !!va;   // 입금 끝난 가상계좌: 환불 계좌가 필요해 토스 상점관리자에서 직접 환불
+      const vaPaid = o.status === 'paid' && !!va;   // 입금 끝난 가상계좌: 환불 계좌가 필요해 이니시스 상점관리자에서 직접 환불
       return `<li class="adm-card" data-id="${esc(o.id)}">
         <p class="adm-card__top"><span>${esc(when(o.created_at))}</span><span class="adm-card__tags">
           <span class="adm-status adm-status--${esc(o.status)}">${esc(ORDER_STATUS[o.status] || o.status)}</span>
@@ -608,20 +620,22 @@
           ${s.memo ? `<div><dt>배송 메모</dt><dd class="adm-card__msg">${esc(s.memo)}</dd></div>` : ''}
           ${o.confirmed_at && o.status !== 'canceled' ? `<div><dt>결제 확인</dt><dd>${esc(when(o.confirmed_at))}</dd></div>` : ''}
           ${trackingHtml(o)}
-          ${req ? `<div><dt>취소 요청</dt><dd class="adm-card__msg"><b>${esc(when(o.cancel_requested_at))}</b>\n${esc(o.cancel_reason || '')}${vaPaid ? '\n가상계좌 입금 주문 — 자동 환불이 되지 않습니다. 고객에게 환불 계좌를 받아 토스페이먼츠 상점관리자에서 먼저 환불한 뒤 수락해 주세요.' : ''}</dd></div>` : ''}
+          ${req ? `<div><dt>취소 요청</dt><dd class="adm-card__msg"><b>${esc(when(o.cancel_requested_at))}</b>\n${esc(o.cancel_reason || '')}${vaPaid ? '\n가상계좌 입금 주문 — 자동 환불이 되지 않습니다. 고객에게 환불 계좌를 받아 이니시스 상점관리자에서 먼저 환불한 뒤 수락해 주세요.' : ''}</dd></div>` : ''}
           ${open && !req && o.cancel_rejected_at ? `<div><dt>취소 요청</dt><dd class="adm-card__msg">거부함 (${esc(when(o.cancel_rejected_at))})\n${esc(o.cancel_reason || '')}</dd></div>` : ''}
           ${o.status === 'canceled' && o.canceled_at ? `<div><dt>취소</dt><dd class="adm-card__msg">${esc(when(o.canceled_at))}${o.cancel_reason ? `\n${esc(o.cancel_reason)}` : ''}</dd></div>` : ''}
           ${mailLogHtml(o.mail_log)}
         </dl>
         <div class="adm-card__btns">
-          ${req ? `<button class="btn-line" type="button" data-cancel-accept data-label="${vaPaid ? '취소 수락 (환불은 토스에서 직접)' : '취소 수락 (전액 환불)'}">${vaPaid ? '취소 수락 (환불은 토스에서 직접)' : '취소 수락 (전액 환불)'}</button><button class="btn-line" type="button" data-cancel-reject data-label="취소 거부 (그대로 발송)">취소 거부 (그대로 발송)</button>` : ''}
+          ${req ? `<button class="btn-line" type="button" data-cancel-accept data-label="${vaPaid ? '취소 수락 (환불은 이니시스에서 직접)' : '취소 수락 (전액 환불)'}">${vaPaid ? '취소 수락 (환불은 이니시스에서 직접)' : '취소 수락 (전액 환불)'}</button><button class="btn-line" type="button" data-cancel-reject data-label="취소 거부 (그대로 발송)">취소 거부 (그대로 발송)</button>` : ''}
           ${o.status === 'paid' && !req && !o.confirmed_at ? '<button class="btn-line" type="button" data-confirm="1">결제 확인 (발주 확인)</button>' : ''}
           ${o.status === 'paid' && !req ? '<button class="btn-line" type="button" data-ship-open>발송 처리 (송장번호 입력)</button>' : ''}
           ${o.status === 'paid' && !req && o.confirmed_at ? '<button class="btn-line" type="button" data-confirm="0">결제 확인 되돌리기</button>' : ''}
           ${o.status === 'shipped' ? '<button class="btn-line" type="button" data-ship="delivered">배송 완료로 표시</button><button class="btn-line" type="button" data-ship-open>송장 수정</button><button class="btn-line" type="button" data-ship="paid">발송 전으로 되돌리기</button>' : ''}
           ${o.status === 'delivered' ? '<button class="btn-line" type="button" data-ship-open>송장 수정</button><button class="btn-line" type="button" data-ship="shipped">배송 중으로 되돌리기</button>' : ''}
+          ${open && !req ? '<button class="btn-line" type="button" data-cancel-open>주문 취소 (판매자)</button>' : ''}
         </div>
         ${(o.status === 'paid' && !req) || o.status === 'shipped' || o.status === 'delivered' ? shipFormHtml(o, o.status !== 'paid') : ''}
+        ${open && !req ? cancelFormHtml(o, vaPaid) : ''}
       </li>`;
     }).join('')}</ul>` : '<p class="adm__empty">아직 주문이 없습니다.</p>';
   };
@@ -645,6 +659,16 @@
       if (!f.hidden) f.elements.trackingNo.focus();
       return;
     }
+    const openCancel = e.target.closest('[data-cancel-open]');
+    const closeCancel = e.target.closest('[data-cancel-close]');
+    if (li && (openCancel || closeCancel)) {
+      const f = li.querySelector('[data-cancel-form]');
+      if (!f) return;
+      f.hidden = !!closeCancel;
+      li.querySelector('.adm-card__btns').hidden = !f.hidden;
+      if (!f.hidden) f.elements.reason.focus();
+      return;
+    }
     const ship = e.target.closest('[data-ship]');
     const conf = e.target.closest('[data-confirm]');
     const accept = e.target.closest('[data-cancel-accept]');
@@ -660,12 +684,11 @@
       try { r = await window.PM_SHOP.payCall({ action: 'cancel_accept', orderId: id }, await A.accessToken()); } catch (x) { console.error(x); }
       btn.disabled = false;
       if (!r.ok) {
-        const d = r.data || {};
-        PM.toast(d.error === 'toss' ? `토스 결제 취소 실패: ${d.message || d.code || ''}` : d.error === 'shipped' ? '이미 발송된 주문입니다.' : d.error === 'forbidden' ? '관리자만 할 수 있습니다.' : `취소하지 못했습니다 (${d.error || r.status}).`);
+        PM.toast(cancelFailText(r.data || {}, r.status));
         loadOrders();
         return;
       }
-      PM.toast(r.data.manualRefund ? '주문을 취소했습니다. 환불은 토스페이먼츠 상점관리자에서 해 주세요.' : '주문을 취소하고 전액 환불했습니다.');
+      PM.toast(cancelDoneText(r.data));
       loadOrders();
       return;
     }
@@ -687,6 +710,26 @@
     if (!data || !data.length) { PM.toast('그 사이 주문 상태가 바뀌었습니다 (고객 취소 · 취소 요청). 목록을 새로 불러옵니다.'); loadOrders(); return; }
     PM.toast(reject ? '취소 요청을 거부했습니다. 그대로 발송해 주세요.' : conf ? (conf.dataset.confirm === '1' ? '결제를 확인했습니다. 이제 고객은 취소 요청만 할 수 있습니다.' : '결제 확인을 되돌렸습니다.')
       : { shipped: '배송 중으로 표시했습니다.', delivered: '배송 완료로 표시했습니다.', paid: '발송 전으로 되돌렸습니다.' }[ship.dataset.ship] || '바꿨습니다.');
+    loadOrders();
+  });
+
+  /* 판매자 취소 → 결제 서버 (action=cancel_accept · direct) */
+  ordersEl.addEventListener('submit', async (e) => {
+    const f = e.target.closest('[data-cancel-form]');
+    if (!f) return;
+    e.preventDefault();
+    const li = f.closest('.adm-card');
+    const errEl = f.querySelector('[data-cancel-err]');
+    const reason = f.elements.reason.value.trim();
+    if (!reason) { errEl.textContent = '취소 사유를 입력해 주세요 (고객 메일에 나갑니다).'; errEl.hidden = false; f.elements.reason.focus(); return; }
+    errEl.hidden = true;
+    const btn = f.querySelector('[type="submit"]');
+    if (!armed(btn, '한 번 더 누르면 취소됩니다 (되돌릴 수 없음)')) return;
+    btn.disabled = true;
+    let r = { ok: false, status: 0, data: {} };
+    try { r = await window.PM_SHOP.payCall({ action: 'cancel_accept', orderId: li.dataset.id, direct: true, reason }, await A.accessToken()); } catch (x) { console.error(x); }
+    btn.disabled = false;
+    PM.toast(r.ok ? cancelDoneText(r.data) : cancelFailText(r.data || {}, r.status));
     loadOrders();
   });
 

@@ -1,16 +1,24 @@
-// PLANT MATTER — 주문 · 결제 승인 (Supabase Edge Function 'shop-payment')
+// PLANT MATTER — 주문 · 결제 승인 (Supabase Edge Function 'shop-payment') · 결제대행: KG이니시스
 // 사이트의 결제 화면(/checkout/)과 결과 화면(/checkout/success/)이 부릅니다. 표: supabase/web10_orders.sql
 //
 //   action=create  : 주문 버튼을 누르면 — 서버가 DB 의 가격·재고로 금액을 다시 계산하고 주문번호를 발급해 'pending' 으로 저장
-//                    (화면에서 금액을 바꿔도 소용없음. 이 금액과 주문번호로만 토스 결제창이 열림)
-//   action=confirm : 결제창이 끝나고 돌아오면 — 금액 확인 → 재고 잡기(shop_order_reserve) → 토스 결제 승인
-//                    → 성공: paid (가상계좌는 입금 전까지 waiting) · 실패: 재고 되돌림(shop_order_release) → 운영자에게 메일
-//   ?hook=toss     : 토스 웹훅 (가상계좌 입금 · 취소). 내용은 믿지 않고 토스에 주문 상태를 다시 물어봐서 반영
+//                    + 이니시스 결제창을 여는 데 필요한 값(서명 포함)을 돌려줌. 금액 · 주문번호 · 서명은 서버만 만듦
+//                    PC: 표준결제(INIStdPay) · 휴대폰 · 태블릿: 모바일 결제(INIpay Mobile) — 사이트가 기기에 따라 고름
+//   ?pg=inicis&r=std : PC 결제창이 끝나면 이니시스가 브라우저로 여기에 인증 결과를 보냄(POST)
+//   ?pg=inicis&r=mob : 모바일 결제창이 끝나면 같은 식으로 여기로
+//                    → 재고 잡기(shop_order_reserve) → 이니시스에 승인 요청 → 금액 · 주문번호 확인
+//                    → 성공: paid (가상계좌는 입금 전까지 waiting) · 실패: 재고 되돌림(shop_order_release)
+//                    → 사이트의 /checkout/success/ (또는 /fail/) 로 보냄 (주문번호 + 서명 k — 남이 주문 요약을 못 보게)
+//   action=summary : 결과 화면이 주문 요약을 읽음 (orderId + k)
+//   action=config  : 결제 화면이 열릴 때 — 테스트 상점인지 · 결제 준비가 됐는지 · PC 결제창 스크립트 주소
+//   ?pg=inicis&r=noti : 가상계좌 입금 통보 (이니시스 → 서버). 내용은 믿지 않고 이니시스 거래조회 API 로 다시 확인한 뒤 paid
+//                    PC 는 이니시스 상점관리자에 이 주소를 등록해야 함 · 모바일은 결제 때 P_NOTI_URL 로 알려 줌
 //   action=cancel  : 회원이 마이페이지에서 주문 취소 (네이버 주문처럼 · supabase/web22_order_cancel.sql)
-//                    관리자 결제 확인 전 → 바로 취소 (토스 결제 취소 = 환불 → 재고 되돌림 → canceled)
+//                    관리자 결제 확인 전 → 바로 취소 (이니시스 결제 취소 = 환불 → 재고 되돌림 → canceled)
 //                    관리자 결제 확인 후 · 입금 끝난 가상계좌(환불 계좌 필요) → '취소 요청'만 저장 → 관리자가 수락해야 취소
 //                    배송 중 · 배송 완료 → 취소할 수 없음
-//   action=cancel_accept : 관리자가 취소 요청 수락 → 위와 같이 취소 (거부 · 결제 확인은 관리자 화면이 표에 바로 저장)
+//   action=cancel_accept : 관리자가 취소 요청 수락 (direct: 요청 없이 관리자가 바로 취소) → 위와 같이 취소
+//                    ▸ 이니시스 상점관리자에서 직접 취소하면 사이트에 알려 주는 통보가 없음 → 취소는 관리자 페이지에서
 //   action=ship    : 관리자 '발송 처리' — 택배사 · 송장번호 저장 → 배송 중(shipped) → 고객에게 발송 안내 메일 (supabase/web23_order_tracking.sql)
 //                    이미 발송한 주문이면 송장만 고침 (notify 면 고객에게 다시 알림)
 //
@@ -18,12 +26,15 @@
 //   보낸 기록은 shop_orders.mail_log (같은 메일을 두 번 보내지 않음 · 실패하면 '<종류>_error' 에 이유)
 //
 // ▸ 비밀값은 코드에 넣지 않습니다. Supabase 대시보드 > Edge Functions > Secrets
-//     TOSS_SECRET_KEY : 토스페이먼츠 '시크릿 키' (test_gsk_… 또는 live_gsk_…). 사이트의 클라이언트 키(shop.js)와 같은 짝
+//     INICIS_MID      : 이니시스 상점아이디 (MID). 없으면 이니시스 공용 테스트 상점 INIpayTest
+//     INICIS_SIGNKEY  : 웹결제 signkey (상점관리자 > 상점정보 > 계약정보 > 부가정보) — PC 결제창 서명
+//     INICIS_API_KEY  : INIAPI key (상점관리자 > 상점정보 > 계약정보 > KEY 정보) — 취소(환불) · 거래조회
+//     INICIS_HASHKEY  : (선택) 모바일 금액위변조 HashKey — 넣으면 모바일 결제창에 P_CHKFAKE 를 붙임
 //     ORDER_TO        : (선택) 주문 알림을 받을 이메일. 없으면 WHOLESALE_TO
 //     RESEND_API_KEY  : 메일 발송 (문의 메일과 같은 키)
-// ▸ 테스트 키(test_…)일 때 받은 주문은 test = true 로 저장하고 재고는 확인만 (줄이지 않음). 메일 제목에 [테스트]
+// ▸ 테스트 상점(INIpayTest)으로 받은 주문은 test = true 로 저장하고 재고는 확인만 (줄이지 않음). 메일 제목에 [테스트]
 // ▸ 배송비는 사이트 assets/js/shop.js 의 config 와 아래 SHIPPING 을 같게 맞춰 주세요
-// ▸ 배포: verify_jwt = false (비회원도 주문). 로그인한 회원이면 사이트가 보내는 토큰으로 회원 주문으로 저장
+// ▸ 배포: verify_jwt = false (비회원 주문 · 이니시스가 부르는 주소). 로그인한 회원이면 사이트가 보내는 토큰으로 회원 주문으로 저장
 
 const ORIGINS = ['https://plantmatter.kr', 'https://www.plantmatter.kr', 'https://m.plantmatter.kr'];
 const FROM = 'PLANT MATTER <noreply@plantmatter.kr>';
@@ -32,8 +43,8 @@ const MAX_LINES = 20;
 const MAX_QTY = 99;
 const CREATE_PER_HOUR = 30;   // 같은 곳(IP)에서 1시간에 만들 수 있는 주문 수
 const PENDING_KEEP_HOURS = 48;   // 결제창까지 가지 않은 주문은 이 시간이 지나면 지움
-const TOSS = 'https://api.tosspayments.com/v1';
 const SITE = 'https://plantmatter.kr';
+const VBANK_DAYS = 3;   // 가상계좌 입금 기한: 주문일 + 3일 (그날 끝까지)
 /* 고객 메일 아래 사업자 정보 · 답장 받을 주소 — 사이트 assets/js/layout.js 의 BIZ 와 같게 */
 const BIZ = {
   name: '플랜트매터 (PLANT MATTER)', ceo: '이성범', bizNo: '740-10-03079', mailOrderNo: '제2026-성남분당B-1177호',
@@ -66,8 +77,26 @@ const SERVER_KEY = (() => {
   } catch { /* 없음 */ }
   return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 })();
-const SECRET = Deno.env.get('TOSS_SECRET_KEY') ?? '';
-const TEST = SECRET.startsWith('test_');
+/* ---------- KG이니시스 ----------
+   테스트 상점 INIpayTest 와 그 signkey 는 이니시스가 연동 예제에 공개한 값 (실제 상점은 Secrets 에 넣음) */
+const PG_MID = (Deno.env.get('INICIS_MID') ?? '').trim() || 'INIpayTest';
+const TEST = PG_MID === 'INIpayTest';
+const SIGN_KEY = (Deno.env.get('INICIS_SIGNKEY') ?? '').trim() || (TEST ? 'SU5JTElURV9UUklQTEVERVNfS0VZU1RS' : '');
+const API_KEY = (Deno.env.get('INICIS_API_KEY') ?? '').trim() || (TEST ? 'ItEQKi3rY7uvDS8l' : '');
+const HASH_KEY = (Deno.env.get('INICIS_HASHKEY') ?? '').trim();
+const CLIENT_IP = (Deno.env.get('INICIS_CLIENT_IP') ?? '').trim() || '127.0.0.1';   // INIAPI 의 '가맹점 서버 IP' 칸 (Edge Function 은 고정 IP 가 없음)
+const READY = !!SIGN_KEY;
+const FN_URL = `${(Deno.env.get('PAY_PUBLIC_URL') ?? '').trim() || `${URL_BASE}/functions/v1/shop-payment`}`;   // 이니시스가 돌아올 이 함수의 공개 주소
+const INI = {
+  stdJs: TEST ? 'https://stgstdpay.inicis.com/stdjs/INIStdPay.js' : 'https://stdpay.inicis.com/stdjs/INIStdPay.js',
+  mobile: 'https://mobile.inicis.com/smart/payment/',
+  api: 'https://iniapi.inicis.com',
+};
+const PAY_METHODS: Record<string, { std: string; mob: string }> = {
+  card: { std: 'Card', mob: 'CARD' },          // 신용 · 체크카드 (간편결제는 계약에 따라 카드 결제창 안에)
+  bank: { std: 'DirectBank', mob: 'BANK' },    // 실시간 계좌이체
+  vbank: { std: 'VBank', mob: 'VBANK' },       // 무통장입금 (가상계좌)
+};
 
 const cors = (req: Request) => {
   const o = req.headers.get('origin') ?? '';
@@ -99,14 +128,82 @@ const getOrder = async (id: string) => {
   const rows = r.ok ? await r.json() : [];
   return rows[0] ?? null;
 };
-const tossFetch = (path: string, init: RequestInit = {}) =>
-  fetch(`${TOSS}${path}`, {
-    ...init,
-    headers: { Authorization: `Basic ${btoa(`${SECRET}:`)}`, 'Content-Type': 'application/json', ...(init.headers ?? {}) },
-  });
+const hex = (buf: ArrayBuffer) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+const enc = (s: string) => new TextEncoder().encode(s);
+const sha = async (s: string) => hex(await crypto.subtle.digest('SHA-256', enc(s)));
+const sha512 = async (s: string) => hex(await crypto.subtle.digest('SHA-512', enc(s)));
+const sha512b64 = async (s: string) => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-512', enc(s)))));
+/* 결과 화면 주소의 k: 주문번호에 서버 키로 서명 (주문번호만 알아서는 남의 주문 요약을 볼 수 없게) */
+const viewKey = async (orderId: string) => {
+  const key = await crypto.subtle.importKey('raw', enc(`view|${SERVER_KEY}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return hex(await crypto.subtle.sign('HMAC', key, enc(orderId))).slice(0, 32);
+};
+/* 한국 시각 YYYYMMDDhhmmss */
+const kstStamp = (d = new Date()) => new Date(d.getTime() + 9 * 3600e3).toISOString().replace(/\D/g, '').slice(0, 14);
+/* 'YYYYMMDD' + 'hhmmss' (한국 시각) → ISO */
+const kstIso = (ymd: unknown, hms: unknown) => {
+  const d = String(ymd ?? '').replace(/\D/g, '');
+  if (d.length !== 8) return null;
+  const t = (String(hms ?? '').replace(/\D/g, '') + '000000').slice(0, 6);
+  return `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}T${t.slice(0, 2)}:${t.slice(2, 4)}:${t.slice(4, 6)}+09:00`;
+};
+/* 이니시스 응답: JSON 또는 'A=1&B=2' (모바일) */
+const parseNvp = (raw: string) => {
+  const out: Record<string, string> = {};
+  for (const part of raw.split('&')) {
+    const i = part.indexOf('=');
+    if (i <= 0) continue;
+    const k = part.slice(0, i).trim();
+    let v = part.slice(i + 1);
+    try { v = decodeURIComponent(v.replace(/\+/g, ' ')); } catch { /* 그대로 */ }
+    out[k] = v;
+  }
+  return out;
+};
+const parseAny = (raw: string): Record<string, any> => {
+  const t = raw.trim();
+  if (t.startsWith('{')) { try { return JSON.parse(t); } catch { /* 아래로 */ } }
+  return parseNvp(t);
+};
+/* 이니시스가 브라우저로 보낸 폼 (UTF-8 이 아니어도 영문 · 숫자 칸은 그대로 읽힘) */
+const readForm = async (req: Request) => {
+  const buf = new Uint8Array(await req.arrayBuffer());
+  const ct = (req.headers.get('content-type') ?? '').toLowerCase();
+  let raw: string;
+  try { raw = new TextDecoder(/euc-kr|ks_c_5601/.test(ct) ? 'euc-kr' : 'utf-8', { fatal: true }).decode(buf); } catch { raw = new TextDecoder('euc-kr').decode(buf); }
+  return parseNvp(raw);
+};
 
-const sha = async (s: string) =>
-  Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))), (b) => b.toString(16).padStart(2, '0')).join('');
+/* INIAPI v2 (취소 · 거래조회): hashData = SHA512(INIAPIKey + mid + type + timestamp + data JSON) */
+const iniapi = async (path: string, type: string, data: Record<string, string>) => {
+  const timestamp = kstStamp();
+  const dataJson = JSON.stringify(data);
+  const hashData = await sha512(API_KEY + PG_MID + type + timestamp + dataJson);
+  try {
+    const r = await fetch(`${INI.api}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json;charset=utf-8' },
+      body: `{"mid":${JSON.stringify(PG_MID)},"type":${JSON.stringify(type)},"timestamp":"${timestamp}","clientIp":${JSON.stringify(CLIENT_IP)},"hashData":"${hashData}","data":${dataJson}}`,
+    });
+    const body = parseAny(await r.text());
+    return { http: r.status, ...body } as Record<string, any>;
+  } catch (e) {
+    return { http: 0, resultCode: 'NETWORK', resultMsg: String(e).slice(0, 200) } as Record<string, any>;
+  }
+};
+const inquiry = (tid: string) => iniapi('/v2/pg/inquiry', 'inquiry', { tid });
+/* 취소 사유: 이니시스 서명에 들어가므로 글자 · 숫자 · 기본 기호만 */
+const refundMsg = (s: string) => (s.replace(/[^\p{L}\p{N} .,()·-]/gu, ' ').replace(/\s+/g, ' ').trim() || '고객 요청').slice(0, 40);
+/* 전체 취소(환불). 이미 취소된 거래면 성공으로 봄 */
+const refund = async (tid: string, reason: string) => {
+  const r = await iniapi('/v2/pg/refund', 'refund', { tid, msg: refundMsg(reason) });
+  if (r.resultCode === '00') return { ok: true, code: '00', message: r.resultMsg ?? '' };
+  const q = await inquiry(tid);
+  const st = String(q.transactionStatus ?? q.vacctInfo?.depositStatus ?? '');
+  if (q.resultCode === 'SUCCESS' && ['CANCEL', 'DEPOSIT_CANCELED'].includes(st)) return { ok: true, code: 'ALREADY', message: st };
+  return { ok: false, code: String(r.resultCode ?? ''), message: String(r.resultMsg ?? '').slice(0, 200), status: st };
+};
+
 const ipHashOf = async (req: Request) => {
   const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || req.headers.get('cf-connecting-ip') || '';
   return ip ? (await sha(`${ip}|${SERVER_KEY.slice(-12)}`)).slice(0, 32) : null;
@@ -132,8 +229,9 @@ const won = (n: number) => `₩ ${Number(n).toLocaleString('ko-KR')}`;
 const kst = (d: Date) => d.toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'long', timeStyle: 'short' });
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
+/* 은행 코드 (금융결제원 표준 · 이니시스가 은행 이름을 함께 주지 않을 때만 씀) */
 const BANKS: Record<string, string> = {
-  '02': 'KDB산업은행', '03': 'IBK기업은행', '06': 'KB국민은행', '07': 'Sh수협은행', '11': 'NH농협은행', '12': '단위농협',
+  '02': 'KDB산업은행', '03': 'IBK기업은행', '04': 'KB국민은행', '06': 'KB국민은행', '07': 'Sh수협은행', '11': 'NH농협은행', '12': '단위농협',
   '20': '우리은행', '23': 'SC제일은행', '27': '씨티은행', '31': 'iM뱅크(대구)', '32': '부산은행', '34': '광주은행',
   '35': '제주은행', '37': '전북은행', '39': '경남은행', '45': '새마을금고', '48': '신협', '50': '저축은행', '54': 'HSBC',
   '64': '산림조합', '71': '우체국', '81': '하나은행', '88': '신한은행', '89': '케이뱅크', '90': '카카오뱅크', '92': '토스뱅크',
@@ -143,6 +241,9 @@ const CANCEL_REASONS: Record<string, string> = { change: '단순 변심', mistak
 
 /* ---------- 주문 만들기 ---------- */
 const handleCreate = async (req: Request, b: Record<string, unknown>) => {
+  if (!READY) return json(req, 503, { error: 'setup' });
+  const method = String(b.method ?? 'card');
+  if (!PAY_METHODS[method]) return json(req, 400, { error: 'invalid', fields: ['method'] });
   // 상품 · 수량 (같은 상품은 합침)
   const want = new Map<string, number>();
   const rawItems = Array.isArray(b.items) ? b.items : [];
@@ -213,10 +314,53 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
   });
   if (!ins.ok) { console.error('insert', ins.status, await ins.text()); return json(req, 500, { error: 'server' }); }
 
-  // 오래된 미결제 주문 정리 (기다리지 않음)
+  // 오래된 미결제 주문 정리 · 입금 기한이 지난 가상계좌 확인 (기다리지 않음)
   api(`/rest/v1/shop_orders?status=eq.pending&created_at=lt.${new Date(Date.now() - PENDING_KEEP_HOURS * 3600e3).toISOString()}`, { method: 'DELETE' }).catch(() => {});
+  later(sweepWaiting());
 
-  return json(req, 200, { ok: true, orderId: id, orderName, amount, subtotal, shipping, test: TEST });
+  const origin = req.headers.get('origin') ?? '';
+  const site = Math.max(0, ORIGINS.indexOf(origin));
+  return json(req, 200, {
+    ok: true, orderId: id, orderName, amount, subtotal, shipping, test: TEST,
+    pay: await payParams({ id, amount, orderName, method, buyer, site }),
+  });
+};
+
+/* 이니시스 결제창을 여는 값 — PC 표준결제(std) · 모바일(mobile) 둘 다 만들어 주고 사이트가 기기에 맞는 것을 씀 */
+const payParams = async (o: { id: string; amount: number; orderName: string; method: string; buyer: { name: string; email: string; phone: string }; site: number }) => {
+  const ts = String(Date.now());
+  const m = PAY_METHODS[o.method];
+  const due = kstStamp(new Date(Date.now() + VBANK_DAYS * 86400e3)).slice(0, 8);   // 가상계좌 입금 기한 (YYYYMMDD 끝까지)
+  const back = (r: string) => `${FN_URL}?pg=inicis&r=${r}&o=${o.site}&oid=${encodeURIComponent(o.id)}`;
+  const std: Record<string, string> = {
+    version: '1.0', gopaymethod: m.std, mid: PG_MID, oid: o.id, price: String(o.amount), timestamp: ts, use_chkfake: 'Y',
+    signature: await sha(`oid=${o.id}&price=${o.amount}&timestamp=${ts}`),
+    verification: await sha(`oid=${o.id}&price=${o.amount}&signKey=${SIGN_KEY}&timestamp=${ts}`),
+    mKey: await sha(SIGN_KEY), currency: 'WON',
+    goodname: o.orderName.slice(0, 40), buyername: o.buyer.name.slice(0, 30), buyertel: o.buyer.phone, buyeremail: o.buyer.email,
+    returnUrl: back('std'), closeUrl: `${ORIGINS[o.site]}/checkout/close/${TEST ? '?test=1' : ''}`,
+    acceptmethod: ['centerCd(Y)', 'HPP(2)', ...(o.method === 'vbank' ? [`vbank(${due})`, 'va_receipt'] : [])].join(':'),
+    merchantData: o.id,
+  };
+  const mobile: Record<string, string> = {
+    P_INI_PAYMENT: m.mob, P_MID: PG_MID, P_OID: o.id, P_AMT: String(o.amount), P_GOODS: o.orderName.slice(0, 40),
+    P_UNAME: o.buyer.name.slice(0, 30), P_MOBILE: o.buyer.phone, P_EMAIL: o.buyer.email,
+    P_NEXT_URL: back('mob'), P_NOTI_URL: `${FN_URL}?pg=inicis&r=noti`, P_NOTI: o.id, P_CHARSET: 'utf8', P_HPP_METHOD: '2',
+    P_RESERVED: ['centerCd=Y', 'below1000=Y', ...(o.method === 'vbank' ? ['vbank_receipt=Y'] : [])].join('&'),
+    ...(o.method === 'vbank' ? { P_VBANK_DT: due, P_VBANK_TM: '2359' } : {}),
+  };
+  if (HASH_KEY) {
+    mobile.P_TIMESTAMP = ts;
+    mobile.P_CHKFAKE = await sha512b64(`${o.amount}${o.id}${ts}${HASH_KEY}`);
+  }
+  return { std, stdJs: INI.stdJs, mobile, mobileUrl: INI.mobile };
+};
+
+/* 응답을 보낸 뒤에도 끝까지 하도록 (Supabase Edge Runtime) */
+const later = (p: Promise<unknown>) => {
+  const rt = (globalThis as any).EdgeRuntime;
+  p.catch((e) => console.error('later', e));
+  try { rt?.waitUntil?.(p); } catch { /* 그냥 실행 */ }
 };
 
 /* 결과 화면에 보여 줄 주문 요약 (개인정보는 받는 분 정도만) */
@@ -440,79 +584,239 @@ ${buttons.length ? `<p style="margin:24px 0 0">${buttons.map(([label, href]) =>
   return 'sent';
 };
 
-/* 토스 결과 → 주문에 저장할 값 */
-const fromToss = (t: Record<string, any>) => {
-  const va = t.virtualAccount
-    ? { bank: BANKS[t.virtualAccount.bankCode] ?? t.virtualAccount.bankCode, accountNumber: t.virtualAccount.accountNumber,
-        dueDate: t.virtualAccount.dueDate, holder: t.virtualAccount.customerName ?? null }
-    : null;
-  const easy = t.easyPay?.provider ? String(t.easyPay.provider) : '';
+/* ---------- 이니시스 승인 결과 → 같은 모양으로 ---------- */
+const KIND_KO: Record<string, string> = { card: '카드', bank: '계좌이체', vbank: '가상계좌', phone: '휴대폰' };
+type Appr = { ok: boolean; code: string; message: string; tid: string; oid: string; mid: string; amount: number; upd: Record<string, unknown> };
+const receiptOf = (tid: string) => (tid ? `https://iniweb.inicis.com/receipt/iniReceipt.jsp?noTid=${encodeURIComponent(tid)}` : null);
+const vaOf = (num: unknown, code: unknown, name: unknown, date: unknown, time: unknown, holder: unknown) => num
+  ? { bank: String(name || BANKS[String(code ?? '')] || code || ''), accountNumber: String(num), dueDate: kstIso(date, time || '235959'), holder: holder ? String(holder) : null }
+  : null;
+const apprUpd = (kind: string, tid: string, approved: string | null, va: Record<string, unknown> | null, extra = '') => ({
+  status: kind === 'vbank' ? 'waiting' : 'paid',
+  payment_key: tid,
+  method: [KIND_KO[kind] ?? kind, extra].filter(Boolean).join(' · ') || null,
+  approved_at: kind === 'vbank' ? null : (approved ?? new Date().toISOString()),
+  receipt_url: receiptOf(tid),
+  pay_info: va ? { virtualAccount: va, pg: 'inicis' } : { pg: 'inicis' },
+});
+/* PC 표준결제 승인 응답 (JSON) */
+const fromStd = (t: Record<string, any>): Appr => {
+  const pm = String(t.payMethod ?? '');
+  const kind = /^v?card$/i.test(pm) ? 'card' : pm === 'DirectBank' ? 'bank' : pm === 'VBank' ? 'vbank' : pm === 'HPP' ? 'phone' : pm.toLowerCase();
+  const va = kind === 'vbank' ? vaOf(t.VACT_Num, t.VACT_BankCode, t.vactBankName, t.VACT_Date, t.VACT_Time, t.VACT_Name) : null;
   return {
-    status: t.status === 'WAITING_FOR_DEPOSIT' ? 'waiting' : 'paid',
-    payment_key: t.paymentKey,
-    method: [t.method, easy].filter(Boolean).join(' · ') || null,
-    approved_at: t.approvedAt ?? null,
-    receipt_url: t.receipt?.url ?? null,
-    pay_info: va ? { virtualAccount: va } : (easy ? { easyPay: easy } : null),
+    ok: String(t.resultCode) === '0000', code: String(t.resultCode ?? ''), message: String(t.resultMsg ?? ''),
+    tid: String(t.tid ?? ''), oid: String(t.MOID ?? ''), mid: String(t.mid ?? PG_MID), amount: Number(t.TotPrice),
+    upd: apprUpd(kind, String(t.tid ?? ''), kstIso(t.applDate, t.applTime), va),
+  };
+};
+/* 모바일 승인 응답 (A=1&B=2) */
+const fromMob = (t: Record<string, any>): Appr => {
+  const pt = String(t.P_TYPE ?? '').toUpperCase();
+  const kind = pt === 'CARD' || pt === 'ISP' ? 'card' : pt === 'BANK' ? 'bank' : pt === 'VBANK' ? 'vbank' : pt === 'MOBILE' ? 'phone' : pt.toLowerCase();
+  const dt = String(t.P_AUTH_DT ?? '');
+  const va = kind === 'vbank' ? vaOf(t.P_VACT_NUM, t.P_VACT_BANK_CODE, t.P_FN_NM, t.P_VACT_DATE, t.P_VACT_TIME, t.P_VACT_NAME) : null;
+  return {
+    ok: String(t.P_STATUS) === '00', code: String(t.P_STATUS ?? ''), message: String(t.P_RMESG1 ?? t.P_RMESG ?? ''),
+    tid: String(t.P_TID ?? ''), oid: String(t.P_OID ?? ''), mid: String(t.P_MID ?? PG_MID), amount: Number(t.P_AMT),
+    upd: apprUpd(kind, String(t.P_TID ?? ''), kstIso(dt.slice(0, 8), dt.slice(8, 14)), va, kind === 'card' && t.P_FN_NM ? String(t.P_FN_NM) : ''),
   };
 };
 
-/* ---------- 결제 승인 ---------- */
-const handleConfirm = async (req: Request, b: Record<string, unknown>) => {
-  const paymentKey = String(b.paymentKey ?? '');
-  const orderId = String(b.orderId ?? '');
-  const amount = Number(b.amount);
-  if (!paymentKey || paymentKey.length > 200 || !ORDER_RE.test(orderId) || !Number.isInteger(amount)) return json(req, 400, { error: 'invalid' });
-  if (!SECRET) return json(req, 503, { error: 'setup' });
+const STD_AUTH_RE = /^https:\/\/(fc|ks|stg)stdpay\.inicis\.com\/api\/payAuth$/;
+const STD_NETCANCEL_RE = /^https:\/\/(fc|ks|stg)stdpay\.inicis\.com\/api\/netCancel$/;
+const MOB_REQ_RE = /^https:\/\/[a-z0-9.-]+\.inicis\.com(:443)?\/[^\s]*$/i;
+const postForm = async (url: string, data: Record<string, string>) => {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' }, body: new URLSearchParams(data).toString() });
+  const buf = new Uint8Array(await r.arrayBuffer());
+  let raw: string;
+  try { raw = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { raw = new TextDecoder('euc-kr').decode(buf); }
+  return { http: r.status, body: parseAny(raw) };
+};
+/* PC 승인 요청 · 망취소 (같은 값) */
+const stdAuthBody = async (authToken: string) => {
+  const ts = String(Date.now());
+  return {
+    mid: PG_MID, authToken, timestamp: ts, charset: 'UTF-8', format: 'JSON',
+    signature: await sha(`authToken=${authToken}&timestamp=${ts}`),
+    verification: await sha(`authToken=${authToken}&signKey=${SIGN_KEY}&timestamp=${ts}`),
+  };
+};
 
-  const o = await getOrder(orderId);
-  if (!o) return json(req, 404, { error: 'not_found' });
-  if (['paid', 'waiting', 'shipped', 'delivered', 'canceled'].includes(o.status)) {
-    return o.payment_key === paymentKey ? json(req, 200, summary(o)) : json(req, 409, { error: 'state' });   // 새로고침 등: 다시 승인하지 않음
+/* 결과 화면 주소 (사이트 · 언어) */
+const siteOf = (v: unknown) => { const i = Number(v); return ORIGINS[Number.isInteger(i) && i >= 0 && i < ORIGINS.length ? i : 0]; };
+const pagePrefix = (o: Record<string, any> | null) => (o?.lang === 'ja' ? '/ja' : '');
+const go = (url: string) => new Response(null, { status: 303, headers: { Location: url, 'Cache-Control': 'no-store' } });
+const goDone = async (site: string, o: Record<string, any>) =>
+  go(`${site}${pagePrefix(o)}/checkout/success/?orderId=${encodeURIComponent(o.id)}&k=${await viewKey(o.id)}`);
+const goFail = (site: string, o: Record<string, any> | null, oid: string, code: string, message = '') =>
+  go(`${site}${pagePrefix(o)}/checkout/fail/?${new URLSearchParams({ ...(oid ? { orderId: oid } : {}), code, ...(message ? { message: message.slice(0, 120) } : {}) })}`);
+const DONE = ['paid', 'waiting', 'shipped', 'delivered', 'canceled'];
+
+/* ---------- 결제창이 끝나고 돌아옴 (PC std · 모바일 mob) ----------
+   인증 성공 → 재고 잡기 → 이니시스 승인 → 주문번호 · 금액 · 상점 확인 → 저장 · 메일 → 결과 화면으로 (303) */
+const handleReturn = async (req: Request, url: URL, kind: 'std' | 'mob') => {
+  const site = siteOf(url.searchParams.get('o'));
+  const f = req.method === 'POST' ? await readForm(req) : Object.fromEntries(url.searchParams);
+  const oid = String(url.searchParams.get('oid') ?? (kind === 'std' ? f.orderNumber ?? f.merchantData : f.P_NOTI ?? f.P_OID) ?? '');
+  if (!ORDER_RE.test(oid)) return goFail(site, null, '', 'invalid');
+  const formOid = kind === 'std' ? (f.orderNumber || f.merchantData) : (f.P_NOTI || f.P_OID);
+  const o = await getOrder(oid);
+  if (!o) return goFail(site, null, oid, 'not_found');
+  if (formOid && formOid !== oid) return goFail(site, o, oid, 'invalid');
+
+  // 인증 실패 · 고객이 취소 (승인 전이라 결제되지 않음 → 주문은 pending 그대로, 나중에 정리)
+  const authOk = kind === 'std' ? String(f.resultCode) === '0000' : String(f.P_STATUS) === '00';
+  if (!authOk) {
+    if (DONE.includes(o.status)) return goDone(site, o);   // 뒤로 가기 등
+    const code = kind === 'std' ? String(f.resultCode ?? '') : String(f.P_STATUS ?? '');
+    const msg = kind === 'std' ? String(f.resultMsg ?? '') : String(f.P_RMESG1 ?? '');
+    return goFail(site, o, oid, kind === 'mob' && code === '01' ? 'cancel' : 'pg', `${msg}${code ? ` (${code})` : ''}`);
   }
-  if (o.status !== 'pending') return json(req, 409, { error: 'state', status: o.status });
-  if (o.amount !== amount) {
-    await rpc('shop_order_release', { p_id: orderId, p_status: 'failed', p_reason: `amount mismatch ${amount} != ${o.amount}` });
-    return json(req, 400, { error: 'amount' });
+  if (DONE.includes(o.status)) return goDone(site, o);   // 새로고침 · 두 번 보냄: 다시 승인하지 않음
+  if (o.status !== 'pending' && o.status !== 'reserved') return goFail(site, o, oid, 'state');
+
+  // 승인은 한 번만 (같은 결과가 두 번 와도 한 쪽만 진행 · 다른 쪽은 결과 화면에서 기다림)
+  if (!(await mailMark(oid, 'approve', `${kind} ${new Date().toISOString()}`, true))) return goDone(site, o);
+
+  const authToken = String(f.authToken ?? '');
+  const authUrl = String(f.authUrl ?? '');
+  const netCancelUrl = String(f.netCancelUrl ?? '');
+  const reqUrl = String(f.P_REQ_URL ?? '');
+  const authTid = String(f.P_TID ?? '');
+  const badUrl = kind === 'std' ? !authToken || !STD_AUTH_RE.test(authUrl) : !authTid || !MOB_REQ_RE.test(reqUrl);
+  if (badUrl || (kind === 'std' && f.mid && f.mid !== PG_MID)) {
+    await rpc('shop_order_release', { p_id: oid, p_status: 'failed', p_reason: 'invalid return' });
+    return goFail(site, o, oid, 'invalid');
   }
 
   // 재고 잡기 (모자라면 승인하지 않음 → 결제되지 않음)
-  const rr = await rpc('shop_order_reserve', { p_id: orderId });
+  const rr = await rpc('shop_order_reserve', { p_id: oid });
   if (!rr.ok) {
     const msg = await rr.text();
     const sold = /soldout:([a-z0-9-]+)/.exec(msg);
-    await rpc('shop_order_release', { p_id: orderId, p_status: 'failed', p_reason: sold ? `soldout ${sold[1]}` : msg.slice(0, 200) });
-    return json(req, 409, sold ? { error: 'soldout', id: sold[1] } : { error: 'server' });
+    await rpc('shop_order_release', { p_id: oid, p_status: 'failed', p_reason: sold ? `soldout ${sold[1]}` : msg.slice(0, 200) });
+    return goFail(site, o, oid, sold ? 'soldout' : 'server');
   }
 
-  // 토스 결제 승인
-  let t: Record<string, any> = {};
-  let ok = false;
+  // 이니시스 승인
+  let a: Appr | null = null;
+  let netErr = '';
   try {
-    const tr = await tossFetch('/payments/confirm', {
-      method: 'POST',
-      headers: { 'Idempotency-Key': `confirm-${orderId}` },
-      body: JSON.stringify({ paymentKey, orderId, amount }),
-    });
-    t = await tr.json().catch(() => ({}));
-    ok = tr.ok && (t.status === 'DONE' || t.status === 'WAITING_FOR_DEPOSIT');
-  } catch (e) {
-    t = { code: 'NETWORK', message: String(e).slice(0, 200) };
-  }
-  if (!ok) {
-    await rpc('shop_order_release', { p_id: orderId, p_status: 'failed', p_reason: `${t.code ?? ''} ${t.message ?? ''}`.trim() || 'toss' });
-    return json(req, 402, { error: 'toss', code: t.code ?? null, message: t.message ?? null });
+    if (kind === 'std') a = fromStd((await postForm(authUrl, await stdAuthBody(authToken))).body);
+    else a = fromMob((await postForm(reqUrl, { P_MID: PG_MID, P_TID: authTid })).body);
+  } catch (e) { netErr = String(e).slice(0, 200); }
+
+  const mismatch = a?.ok && (a.oid && a.oid !== oid || a.amount !== o.amount || (a.mid && a.mid !== PG_MID) || !a.tid);
+  if (!a?.ok || mismatch) {
+    // 승인됐는데 맞지 않음 · 응답을 못 받음 → 결제를 되돌림 (망취소 → 안 되면 취소 API)
+    if (mismatch || netErr) {
+      let undone = false;
+      if (kind === 'std' && STD_NETCANCEL_RE.test(netCancelUrl)) {
+        try { const n = await postForm(netCancelUrl, await stdAuthBody(authToken)); undone = String(n.body.resultCode) === '0000'; } catch { /* 아래로 */ }
+      }
+      const tid = a?.tid || (kind === 'mob' ? authTid : '');
+      if (!undone && tid) undone = (await refund(tid, '주문 확인 실패')).ok;
+      if (!undone) await notify({ ...o, status: 'failed' }, `결제 승인 확인에 실패했습니다 (${mismatch ? '금액 · 주문번호 불일치' : '응답 없음'}). 이니시스 상점관리자에서 이 주문번호의 결제가 남아 있는지 확인하고, 있으면 취소해 주세요.`, '확인 필요');
+    }
+    const reason = mismatch ? `mismatch oid=${a!.oid} amount=${a!.amount}` : netErr ? `network ${netErr}` : `${a!.code} ${a!.message}`.trim();
+    await rpc('shop_order_release', { p_id: oid, p_status: 'failed', p_reason: reason.slice(0, 280) || 'inicis' });
+    return goFail(site, o, oid, mismatch ? 'amount' : 'pg', a && !mismatch ? `${a.message}${a.code ? ` (${a.code})` : ''}` : '');
   }
 
-  const upd = fromToss(t);
-  await patchOrder(orderId, upd);
-  const saved = { ...o, ...upd };
+  await patchOrder(oid, a.upd);
+  const saved = { ...o, ...a.upd };
   const [mailErr] = await Promise.all([
     notify(saved, saved.status === 'waiting' ? '가상계좌 주문이 들어왔습니다. 입금되면 다시 알려 드립니다.' : '새 주문이 결제되었습니다.'),
     mailCustomer(saved, saved.status === 'waiting' ? 'waiting' : 'paid'),   // 고객: 주문 완료 · 입금 안내
   ]);
-  if (mailErr) { console.error(mailErr); await patchOrder(orderId, { email_error: mailErr }); }
-  return json(req, 200, summary(saved));
+  if (mailErr) { console.error(mailErr); await patchOrder(oid, { email_error: mailErr }); }
+  return goDone(site, saved);
+};
+
+/* ---------- 결과 화면: 주문 요약 (주문번호 + 서명 k) ---------- */
+const handleSummary = async (req: Request, b: Record<string, unknown>) => {
+  const orderId = String(b.orderId ?? '');
+  const k = String(b.k ?? '');
+  if (!ORDER_RE.test(orderId) || !/^[0-9a-f]{32}$/.test(k)) return json(req, 400, { error: 'invalid' });
+  if (k !== await viewKey(orderId)) return json(req, 404, { error: 'not_found' });
+  const o = await getOrder(orderId);
+  if (!o) return json(req, 404, { error: 'not_found' });
+  return json(req, 200, summary(o));
+};
+
+/* ---------- 가상계좌 입금 확인 (통보 · 정리에서 같이 씀) ----------
+   이니시스 거래조회로 다시 확인 → waiting → paid (조건부라 한 번만) → 운영자 · 고객 메일 */
+const depositOf = (q: Record<string, any>) => String(q.vacctInfo?.depositStatus ?? q.transactionStatus ?? '');
+const markDeposit = async (o: Record<string, any>, q: Record<string, any>) => {
+  const v = q.vacctInfo ?? {};
+  const at = kstIso(v.depositDate, v.depositTime) ?? new Date().toISOString();
+  const r = await api(`/rest/v1/shop_orders?id=eq.${encodeURIComponent(o.id)}&status=eq.waiting`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
+    body: JSON.stringify({ status: 'paid', approved_at: at, updated_at: new Date().toISOString() }),
+  });
+  const rows = r.ok ? await r.json() : [];
+  if (!rows.length) return false;   // 이미 처리됨
+  const paid = rows[0];
+  await Promise.all([
+    notify(paid, '가상계좌 입금이 확인되었습니다. 발송을 준비해 주세요.'),
+    mailCustomer(paid, 'deposit'),   // 고객: 입금 확인
+  ]);
+  return true;
+};
+/* 취소된 주문에 입금이 들어옴 (기한 지나 취소한 뒤 등) → 운영자에게 한 번 알림 (환불은 상점관리자에서) */
+const lateDeposit = async (o: Record<string, any>) => {
+  if (await mailMark(o.id, 'late_deposit', new Date().toISOString(), true)) {
+    await notify(o, '이미 취소된 가상계좌 주문에 입금이 확인되었습니다. 고객에게 환불 계좌를 받아 이니시스 상점관리자에서 환불하거나, 주문을 다시 진행해 주세요.', '확인 필요');
+  }
+};
+
+/* ---------- 이니시스 가상계좌 입금 통보 (r=noti) ----------
+   PC: no_oid · no_tid(입금 거래번호) · 모바일: P_STATUS 02 + P_OID · P_TID. 보낸 내용은 믿지 않고 거래조회로 확인.
+   'OK' 를 돌려주면 끝, 그 밖에는 이니시스가 다시 보냄 (확인이 안 될 때 일부러 OK 를 안 보냄) */
+const handleNoti = async (req: Request) => {
+  const OK = () => new Response('OK', { headers: { 'Content-Type': 'text/plain' } });
+  const RETRY = () => new Response('FAIL', { status: 500, headers: { 'Content-Type': 'text/plain' } });
+  const f = await readForm(req);
+  const mobile = 'P_STATUS' in f;
+  if (mobile && f.P_STATUS !== '02') return OK();   // 채번 · 승인 알림: 이미 결제창에서 처리
+  const oid = String(mobile ? f.P_OID : f.no_oid ?? '');
+  const mid = String(mobile ? f.P_MID : f.id_merchant ?? '');
+  if (!ORDER_RE.test(oid) || (mid && mid !== PG_MID)) return OK();
+  const o = await getOrder(oid);
+  if (!o || !o.payment_key || !['waiting', 'canceled'].includes(o.status)) return OK();
+  const q = await inquiry(o.payment_key);
+  if (q.resultCode !== 'SUCCESS') { console.error('noti inquiry', oid, q.resultCode, q.resultMsg); return RETRY(); }
+  if (q.oid && q.oid !== oid) return OK();
+  if (depositOf(q) !== 'DEPOSIT_COMPLETED') return RETRY();   // 아직 조회에 안 나옴 → 이니시스가 다시 보낼 때 확인
+  if (Number(q.vacctInfo?.depositAmount ?? q.price) < o.amount) {
+    await notify(o, `가상계좌 입금액이 주문 금액보다 적습니다 (${q.vacctInfo?.depositAmount ?? q.price}). 확인해 주세요.`, '확인 필요');
+    return OK();
+  }
+  if (o.status === 'waiting') await markDeposit(o, q);
+  else await lateDeposit(o);
+  return OK();
+};
+
+/* 입금 기한이 지난 가상계좌 주문 정리 (주문이 들어올 때마다 조금씩 · 기다리지 않음)
+   입금됐으면 paid (통보를 놓친 경우) · 미입금이면 canceled + 고객에게 '기한 지나 취소' 메일 */
+const sweepWaiting = async () => {
+  const before = new Date(Date.now() - 86400e3).toISOString();
+  const r = await api(`/rest/v1/shop_orders?status=eq.waiting&created_at=lt.${before}&select=*&order=created_at.asc&limit=10`);
+  if (!r.ok) return;
+  for (const o of await r.json()) {
+    const due = Date.parse(o.pay_info?.virtualAccount?.dueDate ?? '');
+    if (!o.payment_key || !Number.isFinite(due) || due + 10 * 60e3 > Date.now()) continue;
+    const q = await inquiry(o.payment_key);
+    if (q.resultCode !== 'SUCCESS') continue;
+    const st = depositOf(q);
+    if (st === 'DEPOSIT_COMPLETED') { await markDeposit(o, q); continue; }
+    if (!['NON_DEPOSIT', 'DEPOSIT_CANCELED', 'CANCEL'].includes(st)) continue;
+    await rpc('shop_order_release', { p_id: o.id, p_status: 'canceled', p_reason: 'vbank expired' });
+    await patchOrder(o.id, { canceled_at: new Date().toISOString() });
+    await mailCustomer({ ...o, status: 'canceled' }, 'canceled', { was: o, expired: true });
+  }
 };
 
 /* ---------- 주문 취소 ---------- */
@@ -520,27 +824,20 @@ const isAdmin = async (uid: string) => {
   const r = await api(`/rest/v1/app_admins?select=user_id&user_id=eq.${encodeURIComponent(uid)}&limit=1`);
   return r.ok && (await r.json()).length > 0;
 };
-/* 입금이 끝난 가상계좌 주문: 토스가 돌려줄 환불 계좌가 필요해 자동으로 환불하지 않음 (관리자가 토스 상점관리자에서 환불) */
+/* 입금이 끝난 가상계좌 주문: 돌려줄 환불 계좌가 필요해 자동으로 환불하지 않음 (관리자가 이니시스 상점관리자에서 환불) */
 const vaPaid = (o: Record<string, any>) => o.status === 'paid' && !!o.pay_info?.virtualAccount;
 /* 바로 취소할 수 있는지: 입금 대기 · (관리자 결제 확인 전 + 카드 · 간편결제) */
 const instant = (o: Record<string, any>) => o.status === 'waiting' || (o.status === 'paid' && !o.confirmed_at && !vaPaid(o));
 
-/* 토스 결제 취소 (전액) → 재고 되돌림 → canceled. manual: 환불은 관리자가 토스에서 직접 (입금 끝난 가상계좌) */
+/* 이니시스 결제 취소 (전액 · 입금 전 가상계좌는 계좌 발급 취소) → 재고 되돌림 → canceled
+   manual: 환불은 관리자가 이니시스 상점관리자에서 직접 (입금 끝난 가상계좌) */
 const cancelNow = async (o: Record<string, any>, reason: string, manual = false) => {
   if (!manual) {
     if (!o.payment_key) return { error: 'state' };
-    let t: Record<string, any> = {};
-    try {
-      const tr = await tossFetch(`/payments/${encodeURIComponent(o.payment_key)}/cancel`, {
-        method: 'POST', body: JSON.stringify({ cancelReason: reason.slice(0, 200) || '고객 요청' }),
-      });
-      t = await tr.json().catch(() => ({}));
-      if (!(tr.ok && t.status === 'CANCELED') && t.code !== 'ALREADY_CANCELED_PAYMENT') {
-        return { error: 'toss', code: t.code ?? null, message: t.message ?? null };
-      }
-    } catch (e) {
-      return { error: 'toss', code: 'NETWORK', message: String(e).slice(0, 200) };
-    }
+    const r = await refund(o.payment_key, reason);
+    // 입금 전 가상계좌: 발급 취소가 안 돼도 아직 입금이 없으면 주문만 취소 (나중에 입금되면 운영자에게 알림 · handleNoti)
+    const unpaidVa = o.status === 'waiting' && r.status === 'NON_DEPOSIT';
+    if (!r.ok && !unpaidVa) return { error: 'pg', code: r.code || null, message: r.message || null };
   }
   const rr = await rpc('shop_order_release', { p_id: o.id, p_status: 'canceled', p_reason: `cancel ${reason}`.slice(0, 300) });
   if (!rr.ok) { console.error('release', rr.status, await rr.text()); }
@@ -552,7 +849,7 @@ const cancelNow = async (o: Record<string, any>, reason: string, manual = false)
 const handleCancel = async (req: Request, b: Record<string, unknown>) => {
   const orderId = String(b.orderId ?? '');
   if (!ORDER_RE.test(orderId)) return json(req, 400, { error: 'invalid' });
-  if (!SECRET) return json(req, 503, { error: 'setup' });
+  if (!READY) return json(req, 503, { error: 'setup' });
   const uid = await userIdOf(req);
   if (!uid) return json(req, 401, { error: 'login' });
   const o = await getOrder(orderId);
@@ -581,7 +878,7 @@ const handleCancel = async (req: Request, b: Record<string, unknown>) => {
 
   if (mode === 'request') {
     const mailErr = await notify(cur, '고객이 주문 취소를 요청했습니다. 관리자 페이지 › 주문에서 수락하거나 거부해 주세요.'
-      + (vaPaid(cur) ? ' (가상계좌 입금 주문 — 환불 계좌를 받아 토스페이먼츠 상점관리자에서 환불해 주세요)' : ''), '취소 요청');
+      + (vaPaid(cur) ? ' (가상계좌 입금 주문 — 환불 계좌를 받아 이니시스 상점관리자에서 환불해 주세요)' : ''), '취소 요청');
     if (mailErr) console.error(mailErr);
     return json(req, 200, { ok: true, result: 'requested' });
   }
@@ -599,22 +896,40 @@ const handleCancel = async (req: Request, b: Record<string, unknown>) => {
   return json(req, 200, { ok: true, result: 'canceled' });
 };
 
-/* 관리자: 취소 요청 수락 */
+/* 관리자: 취소 요청 수락 · direct: 요청 없이 바로 취소 (품절 · 고객이 전화로 요청 등 · reason 필수) */
 const handleCancelAccept = async (req: Request, b: Record<string, unknown>) => {
   const orderId = String(b.orderId ?? '');
   if (!ORDER_RE.test(orderId)) return json(req, 400, { error: 'invalid' });
-  if (!SECRET) return json(req, 503, { error: 'setup' });
+  if (!READY) return json(req, 503, { error: 'setup' });
   const uid = await userIdOf(req);
   if (!uid || !(await isAdmin(uid))) return json(req, 403, { error: 'forbidden' });
   const o = await getOrder(orderId);
   if (!o) return json(req, 404, { error: 'not_found' });
   if (o.status === 'canceled') return json(req, 200, { ok: true, result: 'canceled' });
   if (!['paid', 'waiting'].includes(o.status)) return json(req, 409, { error: o.status === 'shipped' || o.status === 'delivered' ? 'shipped' : 'state' });
-  if (!o.cancel_requested_at) return json(req, 409, { error: 'no_request' });
-  const manual = vaPaid(o);
-  const r = await cancelNow(o, o.cancel_reason || '고객 요청', manual);
-  if (r.error) { console.error('cancel_accept', orderId, JSON.stringify(r)); return json(req, 502, r); }
-  await mailCustomer({ ...o, status: 'canceled' }, 'canceled', { was: o });
+  const direct = b.direct === true && !o.cancel_requested_at;
+  let cur = o;
+  if (direct) {
+    const reason = text(b.reason, 200);
+    if (!reason) return json(req, 400, { error: 'invalid', fields: ['reason'] });
+    const now = new Date().toISOString();
+    const claim = await api(`/rest/v1/shop_orders?id=eq.${encodeURIComponent(orderId)}&status=eq.${o.status}&cancel_requested_at=is.null`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
+      body: JSON.stringify({ cancel_requested_at: now, cancel_reason: reason, cancel_rejected_at: null, updated_at: now }),
+    });
+    const claimed = claim.ok ? await claim.json() : [];
+    if (!claimed.length) return json(req, 409, { error: 'state' });
+    cur = claimed[0];
+  } else if (!o.cancel_requested_at) return json(req, 409, { error: 'no_request' });
+  const manual = vaPaid(cur);
+  const r = await cancelNow(cur, cur.cancel_reason || '고객 요청', manual);
+  if (r.error) {
+    if (direct) await patchOrder(orderId, { cancel_requested_at: null, cancel_reason: null });   // 되돌림 (결제는 그대로)
+    console.error('cancel_accept', orderId, JSON.stringify(r));
+    return json(req, 502, r);
+  }
+  await mailCustomer({ ...cur, status: 'canceled' }, 'canceled', { was: cur });
   return json(req, 200, { ok: true, result: 'canceled', manualRefund: manual });
 };
 
@@ -666,45 +981,32 @@ const handleShip = async (req: Request, b: Record<string, unknown>) => {
   return json(req, 200, { ok: true, status: cur.status, courier: cur.courier, trackingNo: cur.tracking_no, mail });
 };
 
-/* ---------- 토스 웹훅: 가상계좌 입금 · 결제 취소 ----------
-   토스 개발자센터 > 웹훅에 https://qssrtzvipwvxcfszxomo.supabase.co/functions/v1/shop-payment?hook=toss 등록
-   (PAYMENT_STATUS_CHANGED · DEPOSIT_CALLBACK). 보낸 내용은 믿지 않고 토스에 주문 상태를 직접 다시 물어봄 */
-const handleHook = async (b: Record<string, any>) => {
-  const orderId = String(b?.data?.orderId ?? b?.orderId ?? '');
-  if (!ORDER_RE.test(orderId) || !SECRET) return new Response('ok');
-  const o = await getOrder(orderId);
-  if (!o || !['waiting', 'paid'].includes(o.status)) return new Response('ok');
-  const tr = await tossFetch(`/payments/orders/${encodeURIComponent(orderId)}`);
-  if (!tr.ok) return new Response('ok');
-  const t = await tr.json();
-  if (t.status === 'DONE' && o.status === 'waiting') {
-    const paid = { ...o, status: 'paid', approved_at: t.approvedAt ?? new Date().toISOString(), receipt_url: t.receipt?.url ?? o.receipt_url };
-    await patchOrder(orderId, { status: 'paid', approved_at: paid.approved_at, receipt_url: paid.receipt_url });
-    await Promise.all([
-      notify(paid, '가상계좌 입금이 확인되었습니다. 발송을 준비해 주세요.'),
-      mailCustomer(paid, 'deposit'),   // 고객: 입금 확인
-    ]);
-  } else if (['CANCELED', 'PARTIAL_CANCELED', 'EXPIRED', 'ABORTED'].includes(t.status)) {
-    await rpc('shop_order_release', { p_id: orderId, p_status: 'canceled', p_reason: `toss ${t.status}` });
-    await patchOrder(orderId, { canceled_at: new Date().toISOString() });   // 토스 상점관리자에서 직접 환불한 경우 등
-    await mailCustomer({ ...o, status: 'canceled' }, 'canceled', { was: o, expired: t.status === 'EXPIRED' });   // 사이트에서 취소했으면 이미 보냄 → 건너뜀
-  }
-  return new Response('ok');
-};
-
 Deno.serve(async (req) => {
   const url = new URL(req.url);
-  if (url.searchParams.get('hook') === 'toss') {
-    if (req.method !== 'POST') return new Response('ok');
-    try { return await handleHook(await req.json()); } catch (e) { console.error('hook', e); return new Response('ok'); }
+  if (url.searchParams.get('pg') === 'inicis') {
+    const r = url.searchParams.get('r');
+    if (r === 'noti') {
+      if (req.method !== 'POST') return new Response('method', { status: 405 });
+      try { return await handleNoti(req); } catch (e) { console.error('noti', e); return new Response('FAIL', { status: 500 }); }
+    }
+    if (r === 'std' || r === 'mob') {
+      const site = siteOf(url.searchParams.get('o'));
+      if (req.method !== 'POST' && r === 'std') return go(`${site}/checkout/`);
+      try { return await handleReturn(req, url, r); } catch (e) {
+        console.error('return', r, e);
+        return goFail(site, null, String(url.searchParams.get('oid') ?? '').slice(0, 64), 'server');
+      }
+    }
+    return new Response('not found', { status: 404 });
   }
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
   if (req.method !== 'POST') return json(req, 405, { error: 'method' });
   let b: Record<string, unknown>;
   try { b = await req.json(); } catch { return json(req, 400, { error: 'invalid' }); }
   try {
+    if (b.action === 'config') return json(req, READY ? 200 : 503, READY ? { ok: true, test: TEST, stdJs: INI.stdJs } : { error: 'setup' });   // 결제 화면을 열 때
     if (b.action === 'create') return await handleCreate(req, b);
-    if (b.action === 'confirm') return await handleConfirm(req, b);
+    if (b.action === 'summary') return await handleSummary(req, b);
     if (b.action === 'cancel') return await handleCancel(req, b);
     if (b.action === 'cancel_accept') return await handleCancelAccept(req, b);
     if (b.action === 'ship') return await handleShip(req, b);

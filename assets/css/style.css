@@ -381,7 +381,6 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .check input:checked + .check__box { background: var(--text); }
 .check input:checked + .check__box::after { content: ""; width: 9px; height: 5px; margin-top: -2px; border-left: 1.5px solid #fff; border-bottom: 1.5px solid #fff; transform: rotate(-45deg); }
 .check input:focus-visible + .check__box { outline: 1px solid var(--text); outline-offset: 3px; }
-.co__widget { min-height: 120px; }
 .co__sticky { position: sticky; top: calc(var(--gnb-h) + 24px); padding-top: 26px; border-top: 1px solid var(--text); }
 .co-items { margin: 0; padding: 0 0 20px; list-style: none; border-bottom: 1px solid var(--line); }
 .co-item { display: grid; grid-template-columns: 72px 1fr; gap: 16px; align-items: center; }
@@ -398,8 +397,21 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .co-sum .co-sum__total { align-items: baseline; margin-top: 10px; padding-top: 16px; border-top: 1px solid var(--line); }
 .co-sum__total dt { color: var(--text); }
 .co-sum__total dd { font-size: 20px; letter-spacing: .01em; }
-.co__agree { margin-bottom: 12px; }
 .co__err { margin: 0 0 12px; font-size: 13px; line-height: 1.6; color: #b3261e; }
+/* 결제 수단 고르기 (KG이니시스 · checkout.js) */
+.co-methods { display: flex; flex-wrap: wrap; gap: 8px; }
+.co-method { position: relative; cursor: pointer; }
+.co-method input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+.co-method span { display: inline-block; padding: 12px 18px; border: 1px solid var(--line); font-size: 14px; line-height: 1.4; transition: border-color .15s, background .15s, color .15s; }
+.co-method:hover span { border-color: var(--text); }
+.co-method input:checked + span { border-color: var(--text); background: var(--text); color: #fff; }
+.co-method input:focus-visible + span { outline: 1px solid var(--text); outline-offset: 3px; }
+.co__note { margin: 14px 0 0; font-size: 13px; line-height: 1.6; color: var(--mid); }
+.co__note + .co__note { margin-top: 6px; }
+.check.co__agree { display: flex; align-items: flex-start; margin: 4px 0 8px; font-size: 13px; line-height: 1.6; }
+.co__agree .check__box { flex: none; margin-top: 2px; }
+.co__links { margin: 0 0 14px 28px; font-size: 12px; color: var(--muted); }
+.co__links a { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 
 /* 주소 찾기 창 */
 .addr-layer { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(23, 23, 23, .45); }

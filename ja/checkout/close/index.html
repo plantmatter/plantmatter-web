@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>PLANT MATTER</title>
+</head>
+<body>
+  <!-- KG이니시스 PC 결제창의 '닫기' 주소(closeUrl). 고객이 결제창을 닫으면 이니시스가 결제창 안에서 이 페이지를 열고,
+       아래 이니시스 스크립트가 결제창을 닫습니다. 테스트 상점이면 결제 서버가 ?test=1 을 붙임 (shop-payment 의 payParams) -->
+  <script>
+    (function () {
+      var s = document.createElement('script');
+      s.src = 'https://' + (/[?&]test=1(&|$)/.test(location.search) ? 'stg' : '') + 'stdpay.inicis.com/stdjs/INIStdPay_close.js';
+      s.charset = 'UTF-8';
+      document.body.appendChild(s);
+    })();
+  </script>
+</body>
+</html>

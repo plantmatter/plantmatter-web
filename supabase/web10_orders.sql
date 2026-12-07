@@ -1,12 +1,12 @@
 -- PLANT MATTER — web10: 주문 (결제창 연결)
 -- 흐름: 주문 버튼 → Edge Function 'shop-payment' action=create (서버가 DB 가격으로 금액 계산 · 주문번호 발급 · pending 저장)
---       → 토스 결제창 → /checkout/success/ → action=confirm (재고 잡기 → 토스 승인 → paid / 실패면 재고 되돌림)
+--       → 결제창 → 결제 서버(재고 잡기 → 승인 → paid / 실패면 재고 되돌림) → /checkout/success/   (2026-12: 토스 → KG이니시스로 바꿈)
 -- ▸ 주문 표는 서버(Edge Function, 서버 키)만 쓰고, 회원은 자기 주문만 읽기, 관리자는 모두 읽기·상태 바꾸기
 -- ▸ 테스트 키(test_…)로 받은 주문은 test = true, 재고는 확인만 하고 줄이지 않음
 -- 여러 번 실행해도 안전합니다.
 
 create table if not exists public.shop_orders (
-  id          text primary key check (id ~ '^[A-Za-z0-9_-]{6,64}$'),   -- 토스 orderId 규칙
+  id          text primary key check (id ~ '^[A-Za-z0-9_-]{6,64}$'),   -- 주문번호 규칙 (PG 주문번호로 그대로 씀)
   user_id     uuid references auth.users (id) on delete set null,      -- 로그인한 회원 (비회원 주문이면 null)
   status      text not null default 'pending'
               check (status in ('pending', 'reserved', 'paid', 'waiting', 'shipped', 'failed', 'canceled')),
