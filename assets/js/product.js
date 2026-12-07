@@ -157,7 +157,7 @@
     else if (mark === 'white') cls = ' is-plain';
     else if (mark === 'grad') cls = '';
     else cls = ' is-tone';
-    if (!i && !p.collab) cls += ' is-main';   // 식물 대표 사진: 3:4 틀 (style.css .pd__img.is-main)
+    if (!i && p.category) cls += ' is-main';   // 식물 대표 사진: 3:4 틀 (style.css .pd__img.is-main) · 협업 · PRODUCT(BASE Series 등) 제품은 모두 1:1
     return `<figure class="pd__img${cls}"><img src="${esc(src)}" alt="${i ? '' : esc(name)}" width="750" height="1000"${i && lazy ? ' loading="lazy"' : ''}></figure>`;
   };
   const mediaHtml = (images, name) => {
@@ -168,7 +168,7 @@
         : '';
       return `<div class="pd__media">${images.map((src, i) => figureHtml(src, i, name, true)).join('')}${vdots}</div>`;
     }
-    return `<div class="pd__media is-slide${p.collab ? '' : ' is-tall'}" data-gal>
+    return `<div class="pd__media is-slide${p.category ? ' is-tall' : ''}" data-gal>
         <div class="pd-gal">
           <div class="pd-gal__track" data-gal-track tabindex="0" role="group" aria-roledescription="carousel" aria-label="${esc(t('galLabel', { n: images.length }))}">${images.map((src, i) => figureHtml(src, i, name, false)).join('')}</div>
           <div class="pd-gal__dots" role="group" aria-label="${esc(t('galPick'))}">${images.map((_, i) => `<button class="pd-dot${i ? '' : ' is-active'}" type="button" data-gal-bar="${i}" aria-label="${esc(t('galGo', { n: i + 1, total: images.length }))}" aria-current="${i ? 'false' : 'true'}"><span class="pd-dot__timer"></span></button>`).join('')}</div>
