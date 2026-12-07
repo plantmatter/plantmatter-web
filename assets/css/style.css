@@ -226,6 +226,7 @@ button, input, select { font: inherit; color: inherit; }
 .pd__img::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to bottom, rgba(23, 23, 23, 0) 68%, rgba(23, 23, 23, .055) 100%); }
 .pd__img img { width: 100%; height: 100%; object-fit: cover; }
 .pd__img.is-wide { aspect-ratio: 16 / 9; }   /* 가로 사진은 제 비율로 (product.js) */
+.pd__img.is-main { aspect-ratio: 3 / 4; }   /* 식물 대표 사진(첫 장)은 세로 3:4 · 가로는 1:1 사진과 같게 (사장님 지시 2026-12 · product.js) */
 .pd__img.is-tone::after { background: rgba(23, 23, 23, .055); }
 /* PC 사진 옆 세로 점 (product.js setupStackDots) — 사진 왼쪽 옆 · 화면(메뉴 아래) 가운데에 붙어 따라옴 · 회색 점은 검은 점보다 작게 */
 .pd-vdots { position: absolute; top: 24px; bottom: 24px; width: 24px; pointer-events: none;
@@ -242,6 +243,9 @@ button, input, select { font: inherit; color: inherit; }
 .pd-gal__track > .pd__img { flex: 0 0 100%; width: 100%; margin: 0; scroll-snap-align: start; scroll-snap-stop: always; }
 .pd__media.is-slide .pd__img.is-wide { aspect-ratio: 1 / 1; }
 .pd__media.is-slide .pd__img.is-wide img { object-fit: contain; }
+.pd__media.is-slide.is-tall .pd__img { aspect-ratio: 3 / 4; }   /* 식물: 넘길 때 높이가 안 바뀌게 모두 대표 사진의 3:4 틀 */
+.pd__media.is-slide.is-tall .pd__img:not(.is-main) { background: #fff; }
+.pd__media.is-slide.is-tall .pd__img:not(.is-main) img { object-fit: contain; }   /* 1:1 · 가로 사진은 잘리지 않고 가로 가득 · 위아래는 흰 배경 (사진 배경과 이어짐) */
 .pd__img.is-tone { background: #fff; }   /* 가로 사진 위아래 여백도 흰색 + 톤 = 같은 회색 */
 .pd-gal__dots { position: absolute; left: 50%; top: 14px; z-index: 2; display: flex; transform: translateX(-50%); mix-blend-mode: difference; }   /* 사진 위쪽 가운데 (아래는 잎·화분·손 · 모바일은 구매 버튼에 가림) · difference: 밝은 배경에선 어둡게 */
 .pd-dot { position: relative; width: 18px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
@@ -392,7 +396,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .co__sticky { position: sticky; top: calc(var(--gnb-h) + 24px); padding-top: 26px; border-top: 1px solid var(--text); }
 .co-items { margin: 0; padding: 0 0 20px; list-style: none; border-bottom: 1px solid var(--line); }
 .co-item { display: grid; grid-template-columns: 72px 1fr; gap: 16px; align-items: center; }
-.co-item__img { position: relative; display: block; aspect-ratio: 3 / 4; overflow: hidden; background: #f4f4f2; }
+.co-item__img { position: relative; display: block; aspect-ratio: 1 / 1; overflow: hidden; background: #f4f4f2; }   /* 결제 화면 주문 상품 사진은 1:1 (사장님 지시 2026-12) */
 .co-item__img::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to bottom, rgba(23, 23, 23, 0) 68%, rgba(23, 23, 23, .055) 100%); }
 .co-item__img img { width: 100%; height: 100%; object-fit: cover; }
 .co-item__name { display: block; font-size: 15px; line-height: 1.5; }

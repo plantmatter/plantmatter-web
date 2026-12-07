@@ -4,6 +4,8 @@
    내용은 assets/js/products.js 에서 읽습니다. 사진 여러 장은 products.js 에 images: ['…', '…'] 로 넣으면 차례로 보입니다.
    아래쪽 그라데이션은 첫 장(목록 썸네일과 같은 사진)에만 · 둘째 장부터는 그라데이션이 끝나는 회색 톤을 고르게(.is-tone) → 첫 장에서 이어지는 느낌
    가로 사진은 제 비율(16:9 등)로
+   사진 틀: 식물의 대표 사진(첫 장)은 세로 3:4 · 둘째 장부터는 1:1 — 3:4 틀은 1:1 틀과 같은 가로 (사장님 지시 2026-12)
+     협업 제품(collab)은 모두 1:1
    설명 문구는 desc: { ko: '…', en: '…', ja: '…' } 로 넣으면 가격 아래에 보입니다.
    같은 속(屬) 식물: 학명 첫 단어(예: Ficus)가 같은 PLANT 식물의 종마다 사진 한 칸씩 줄로 (탬버린즈 참고 · 지금 종은 테두리),
    같은 종의 여러 개체(#1 · #2 · #3)는 그 아래 '개체' 단추로 고름 (탬버린즈 사이즈 단추처럼)
@@ -138,7 +140,8 @@
 
   /* ---------- 사진 (첫 장 = 목록 썸네일 · 아래 그라데이션) ----------
      slide: 옆으로 넘기기 — 3초마다 저절로 (메인 화면처럼) · 사진 위 점: 지금 사진은 진하게 · 점을 누르면 그 사진 · 모바일은 밀어서 · 키보드 ← → · 트랙패드
-            모든 사진이 같은 세로 3:4 틀 · 가로 사진(16:9 등)은 가운데에 두고 위아래는 같은 회색 톤 (넘길 때 높이가 안 바뀜)
+            모든 사진이 같은 틀 (식물: 대표 사진에 맞춘 3:4 · 협업 제품: 1:1) — 1:1 · 가로 사진은 잘리지 않게 가로 가득 놓고
+            위아래는 흰 배경 (사진 배경도 흰색이라 이어져 보임) · 넘길 때 높이가 안 바뀜
      stack: 세로로 이어 붙이기 (가로 사진은 제 비율) */
   /* 사진 배경 처리 (둘째 장부터)
      · PC (stack, 세로로 이어 붙임): 모두 같은 회색 톤 — 사진끼리 경계 없이 이어지게
@@ -154,6 +157,7 @@
     else if (mark === 'white') cls = ' is-plain';
     else if (mark === 'grad') cls = '';
     else cls = ' is-tone';
+    if (!i && !p.collab) cls += ' is-main';   // 식물 대표 사진: 3:4 틀 (style.css .pd__img.is-main)
     return `<figure class="pd__img${cls}"><img src="${esc(src)}" alt="${i ? '' : esc(name)}" width="750" height="1000"${i && lazy ? ' loading="lazy"' : ''}></figure>`;
   };
   const mediaHtml = (images, name) => {
@@ -164,7 +168,7 @@
         : '';
       return `<div class="pd__media">${images.map((src, i) => figureHtml(src, i, name, true)).join('')}${vdots}</div>`;
     }
-    return `<div class="pd__media is-slide" data-gal>
+    return `<div class="pd__media is-slide${p.collab ? '' : ' is-tall'}" data-gal>
         <div class="pd-gal">
           <div class="pd-gal__track" data-gal-track tabindex="0" role="group" aria-roledescription="carousel" aria-label="${esc(t('galLabel', { n: images.length }))}">${images.map((src, i) => figureHtml(src, i, name, false)).join('')}</div>
           <div class="pd-gal__dots" role="group" aria-label="${esc(t('galPick'))}">${images.map((_, i) => `<button class="pd-dot${i ? '' : ' is-active'}" type="button" data-gal-bar="${i}" aria-label="${esc(t('galGo', { n: i + 1, total: images.length }))}" aria-current="${i ? 'false' : 'true'}"><span class="pd-dot__timer"></span></button>`).join('')}</div>
@@ -441,7 +445,7 @@
     if (canBuy) update();
     setupGallery();
     setupStackDots();
-    /* 가로 사진(예: 16:9): stack 이면 제 비율로, slide 면 3:4 틀 가운데에 (.pd__img.is-wide) */
+    /* 가로 사진(예: 16:9): stack 이면 제 비율로, slide 면 같은 틀 가운데에 (.pd__img.is-wide) */
     main.querySelectorAll('.pd__img img').forEach((img) => {
       const fit = () => { if (img.naturalWidth) img.parentElement.classList.toggle('is-wide', img.naturalWidth > img.naturalHeight * 1.05); };
       if (img.complete) fit(); else img.addEventListener('load', fit, { once: true });
