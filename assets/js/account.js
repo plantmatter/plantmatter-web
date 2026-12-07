@@ -378,6 +378,13 @@
         const va = o.status === 'waiting' && o.pay_info && o.pay_info.virtualAccount;
         return va ? `${esc(t('vaAccount'))}: ${esc(va.bank)} ${esc(va.accountNumber)}${va.dueDate ? ` · ${esc(t('vaDue'))} ${esc(when(va.dueDate))}` : ''}` : '';
       };
+      /* 배송 중 · 배송 완료: 택배사 · 송장번호 · [배송 조회] (supabase/web23 · 택배사 목록은 shop.js 의 COURIERS) */
+      const track = (o) => {
+        const S = window.PM_SHOP;
+        if (!S || !(o.status === 'shipped' || o.status === 'delivered') || !(o.courier || o.tracking_no)) return '';
+        const url = S.trackUrl(o.courier, o.tracking_no);
+        return `${esc(t('ordShipInfo'))}: ${esc(S.courierName(o.courier, PM.getLang()))}${o.tracking_no ? ` ${esc(o.tracking_no)}` : ''}${url ? ` · <a class="ord__track" href="${esc(url)}" target="_blank" rel="noopener">${esc(t('ordTrack'))}</a>` : ''}`;
+      };
       const prog = (o) => {
         const k = PROG.indexOf(o.status);
         return k < 0 ? '' : `<ol class="ord__prog">${PROG.map((st, i) => `<li class="${i < k ? 'is-done' : i === k ? 'is-now' : ''}">${esc(t(`ordSt_${st}`))}</li>`).join('')}</ol>`;
@@ -407,7 +414,7 @@
         ${rows.map((o) => {
           const items = itemsOf(o);
           const n = items.length;
-          const b = bank(o);
+          const b = bank(o) || track(o);
           return `<tbody class="ord-table__order">${items.map((x, i) => `<tr>
             ${i ? '' : `<td class="ord-table__date" rowspan="${n}"><b>${esc(ymd(o.created_at))}</b><span>${esc(o.id)}</span>${test(o)}</td>`}
             <td class="ord-table__item">${thumb(x)}${nameHtml(x)}</td>
@@ -420,7 +427,7 @@
 
       /* 모바일: 카드 — 위 날짜 · 주문번호 · 상태, 진행 막대, 상품, 결제 금액 */
       const cardHtml = (o) => {
-        const b = bank(o);
+        const b = bank(o) || track(o);
         return `<li class="ord">
           <div class="ord__head"><span class="ord__date">${esc(ymd(o.created_at))}</span><span class="ord__no">${esc(o.id)}</span>${test(o)}${stHtml(o)}${note(o)}</div>
           ${prog(o)}
@@ -541,7 +548,7 @@
         if (!c || !u) { ordMsg.textContent = t('ordLoadFail'); return; }
         try {
           const { data, error } = await c.from('shop_orders')
-            .select('id,status,test,amount,shipping,items,receipt_url,pay_info,created_at,confirmed_at,cancel_requested_at,cancel_rejected_at')
+            .select('id,status,test,amount,shipping,items,receipt_url,pay_info,created_at,confirmed_at,cancel_requested_at,cancel_rejected_at,courier,tracking_no')
             .eq('user_id', u.id).in('status', SHOWN)
             .order('created_at', { ascending: false }).limit(100);
           if (error) throw error;

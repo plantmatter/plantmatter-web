@@ -15,6 +15,11 @@
 //                    관리자 결제 확인 후 · 입금 끝난 가상계좌(환불 계좌 필요) → '취소 요청'만 저장 → 관리자가 수락해야 취소
 //                    배송 중 · 배송 완료 → 취소할 수 없음
 //   action=cancel_accept : 관리자가 취소 요청 수락 → 위와 같이 취소 (거부 · 결제 확인은 관리자 화면이 표에 바로 저장)
+//   action=ship    : 관리자 '발송 처리' — 택배사 · 송장번호 저장 → 배송 중(shipped) → 고객에게 발송 안내 메일 (supabase/web23_order_tracking.sql)
+//                    이미 발송한 주문이면 송장만 고침 (notify 면 고객에게 다시 알림)
+//
+// ▸ 고객 메일 (주문자 이메일로, 주문할 때 고른 언어 ko · en · ja): 주문 완료 · 입금 안내(가상계좌) · 입금 확인 · 발송 · 취소
+//   보낸 기록은 shop_orders.mail_log (같은 메일을 두 번 보내지 않음 · 실패하면 '<종류>_error' 에 이유)
 //
 // ▸ 비밀값은 코드에 넣지 않습니다. Supabase 대시보드 > Edge Functions > Secrets
 //     INICIS_MID      : 상점아이디 (없으면 이니시스 공용 테스트 상점 INIpayTest)
@@ -29,7 +34,7 @@
 
 const ORIGINS = ['https://plantmatter.kr', 'https://www.plantmatter.kr', 'https://m.plantmatter.kr'];
 const FROM = 'PLANT MATTER <noreply@plantmatter.kr>';
-const SHIPPING = { fee: 0, freeOver: null as number | null };   // shop.js 의 shippingFee · freeShippingOver 와 같게
+const SHIPPING = { fee: 4500, freeOver: 50000 as number | null };   // shop.js 의 shippingFee · freeShippingOver 와 같게
 const MAX_LINES = 20;
 const MAX_QTY = 99;
 const CREATE_PER_HOUR = 30;   // 같은 곳(IP)에서 1시간에 만들 수 있는 주문 수
@@ -39,6 +44,28 @@ const FN_URL = 'https://qssrtzvipwvxcfszxomo.supabase.co/functions/v1/shop-payme
 const SITES: Record<string, string> = { pc: 'https://plantmatter.kr', m: 'https://m.plantmatter.kr' };   // 결제가 끝나면 돌아갈 사이트
 const IDC = new Set(['fc', 'ks', 'stg']);   // 이니시스 IDC 센터 코드 (승인 주소 https://{P_IDCNAME}paypro.inicis.com)
 const NOTI_IPS = new Set(['203.238.37.15', '183.109.71.153']);   // 이니시스 노티 서버 (manual.inicis.com/pay/etc-noti.html)
+/* 고객 메일 아래 사업자 정보 · 답장 받을 주소 — 사이트 assets/js/layout.js 의 BIZ 와 같게 */
+const BIZ = {
+  name: '플랜트매터 (PLANT MATTER)', ceo: '이성범', bizNo: '740-10-03079', mailOrderNo: '제2026-성남분당B-1177호',
+  addr: '경기도 성남시 분당구 수내로 181, 305동 1702호 (분당동, 샛별마을)', phone: '010-8746-3917', hours: '평일 10:00 - 18:00',
+  email: 'plantmatter.biz@gmail.com',
+};
+/* 택배사 — 사이트 assets/js/shop.js 의 COURIERS 와 같게. url 의 {no} 자리에 송장번호 (url 이 없으면 배송 조회 링크 없음) */
+const COURIERS: Record<string, { ko: string; en: string; ja: string; url: string }> = {
+  cj: { ko: 'CJ대한통운', en: 'CJ Logistics', ja: 'CJ大韓通運', url: 'https://trace.cjlogistics.com/next/tracking.html?wblNo={no}' },
+  epost: { ko: '우체국택배', en: 'Korea Post', ja: '韓国郵便', url: 'https://service.epost.go.kr/trace.RetrieveDomRigiTraceList.comm?sid1={no}' },
+  hanjin: { ko: '한진택배', en: 'Hanjin Express', ja: '韓進宅配', url: 'https://www.hanjin.com/kor/CMS/DeliveryMgr/WaybillResult.do?mCode=MN038&schLang=KR&wblnumText2={no}' },
+  lotte: { ko: '롯데택배', en: 'Lotte Global Logistics', ja: 'ロッテ宅配', url: 'https://www.lotteglogis.com/home/reservation/tracking/linkView?InvNo={no}' },
+  logen: { ko: '로젠택배', en: 'Logen', ja: 'ロジェン宅配', url: 'https://www.ilogen.com/web/personal/trace/{no}' },
+  kdexp: { ko: '경동택배', en: 'Kyungdong Express', ja: '慶東宅配', url: 'https://kdexp.com/service/delivery/etc/delivery.do?barcode={no}' },
+  direct: { ko: '직접 배송', en: 'Direct delivery', ja: '直接配送', url: '' },
+  etc: { ko: '기타 택배', en: 'Other courier', ja: 'その他の宅配', url: '' },
+};
+const TRACK_RE = /^[A-Za-z0-9-]{4,40}$/;
+const trackUrl = (courier: string, no: string) => {
+  const c = COURIERS[courier];
+  return c && c.url && no ? c.url.replace('{no}', encodeURIComponent(no)) : '';
+};
 
 const URL_BASE = Deno.env.get('SUPABASE_URL') ?? '';
 const SERVER_KEY = (() => {
@@ -224,11 +251,15 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
 
 /* 입금 기한이 지난 가상계좌 주문 → 취소 · 재고 되돌림 (주문을 만들 때마다 한 번씩 확인) */
 const releaseExpired = async () => {
-  const r = await api(`/rest/v1/shop_orders?select=id&status=eq.waiting&pay_info->virtualAccount->>dueDate=lt.${new Date(Date.now() - 3600e3).toISOString()}&limit=20`);
+  const r = await api(`/rest/v1/shop_orders?select=*&status=eq.waiting&pay_info->virtualAccount->>dueDate=lt.${new Date(Date.now() - 3600e3).toISOString()}&limit=20`);
   if (!r.ok) return;
-  for (const o of await r.json()) {
-    await rpc('shop_order_release', { p_id: o.id, p_status: 'canceled', p_reason: 'vbank expired' });
+  for (const row of await r.json()) {
+    const o = await getOrder(row.id);   // 그 사이 입금되었으면 건너뜀
+    if (!o || o.status !== 'waiting') continue;
+    const rr = await rpc('shop_order_release', { p_id: o.id, p_status: 'canceled', p_reason: 'vbank expired' });
+    if (!rr.ok) { console.error('expired release', o.id, rr.status); continue; }
     await patchOrder(o.id, { canceled_at: new Date().toISOString() });
+    await mailCustomer({ ...o, status: 'canceled' }, 'canceled', { was: o, expired: true });   // 고객: 기한이 지나 자동 취소
   }
 };
 
@@ -275,6 +306,182 @@ const notify = async (o: Record<string, any>, headline: string, tag?: string) =>
     });
     return r.ok ? '' : `resend ${r.status}: ${(await r.text()).slice(0, 300)}`;
   } catch (e) { return `resend: ${String(e).slice(0, 300)}`; }
+};
+
+/* ---------- 고객 메일 ----------
+   kind: paid 주문 완료 · waiting 입금 안내 · deposit 입금 확인 · shipped 발송 · canceled 취소
+   언어는 주문할 때의 사이트 언어 (o.lang). 같은 종류는 한 번만 (mail_log · force 면 다시 보냄) */
+type MailKind = 'paid' | 'waiting' | 'deposit' | 'shipped' | 'canceled';
+type Lang = 'ko' | 'en' | 'ja';
+const M: Record<Lang, Record<string, string>> = {
+  ko: {
+    test: '[테스트] ',
+    paid_t: '주문이 완료되었습니다', paid_l: '{name}님, PLANT MATTER에서 주문해 주셔서 감사합니다. 결제가 완료되었습니다. 상품을 보내면 송장번호와 함께 다시 알려 드리겠습니다.',
+    waiting_t: '입금을 기다리고 있습니다', waiting_l: '{name}님, 주문해 주셔서 감사합니다. 아래 계좌로 기한 안에 입금해 주시면 주문이 완료됩니다. 기한이 지나면 주문은 자동으로 취소됩니다.',
+    deposit_t: '입금이 확인되었습니다', deposit_l: '{name}님, 입금이 확인되어 결제가 완료되었습니다. 상품을 보내면 송장번호와 함께 다시 알려 드리겠습니다.',
+    shipped_t: '상품을 보냈습니다', shipped_l: '{name}님, 주문하신 상품을 보냈습니다. 아래 송장번호로 배송 상황을 확인하실 수 있습니다.',
+    shipped_l_direct: '{name}님, 주문하신 상품을 보냈습니다.',
+    shipped_t_edit: '송장번호가 바뀌었습니다', shipped_l_edit: '{name}님, 보내 드린 상품의 송장번호가 바뀌었습니다. 아래 송장번호로 배송 상황을 확인해 주세요.',
+    canceled_t: '주문이 취소되었습니다',
+    canceled_l: '{name}님, 주문이 취소되어 결제도 취소(환불)되었습니다. 카드사 · 결제사에 따라 환불이 반영되기까지 며칠 걸릴 수 있습니다.',
+    canceled_l_unpaid: '{name}님, 주문이 취소되었습니다. 입금 전이라 결제된 금액은 없습니다.',
+    canceled_l_expired: '{name}님, 입금 기한이 지나 주문이 자동으로 취소되었습니다. 다시 주문하시려면 사이트에서 새로 주문해 주세요.',
+    canceled_l_manual: '{name}님, 주문이 취소되었습니다. 입금하신 금액은 확인 후 따로 연락드려 환불해 드리겠습니다.',
+    orderId: '주문번호', date: '주문 일시', items: '상품', shipFee: '배송비', free: '무료', total: '결제 금액', method: '결제 수단',
+    vaBank: '입금 계좌', vaHolder: '예금주', vaDue: '입금 기한', courier: '택배사', trackNo: '송장번호', recv: '받는 분', addr: '배송지', memo: '배송 메모',
+    reason: '취소 사유', btnTrack: '배송 조회', btnOrders: '주문 내역 보기', btnReceipt: '영수증 보기',
+    contact: '문의', bizNo: '사업자등록번호', ceo: '대표자', mailOrder: '통신판매업신고',
+    auto: '이 메일은 주문 안내를 위해 보내 드렸습니다. 답장하시면 PLANT MATTER로 전달됩니다.',
+  },
+  en: {
+    test: '[TEST] ',
+    paid_t: 'Thank you for your order', paid_l: 'Dear {name}, thank you for ordering from PLANT MATTER. Your payment is complete. We will email you again with the tracking number when your order ships.',
+    waiting_t: 'Awaiting your bank transfer', waiting_l: 'Dear {name}, thank you for your order. Please transfer the amount to the account below before the due date to complete your order. Unpaid orders are canceled automatically after the due date.',
+    deposit_t: 'Payment received', deposit_l: 'Dear {name}, we have received your transfer and your payment is complete. We will email you again with the tracking number when your order ships.',
+    shipped_t: 'Your order has shipped', shipped_l: 'Dear {name}, your order is on its way. You can follow the delivery with the tracking number below.',
+    shipped_l_direct: 'Dear {name}, your order is on its way.',
+    shipped_t_edit: 'Tracking number updated', shipped_l_edit: 'Dear {name}, the tracking number for your shipment has changed. Please use the number below.',
+    canceled_t: 'Your order has been canceled',
+    canceled_l: 'Dear {name}, your order has been canceled and your payment refunded. It may take a few days for the refund to appear, depending on your card or payment provider.',
+    canceled_l_unpaid: 'Dear {name}, your order has been canceled. No payment was made, as the transfer had not been received.',
+    canceled_l_expired: 'Dear {name}, your order was canceled automatically because the transfer due date passed. Please place a new order on our site if you would still like it.',
+    canceled_l_manual: 'Dear {name}, your order has been canceled. We will contact you to refund your transfer.',
+    orderId: 'Order number', date: 'Order date', items: 'Items', shipFee: 'Shipping', free: 'Free', total: 'Total', method: 'Payment method',
+    vaBank: 'Bank account', vaHolder: 'Account holder', vaDue: 'Due date', courier: 'Courier', trackNo: 'Tracking number', recv: 'Recipient', addr: 'Address', memo: 'Delivery note',
+    reason: 'Reason', btnTrack: 'Track delivery', btnOrders: 'View my orders', btnReceipt: 'View receipt',
+    contact: 'Contact', bizNo: 'Business registration no.', ceo: 'CEO', mailOrder: 'Mail-order business no.',
+    auto: 'This email was sent about your order. Replies go to PLANT MATTER.',
+  },
+  ja: {
+    test: '[テスト] ',
+    paid_t: 'ご注文ありがとうございます', paid_l: '{name}様、PLANT MATTERでご注文いただきありがとうございます。お支払いが完了しました。発送しましたら、送り状番号とあわせて改めてお知らせします。',
+    waiting_t: 'ご入金をお待ちしております', waiting_l: '{name}様、ご注文ありがとうございます。下記の口座に期限までにお振り込みいただくと、ご注文が確定します。期限を過ぎるとご注文は自動的にキャンセルされます。',
+    deposit_t: 'ご入金を確認しました', deposit_l: '{name}様、ご入金を確認し、お支払いが完了しました。発送しましたら、送り状番号とあわせて改めてお知らせします。',
+    shipped_t: '商品を発送しました', shipped_l: '{name}様、ご注文の商品を発送しました。下記の送り状番号で配送状況をご確認いただけます。',
+    shipped_l_direct: '{name}様、ご注文の商品を発送しました。',
+    shipped_t_edit: '送り状番号が変更されました', shipped_l_edit: '{name}様、発送した商品の送り状番号が変更されました。下記の番号でご確認ください。',
+    canceled_t: 'ご注文がキャンセルされました',
+    canceled_l: '{name}様、ご注文がキャンセルされ、お支払いも取り消し(返金)されました。カード会社・決済会社によって、反映まで数日かかる場合があります。',
+    canceled_l_unpaid: '{name}様、ご注文がキャンセルされました。ご入金前のため、お支払いは発生していません。',
+    canceled_l_expired: '{name}様、お振り込み期限を過ぎたため、ご注文は自動的にキャンセルされました。改めてサイトからご注文ください。',
+    canceled_l_manual: '{name}様、ご注文がキャンセルされました。お振り込みいただいた金額は、確認のうえ別途ご連絡して返金いたします。',
+    orderId: '注文番号', date: '注文日時', items: '商品', shipFee: '送料', free: '無料', total: 'お支払い金額', method: 'お支払い方法',
+    vaBank: '振込口座', vaHolder: '口座名義', vaDue: '振込期限', courier: '配送業者', trackNo: '送り状番号', recv: 'お届け先', addr: '住所', memo: '配送メモ',
+    reason: 'キャンセル理由', btnTrack: '配送状況を確認', btnOrders: '注文履歴を見る', btnReceipt: '領収書を見る',
+    contact: 'お問い合わせ', bizNo: '事業者登録番号', ceo: '代表者', mailOrder: '通信販売業届出番号',
+    auto: 'このメールはご注文のご案内としてお送りしています。ご返信はPLANT MATTERに届きます。',
+  },
+};
+const telFmt = (v: unknown) => {
+  const d = digits(v);
+  if (d.length === 11) return d.replace(/(\d{3})(\d{4})(\d{4})/, '$1-$2-$3');
+  if (d.length === 10) return d.startsWith('02') ? d.replace(/(\d{2})(\d{4})(\d{4})/, '$1-$2-$3') : d.replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3');
+  if (d.length === 9 && d.startsWith('02')) return d.replace(/(\d{2})(\d{3})(\d{4})/, '$1-$2-$3');
+  return d;
+};
+const langOf = (o: Record<string, any>): Lang => (o.lang === 'en' || o.lang === 'ja' ? o.lang : 'ko');
+const when = (iso: string | null | undefined, lang: Lang) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const loc = { ko: 'ko-KR', en: 'en-US', ja: 'ja-JP' }[lang];
+  return d.toLocaleString(loc, { timeZone: 'Asia/Seoul', dateStyle: 'long', timeStyle: 'short' }) + (lang === 'ko' ? '' : ' (KST)');
+};
+/* 상품 이름을 메일 언어로 (주문에는 한국어 이름만 있음 · 못 읽으면 한국어 그대로) */
+const itemNames = async (o: Record<string, any>, lang: Lang) => {
+  const ids = (o.items ?? []).map((i: any) => String(i.id)).filter((id: string) => ID_RE.test(id));
+  const out = new Map<string, string>();
+  if (lang === 'ko' || !ids.length) return out;
+  try {
+    const r = await api(`/rest/v1/shop_products?select=id,name&id=in.(${ids.map(encodeURIComponent).join(',')})`);
+    if (r.ok) for (const p of await r.json()) { const n = p?.name?.[lang]; if (n) out.set(p.id, String(n)); }
+  } catch { /* 한국어 그대로 */ }
+  return out;
+};
+const mailMark = async (id: string, key: string, val: string, onlyNew: boolean) => {
+  const r = await rpc('shop_order_mail_mark', { p_id: id, p_key: key, p_val: val, p_only_new: onlyNew });
+  if (!r.ok) { console.error('mail_mark', r.status, await r.text()); return false; }
+  return (await r.json()) === true;
+};
+
+/* opts.was: 취소 직전 주문 (입금 전 · 기한 지남 · 입금된 가상계좌 환불 안내를 고르려고) · opts.expired · opts.edit (송장만 고침) */
+const mailCustomer = async (o: Record<string, any>, kind: MailKind,
+  opts: { force?: boolean; was?: Record<string, any>; expired?: boolean; edit?: boolean } = {}) => {
+  const resend = Deno.env.get('RESEND_API_KEY') ?? '';
+  const to = String(o.buyer?.email ?? '').trim();
+  if (!resend || !EMAIL_RE.test(to)) return 'none';
+  if (!(await mailMark(o.id, kind, new Date().toISOString(), !opts.force))) return 'skipped';   // 이미 보냄 (또는 기록 실패)
+  const lang = langOf(o);
+  const L = M[lang];
+  const name = String(o.buyer?.name ?? '').trim() || (lang === 'ko' ? '고객' : lang === 'ja' ? 'お客' : 'customer');
+  const fill = (s: string) => s.replace('{name}', name);
+  const was = opts.was ?? o;
+  let lead: string;
+  let title = L[`${kind}_t`];
+  if (kind === 'shipped') {
+    lead = opts.edit ? L.shipped_l_edit : (o.tracking_no ? L.shipped_l : L.shipped_l_direct);
+    if (opts.edit) title = L.shipped_t_edit;
+  } else if (kind === 'canceled') {
+    lead = opts.expired ? L.canceled_l_expired : was.status === 'waiting' ? L.canceled_l_unpaid : vaPaid(was) ? L.canceled_l_manual : L.canceled_l;
+  } else lead = L[`${kind}_l`];
+  lead = fill(lead);
+
+  const names = await itemNames(o, lang);
+  const va = o.pay_info?.virtualAccount;
+  const courier = COURIERS[o.courier as string];
+  const track = kind === 'shipped' ? trackUrl(o.courier, o.tracking_no ?? '') : '';
+  const rows: [string, string][] = [
+    [L.orderId, o.id],
+    [L.date, when(o.created_at, lang)],
+    [L.items, (o.items ?? []).map((i: any) => `${names.get(i.id) ?? i.name} × ${i.qty}   ${won(i.price * i.qty)}`).join('\n')],
+    ...(o.shipping != null && o.subtotal != null ? [[L.shipFee, o.shipping ? won(o.shipping) : L.free] as [string, string]] : []),
+    [L.total, won(o.amount)],
+    ...(o.method && kind !== 'waiting' ? [[L.method, o.method] as [string, string]] : []),
+    ...(kind === 'waiting' && va ? [
+      [L.vaBank, `${va.bank} ${va.accountNumber}`] as [string, string],
+      ...(va.holder ? [[L.vaHolder, va.holder] as [string, string]] : []),
+      [L.vaDue, when(va.dueDate, lang)] as [string, string],
+    ] : []),
+    ...(kind === 'shipped' && courier ? [[L.courier, courier[lang]] as [string, string]] : []),
+    ...(kind === 'shipped' && o.tracking_no ? [[L.trackNo, o.tracking_no] as [string, string]] : []),
+    ...(kind === 'canceled' && o.cancel_reason ? [[L.reason, o.cancel_reason] as [string, string]] : []),
+    [L.recv, `${o.ship?.name ?? ''} · ${telFmt(o.ship?.phone)}`],
+    [L.addr, `(${o.ship?.zip ?? ''}) ${o.ship?.addr ?? ''} ${o.ship?.addr2 ?? ''}`.trim()],
+    ...(o.ship?.memo && kind !== 'canceled' ? [[L.memo, o.ship.memo] as [string, string]] : []),
+  ];
+  const prefix = lang === 'ja' ? '/ja' : '';
+  const buttons: [string, string][] = [
+    ...(track ? [[L.btnTrack, track] as [string, string]] : []),
+    ...(o.user_id && kind !== 'canceled' ? [[L.btnOrders, `${SITES.pc}${prefix}/account/#orders`] as [string, string]] : []),
+    ...(o.receipt_url && ['paid', 'deposit'].includes(kind) ? [[L.btnReceipt, String(o.receipt_url)] as [string, string]] : []),
+  ];
+  const font = "-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Hiragino Sans',sans-serif";
+  const html = `<div style="background:#ffffff;padding:32px 16px;font-family:${font};color:#171717;font-size:14px;line-height:1.7">
+<div style="max-width:560px;margin:0 auto">
+<p style="margin:0 0 28px;font-size:15px;font-weight:700;letter-spacing:.18em">PLANT MATTER</p>
+<p style="margin:0 0 12px;font-size:20px;font-weight:700">${o.test ? esc(L.test) : ''}${esc(title)}</p>
+<p style="margin:0 0 24px;color:#444">${esc(lead)}</p>
+<table role="presentation" style="border-collapse:collapse;width:100%">${rows.map(([k, v]) =>
+    `<tr><th style="text-align:left;vertical-align:top;width:110px;padding:10px 12px 10px 0;border-top:1px solid #e8e8e8;color:#777;font-weight:400;font-size:13px">${esc(k)}</th><td style="padding:10px 0;border-top:1px solid #e8e8e8;white-space:pre-wrap">${esc(v)}</td></tr>`).join('')}
+<tr><td colspan="2" style="border-top:1px solid #e8e8e8;font-size:0;line-height:0">&nbsp;</td></tr></table>
+${buttons.length ? `<p style="margin:24px 0 0">${buttons.map(([label, href]) =>
+    `<a href="${esc(href)}" style="display:inline-block;margin:0 8px 8px 0;padding:11px 20px;border:1px solid #171717;color:#171717;text-decoration:none;font-size:13px">${esc(label)}</a>`).join('')}</p>` : ''}
+<p style="margin:32px 0 0;color:#777;font-size:12px">${esc(L.contact)}: <a href="mailto:${esc(BIZ.email)}" style="color:#777">${esc(BIZ.email)}</a> · ${esc(BIZ.phone)} (${esc(lang === 'ko' ? BIZ.hours : 'Mon–Fri 10:00–18:00 KST')})<br>${esc(L.auto)}</p>
+<p style="margin:16px 0 0;padding-top:16px;border-top:1px solid #e8e8e8;color:#999;font-size:11px;line-height:1.6">${esc(BIZ.name)} | ${esc(L.ceo)} ${esc(BIZ.ceo)} | ${esc(L.bizNo)} ${esc(BIZ.bizNo)} | ${esc(L.mailOrder)} ${esc(BIZ.mailOrderNo)}<br>${esc(BIZ.addr)}</p>
+</div></div>`;
+  const textBody = [`${o.test ? L.test : ''}${title}`, '', lead, '', ...rows.map(([k, v]) => `${k}: ${v}`), '',
+    ...buttons.map(([label, href]) => `${label}: ${href}`), '', `${L.contact}: ${BIZ.email} · ${BIZ.phone}`].join('\n');
+  const subject = `${o.test ? L.test : ''}[PLANT MATTER] ${title} (${o.id})`;
+  let err = '';
+  try {
+    const r = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${resend}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: FROM, to: [to], reply_to: BIZ.email, subject: subject.slice(0, 150), html, text: textBody }),
+    });
+    if (!r.ok) err = `resend ${r.status}: ${(await r.text()).slice(0, 250)}`;
+  } catch (e) { err = `resend: ${String(e).slice(0, 250)}`; }
+  if (err) { console.error('customer mail', o.id, kind, err); await mailMark(o.id, `${kind}_error`, err, false); return 'failed'; }
+  return 'sent';
 };
 
 /* ---------- 이니시스 인증 결과 (P_NEXT_URL) → 승인 ---------- */
@@ -375,7 +582,10 @@ const handleNext = async (req: Request) => {
     return fail('server');
   }
   const saved = { ...o, ...upd };
-  const mailErr = await notify(saved, saved.status === 'waiting' ? '가상계좌 주문이 들어왔습니다. 입금되면 다시 알려 드립니다.' : '새 주문이 결제되었습니다.');
+  const [mailErr] = await Promise.all([
+    notify(saved, saved.status === 'waiting' ? '가상계좌 주문이 들어왔습니다. 입금되면 다시 알려 드립니다.' : '새 주문이 결제되었습니다.'),
+    mailCustomer(saved, saved.status === 'waiting' ? 'waiting' : 'paid'),   // 고객: 주문 완료 · 입금 안내
+  ]);
   if (mailErr) { console.error(mailErr); await patchOrder(oid, { email_error: mailErr }); }
   return redirect(`${base}/checkout/success/?orderId=${enc(oid)}`);
 };
@@ -393,9 +603,13 @@ const handleNoti = async (req: Request) => {
   const o = await getOrder(oid);
   if (!o) return new Response('OK');
   if (o.status === 'waiting' && Number(p.get('P_AMT')) === o.amount) {
-    const r = await patchOrder(oid, { status: 'paid', approved_at: new Date().toISOString() });
+    const r = await patchOrder(oid, { status: 'paid', approved_at: new Date().toISOString() });   // 같은 통보가 두 번 와도 입금 확인 메일은 한 번 (mail_log)
     if (!r.ok) return new Response('FAIL', { status: 500 });   // 이니시스가 다시 보냄
-    await notify({ ...o, status: 'paid' }, '가상계좌 입금이 확인되었습니다. 발송을 준비해 주세요.');
+    const paid = { ...o, status: 'paid', approved_at: new Date().toISOString() };
+    await Promise.all([
+      notify(paid, '가상계좌 입금이 확인되었습니다. 발송을 준비해 주세요.'),
+      mailCustomer(paid, 'deposit'),   // 고객: 입금 확인
+    ]);
   } else if (o.status === 'canceled' || o.status === 'failed') {
     await notify(o, `취소된 주문에 가상계좌 입금(${won(Number(p.get('P_AMT')))})이 들어왔습니다. 이니시스 가맹점관리자에서 환불해 주세요.`, '확인 필요');
   }
@@ -489,7 +703,7 @@ const handleCancel = async (req: Request, b: Record<string, unknown>) => {
 
   if (mode === 'request') {
     const mailErr = await notify(cur, '고객이 주문 취소를 요청했습니다. 관리자 페이지 › 주문에서 수락하거나 거부해 주세요.'
-      + (vaPaid(cur) ? ' (가상계좌 입금 주문 — 환불 계좌를 받아 토스페이먼츠 상점관리자에서 환불해 주세요)' : ''), '취소 요청');
+      + (vaPaid(cur) ? ' (가상계좌 입금 주문 — 환불 계좌를 받아 이니시스 가맹점관리자에서 환불해 주세요)' : ''), '취소 요청');
     if (mailErr) console.error(mailErr);
     return json(req, 200, { ok: true, result: 'requested' });
   }
@@ -499,7 +713,10 @@ const handleCancel = async (req: Request, b: Record<string, unknown>) => {
     console.error('cancel', orderId, JSON.stringify(r));
     return json(req, 502, r);
   }
-  const mailErr = await notify({ ...cur, status: 'canceled' }, '고객이 주문을 취소했습니다. 결제가 취소(환불)되고 재고가 되돌아갔습니다.', '주문 취소');
+  const [mailErr] = await Promise.all([
+    notify({ ...cur, status: 'canceled' }, '고객이 주문을 취소했습니다. 결제가 취소(환불)되고 재고가 되돌아갔습니다.', '주문 취소'),
+    mailCustomer({ ...cur, status: 'canceled' }, 'canceled', { was: cur }),
+  ]);
   if (mailErr) console.error(mailErr);
   return json(req, 200, { ok: true, result: 'canceled' });
 };
@@ -518,7 +735,56 @@ const handleCancelAccept = async (req: Request, b: Record<string, unknown>) => {
   const manual = vaPaid(o);
   const r = await cancelNow(o, o.cancel_reason || '고객 요청', manual);
   if (r.error) { console.error('cancel_accept', orderId, JSON.stringify(r)); return json(req, 502, r); }
+  await mailCustomer({ ...o, status: 'canceled' }, 'canceled', { was: o });
   return json(req, 200, { ok: true, result: 'canceled', manualRefund: manual });
+};
+
+/* ---------- 관리자: 발송 처리 · 송장 고치기 ----------
+   결제 완료(paid) → 택배사 · 송장번호 저장 + 배송 중(shipped) + 고객에게 발송 안내 메일
+   배송 중 · 배송 완료 → 택배사 · 송장번호만 고침 (notify 면 고객에게 바뀐 송장으로 다시 알림)
+   취소 요청이 걸린 주문은 발송하지 않음 (먼저 수락하거나 거부) */
+const handleShip = async (req: Request, b: Record<string, unknown>) => {
+  const orderId = String(b.orderId ?? '');
+  const courier = String(b.courier ?? '');
+  const no = String(b.trackingNo ?? '').replace(/\s+/g, '');
+  if (!ORDER_RE.test(orderId)) return json(req, 400, { error: 'invalid' });
+  const bad: string[] = [];
+  if (!COURIERS[courier]) bad.push('courier');
+  if (no ? !TRACK_RE.test(no) : courier !== 'direct') bad.push('trackingNo');   // 직접 배송만 송장 없이
+  if (bad.length) return json(req, 400, { error: 'invalid', fields: bad });
+  const uid = await userIdOf(req);
+  if (!uid || !(await isAdmin(uid))) return json(req, 403, { error: 'forbidden' });
+  const o = await getOrder(orderId);
+  if (!o) return json(req, 404, { error: 'not_found' });
+  const now = new Date().toISOString();
+  let cond: string;
+  let data: Record<string, unknown>;
+  let edit = false;
+  if (o.status === 'paid') {
+    if (o.cancel_requested_at) return json(req, 409, { error: 'cancel_requested' });
+    cond = `status=eq.paid&cancel_requested_at=is.null`;
+    data = { status: 'shipped', courier, tracking_no: no || null, shipped_at: now, confirmed_at: o.confirmed_at ?? now };
+  } else if (o.status === 'shipped' || o.status === 'delivered') {
+    edit = true;
+    cond = `status=in.(shipped,delivered)`;
+    data = { courier, tracking_no: no || null, shipped_at: o.shipped_at ?? now };
+  } else {
+    return json(req, 409, { error: 'state', status: o.status });
+  }
+  const r = await api(`/rest/v1/shop_orders?id=eq.${encodeURIComponent(orderId)}&${cond}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
+    body: JSON.stringify({ ...data, updated_at: now }),
+  });
+  const rows = r.ok ? await r.json() : [];
+  if (!r.ok) console.error('ship', r.status, JSON.stringify(rows).slice(0, 300));
+  if (!rows.length) return json(req, 409, { error: 'state' });   // 그 사이 상태가 바뀜 → 다시 읽게
+  const cur = rows[0];
+  const changed = o.courier !== courier || (o.tracking_no ?? '') !== no;
+  const sentBefore = !!o.mail_log?.shipped;   // '발송 전으로 되돌리기' 뒤 다시 발송: 송장이 바뀌었을 때만 다시 알림
+  const mail = !edit && !sentBefore ? await mailCustomer(cur, 'shipped')
+    : changed && (b.notify === true || !edit) ? await mailCustomer(cur, 'shipped', { force: true, edit: true }) : 'none';
+  return json(req, 200, { ok: true, status: cur.status, courier: cur.courier, trackingNo: cur.tracking_no, mail });
 };
 
 
@@ -541,6 +807,7 @@ Deno.serve(async (req) => {
     if (b.action === 'status') return await handleStatus(req, b);
     if (b.action === 'cancel') return await handleCancel(req, b);
     if (b.action === 'cancel_accept') return await handleCancelAccept(req, b);
+    if (b.action === 'ship') return await handleShip(req, b);
     return json(req, 400, { error: 'invalid' });
   } catch (e) {
     console.error(e);

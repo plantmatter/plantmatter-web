@@ -543,8 +543,39 @@
   /* ---------- 주문 (shop_orders — 결제 서버 'shop-payment' 가 저장) ----------
      취소 (네이버 주문처럼 · supabase/web22): '결제 확인'(발주 확인)을 누르기 전에는 고객이 마이페이지에서 바로 취소할 수 있고,
      누른 뒤에는 고객이 '취소 요청'만 보냄 → 여기서 수락(결제 서버가 이니시스 결제 취소 · 재고 되돌림) 또는 거부(그대로 발송)
-     취소 요청이 걸린 주문은 발송 처리하지 않음 (수락 · 거부 먼저) · 배송 중 · 배송 완료는 취소할 수 없음 */
+     취소 요청이 걸린 주문은 발송 처리하지 않음 (수락 · 거부 먼저) · 배송 중 · 배송 완료는 취소할 수 없음
+     발송 처리 (supabase/web23): 택배사 · 송장번호를 넣으면 결제 서버(action=ship)가 배송 중으로 바꾸고 고객에게 발송 안내 메일
+     고객 메일 기록(mail_log): 주문 완료 · 입금 안내 · 입금 확인 · 발송 안내 · 취소 안내 — 실패하면 빨간 글씨로 이유 */
   const ordersEl = $('[data-adm-orders]');
+  const MAIL_KIND = { paid: '주문 완료', waiting: '입금 안내', deposit: '입금 확인', shipped: '발송 안내', canceled: '취소 안내' };
+  const COURIER_KEY = 'pm-adm-courier';   // 마지막으로 고른 택배사 (다음 발송 때 미리 골라 둠)
+  const mailLogHtml = (log) => {
+    if (!log || typeof log !== 'object') return '';
+    const sent = Object.keys(MAIL_KIND).filter((k) => log[k] && !log[`${k}_error`]).map((k) => MAIL_KIND[k]);
+    const bad = Object.keys(MAIL_KIND).filter((k) => log[`${k}_error`]).map((k) => `<span class="adm-card__warn">${esc(MAIL_KIND[k])} 실패 — ${esc(log[`${k}_error`])}</span>`);
+    if (!sent.length && !bad.length) return '';
+    return `<div><dt>고객 메일</dt><dd class="adm-card__msg">${sent.length ? esc(sent.join(' · ')) : ''}${sent.length && bad.length ? '\n' : ''}${bad.join('\n')}</dd></div>`;
+  };
+  const trackingHtml = (o) => {
+    if (!o.courier && !o.tracking_no) return '';
+    const S = window.PM_SHOP;
+    const url = S.trackUrl(o.courier, o.tracking_no);
+    return `<div><dt>배송</dt><dd>${esc(S.courierName(o.courier, 'ko') || o.courier || '')}${o.tracking_no ? ` ${esc(o.tracking_no)}` : ''}${url ? ` · <a href="${esc(url)}" target="_blank" rel="noopener">배송 조회</a>` : ''}${o.shipped_at ? ` <span class="adm-card__sub">(${esc(when(o.shipped_at))} 발송)</span>` : ''}</dd></div>`;
+  };
+  /* 발송 처리 · 송장 수정 칸 (카드 안에서 열림) */
+  const shipFormHtml = (o, edit) => {
+    const S = window.PM_SHOP;
+    let last = '';
+    try { last = localStorage.getItem(COURIER_KEY) || ''; } catch (e) { /* 없음 */ }
+    const cur = o.courier || (S.COURIERS[last] ? last : 'cj');
+    return `<form class="adm-ship" data-ship-form data-edit="${edit ? '1' : ''}" hidden novalidate>
+      <label class="adm-row__field"><span>택배사</span><span class="select"><select name="courier">${Object.entries(S.COURIERS).map(([k, c]) => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(c.ko)}</option>`).join('')}</select><svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></span></label>
+      <label class="adm-row__field"><span>송장번호</span><input name="trackingNo" value="${esc(o.tracking_no || '')}" inputmode="numeric" autocomplete="off" maxlength="40" placeholder="숫자만 (직접 배송은 비워도 됨)"></label>
+      ${edit ? '<label class="adm-ship__check"><input type="checkbox" name="notify" checked> 바뀐 송장을 고객에게 메일로 다시 알림</label>' : '<p class="adm-ship__note">저장하면 배송 중으로 바뀌고, 고객에게 택배사 · 송장번호 · 배송 조회 링크가 담긴 메일이 갑니다.</p>'}
+      <p class="adm-ship__err" data-ship-err hidden></p>
+      <div class="adm-ship__btns"><button class="btn-line" type="submit">${edit ? '송장 저장' : '발송 완료 · 고객에게 알림'}</button><button class="btn-line" type="button" data-ship-close>닫기</button></div>
+    </form>`;
+  };
   const ORDER_STATUS = { paid: '결제 완료', waiting: '입금 대기', shipped: '배송 중', delivered: '배송 완료', canceled: '취소' };   // 배송 완료(delivered): supabase/web19
   const loadOrders = async () => {
     ordersEl.innerHTML = '<p class="adm__empty">불러오는 중…</p>';
@@ -562,6 +593,7 @@
           <span class="adm-status adm-status--${esc(o.status)}">${esc(ORDER_STATUS[o.status] || o.status)}</span>
           ${req ? '<span class="adm-status adm-status--cancelreq">취소 요청</span>' : ''}
           ${o.status === 'paid' && o.confirmed_at && !req ? '<span class="adm-status adm-status--confirmed">결제 확인</span>' : ''}
+          ${o.mail_log && Object.keys(o.mail_log).some((k) => /_error$/.test(k)) ? '<span class="adm-card__warn">고객 메일 실패</span>' : ''}
           ${o.test ? '<span class="adm-status adm-status--test">테스트</span>' : ''}
           ${o.email_error ? '<span class="adm-card__warn">메일 발송 실패</span>' : ''}</span></p>
         <p class="adm-card__title">${esc(o.order_name)} · ${esc(won(o.amount))}</p>
@@ -575,18 +607,21 @@
           <div><dt>주소</dt><dd>(${esc(s.zip || '')}) ${esc(s.addr || '')} ${esc(s.addr2 || '')}</dd></div>
           ${s.memo ? `<div><dt>배송 메모</dt><dd class="adm-card__msg">${esc(s.memo)}</dd></div>` : ''}
           ${o.confirmed_at && o.status !== 'canceled' ? `<div><dt>결제 확인</dt><dd>${esc(when(o.confirmed_at))}</dd></div>` : ''}
+          ${trackingHtml(o)}
           ${req ? `<div><dt>취소 요청</dt><dd class="adm-card__msg"><b>${esc(when(o.cancel_requested_at))}</b>\n${esc(o.cancel_reason || '')}${vaPaid ? '\n가상계좌 입금 주문 — 자동 환불이 되지 않습니다. 고객에게 환불 계좌를 받아 이니시스 가맹점관리자에서 먼저 환불한 뒤 수락해 주세요.' : ''}</dd></div>` : ''}
           ${open && !req && o.cancel_rejected_at ? `<div><dt>취소 요청</dt><dd class="adm-card__msg">거부함 (${esc(when(o.cancel_rejected_at))})\n${esc(o.cancel_reason || '')}</dd></div>` : ''}
           ${o.status === 'canceled' && o.canceled_at ? `<div><dt>취소</dt><dd class="adm-card__msg">${esc(when(o.canceled_at))}${o.cancel_reason ? `\n${esc(o.cancel_reason)}` : ''}</dd></div>` : ''}
+          ${mailLogHtml(o.mail_log)}
         </dl>
         <div class="adm-card__btns">
           ${req ? `<button class="btn-line" type="button" data-cancel-accept data-label="${vaPaid ? '취소 수락 (환불은 이니시스에서 직접)' : '취소 수락 (전액 환불)'}">${vaPaid ? '취소 수락 (환불은 이니시스에서 직접)' : '취소 수락 (전액 환불)'}</button><button class="btn-line" type="button" data-cancel-reject data-label="취소 거부 (그대로 발송)">취소 거부 (그대로 발송)</button>` : ''}
           ${o.status === 'paid' && !req && !o.confirmed_at ? '<button class="btn-line" type="button" data-confirm="1">결제 확인 (발주 확인)</button>' : ''}
-          ${o.status === 'paid' && !req ? '<button class="btn-line" type="button" data-ship="shipped">발송 완료로 표시 (배송 중)</button>' : ''}
+          ${o.status === 'paid' && !req ? '<button class="btn-line" type="button" data-ship-open>발송 처리 (송장번호 입력)</button>' : ''}
           ${o.status === 'paid' && !req && o.confirmed_at ? '<button class="btn-line" type="button" data-confirm="0">결제 확인 되돌리기</button>' : ''}
-          ${o.status === 'shipped' ? '<button class="btn-line" type="button" data-ship="delivered">배송 완료로 표시</button><button class="btn-line" type="button" data-ship="paid">발송 전으로 되돌리기</button>' : ''}
-          ${o.status === 'delivered' ? '<button class="btn-line" type="button" data-ship="shipped">배송 중으로 되돌리기</button>' : ''}
+          ${o.status === 'shipped' ? '<button class="btn-line" type="button" data-ship="delivered">배송 완료로 표시</button><button class="btn-line" type="button" data-ship-open>송장 수정</button><button class="btn-line" type="button" data-ship="paid">발송 전으로 되돌리기</button>' : ''}
+          ${o.status === 'delivered' ? '<button class="btn-line" type="button" data-ship-open>송장 수정</button><button class="btn-line" type="button" data-ship="shipped">배송 중으로 되돌리기</button>' : ''}
         </div>
+        ${(o.status === 'paid' && !req) || o.status === 'shipped' || o.status === 'delivered' ? shipFormHtml(o, o.status !== 'paid') : ''}
       </li>`;
     }).join('')}</ul>` : '<p class="adm__empty">아직 주문이 없습니다.</p>';
   };
@@ -600,6 +635,16 @@
   };
   ordersEl.addEventListener('click', async (e) => {
     const li = e.target.closest('.adm-card');
+    const openShip = e.target.closest('[data-ship-open]');
+    const closeShip = e.target.closest('[data-ship-close]');
+    if (li && (openShip || closeShip)) {
+      const f = li.querySelector('[data-ship-form]');
+      if (!f) return;
+      f.hidden = !!closeShip;
+      li.querySelector('.adm-card__btns').hidden = !f.hidden;
+      if (!f.hidden) f.elements.trackingNo.focus();
+      return;
+    }
     const ship = e.target.closest('[data-ship]');
     const conf = e.target.closest('[data-confirm]');
     const accept = e.target.closest('[data-cancel-accept]');
@@ -631,8 +676,8 @@
       q = db.from('shop_orders').update({ cancel_requested_at: null, cancel_rejected_at: now, updated_at: now }).eq('id', id).eq('status', 'paid').not('cancel_requested_at', 'is', null);
     } else if (conf) {
       q = db.from('shop_orders').update({ confirmed_at: conf.dataset.confirm === '1' ? now : null, updated_at: now }).eq('id', id).eq('status', 'paid').is('cancel_requested_at', null);
-    } else if (ship.dataset.ship === 'shipped') {   // 취소 요청이 걸려 있으면 발송 처리하지 않음 (그 사이 고객이 취소했을 수도)
-      q = db.from('shop_orders').update({ status: 'shipped', updated_at: now }).eq('id', id).in('status', ['paid', 'delivered']).is('cancel_requested_at', null);
+    } else if (ship.dataset.ship === 'shipped') {   // 배송 완료 → 배송 중으로 되돌리기 (결제 완료 → 배송 중은 '발송 처리' 칸에서 결제 서버가)
+      q = db.from('shop_orders').update({ status: 'shipped', updated_at: now }).eq('id', id).eq('status', 'delivered');
     } else {
       // 발송 전으로 되돌릴 때는 결제 확인도 된 것으로 둠 (한 번 발송한 주문이 고객에게 '바로 취소'로 다시 열리지 않게)
       q = db.from('shop_orders').update({ status: ship.dataset.ship, ...(ship.dataset.ship === 'paid' ? { confirmed_at: now } : {}), updated_at: now }).eq('id', id);
@@ -642,6 +687,40 @@
     if (!data || !data.length) { PM.toast('그 사이 주문 상태가 바뀌었습니다 (고객 취소 · 취소 요청). 목록을 새로 불러옵니다.'); loadOrders(); return; }
     PM.toast(reject ? '취소 요청을 거부했습니다. 그대로 발송해 주세요.' : conf ? (conf.dataset.confirm === '1' ? '결제를 확인했습니다. 이제 고객은 취소 요청만 할 수 있습니다.' : '결제 확인을 되돌렸습니다.')
       : { shipped: '배송 중으로 표시했습니다.', delivered: '배송 완료로 표시했습니다.', paid: '발송 전으로 되돌렸습니다.' }[ship.dataset.ship] || '바꿨습니다.');
+    loadOrders();
+  });
+
+  /* 발송 처리 · 송장 수정 저장 → 결제 서버 (action=ship · 관리자 확인 · 고객 메일) */
+  ordersEl.addEventListener('submit', async (e) => {
+    const f = e.target.closest('[data-ship-form]');
+    if (!f) return;
+    e.preventDefault();
+    const li = f.closest('.adm-card');
+    const errEl = f.querySelector('[data-ship-err]');
+    const showErr = (t) => { errEl.textContent = t; errEl.hidden = !t; };
+    const courier = f.elements.courier.value;
+    const trackingNo = f.elements.trackingNo.value.replace(/\s+/g, '');
+    if (courier !== 'direct' && !/^[A-Za-z0-9-]{4,40}$/.test(trackingNo)) { showErr('송장번호를 확인해 주세요 (숫자 · 영문 · -, 4~40자).'); f.elements.trackingNo.focus(); return; }
+    if (trackingNo && !/^[A-Za-z0-9-]{4,40}$/.test(trackingNo)) { showErr('송장번호를 확인해 주세요 (숫자 · 영문 · -, 4~40자).'); return; }
+    showErr('');
+    const btn = f.querySelector('[type="submit"]');
+    btn.disabled = true;
+    let r = { ok: false, status: 0, data: {} };
+    try {
+      r = await window.PM_SHOP.payCall({ action: 'ship', orderId: li.dataset.id, courier, trackingNo, notify: !!(f.elements.notify && f.elements.notify.checked) }, await A.accessToken());
+    } catch (x) { console.error(x); }
+    btn.disabled = false;
+    if (!r.ok) {
+      const d = r.data || {};
+      if (d.error === 'invalid') { showErr('택배사 · 송장번호를 확인해 주세요.'); return; }
+      PM.toast(d.error === 'cancel_requested' ? '고객의 취소 요청이 있습니다. 먼저 수락하거나 거부해 주세요.' : d.error === 'state' ? '그 사이 주문 상태가 바뀌었습니다. 목록을 새로 불러옵니다.'
+        : d.error === 'forbidden' ? '관리자만 할 수 있습니다.' : `저장하지 못했습니다 (${d.error || r.status || '연결 실패'}).`);
+      loadOrders();
+      return;
+    }
+    try { localStorage.setItem(COURIER_KEY, courier); } catch (x) { /* 없음 */ }
+    const mail = { sent: '고객에게 메일을 보냈습니다.', failed: '고객 메일은 보내지 못했습니다 (카드의 고객 메일 줄을 확인).', skipped: '고객 메일은 이미 보냈습니다.', none: '' }[r.data.mail] || '';
+    PM.toast(`${f.dataset.edit ? '송장을 저장했습니다.' : '배송 중으로 바꿨습니다.'} ${mail}`.trim());
     loadOrders();
   });
 

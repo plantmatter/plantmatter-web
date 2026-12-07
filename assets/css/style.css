@@ -540,6 +540,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .ord__st.is-waiting { color: #b3561b; }
 .ord__st.is-canceled { color: var(--muted); }
 .ord__receipt { color: var(--mid); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.ord__track { color: var(--text); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }   /* 마이페이지 › 배송 조회 (택배사 사이트) */
 .ord-board__cell { padding: 24px 0 20px; }
 .ord-board__n { font-size: 26px; }
 .ord-board__label { font-size: 12px; }
@@ -901,6 +902,15 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .adm-card__msg { white-space: pre-wrap; }
 .adm-card__btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .adm-card__btns .btn-line { height: 38px; padding: 0 14px; font-size: 13px; }
+.adm-card__sub { color: var(--muted); }
+/* 관리자 › 주문: 발송 처리 · 송장 수정 칸 (supabase/web23) */
+.adm-ship { display: grid; grid-template-columns: 180px minmax(0, 260px); gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.adm-ship__note, .adm-ship__check, .adm-ship__err, .adm-ship__btns { grid-column: 1 / -1; margin: 0; font-size: 12px; line-height: 1.6; color: var(--mid); }
+.adm-ship__check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.adm-ship__err { color: #b3261e; }
+.adm-ship__btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.adm-ship__btns .btn-line { height: 38px; padding: 0 14px; font-size: 13px; }
+@media (max-width: 600px) { .adm-ship { grid-template-columns: minmax(0, 1fr); } }
 /* 제품 편집 창 */
 .adm-editor__panel { width: min(620px, 100%); padding: 0; }
 .adm-editor__panel .drawer__head { flex: none; padding-left: 40px; padding-right: 40px; }

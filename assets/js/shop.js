@@ -14,10 +14,26 @@
   const config = {
     payTest: true,           // 이니시스 테스트 상점(INIpayTest)으로 결제 중이면 true (실제 판매를 시작하면 false)
     payUrl: 'https://qssrtzvipwvxcfszxomo.supabase.co/functions/v1/shop-payment',   // 주문 · 결제 승인 서버
-    shippingFee: 0,          // 배송비(원). 0 이면 화면에 표시하지 않음
-    freeShippingOver: null,  // 이 금액(원) 이상 구매 시 배송비 무료. 쓰지 않으면 null
+    shippingFee: 4500,       // 배송비(원). 0 이면 화면에 표시하지 않음 (사장님 지시 2026-12: 4,500원)
+    freeShippingOver: 50000, // 상품 합계가 이 금액(원) 이상이면 배송비 무료. 쓰지 않으면 null
     maxQty: 9,               // 한 번에 살 수 있는 최대 수량 (식물별로 products.js 의 stock 이 있으면 그 수만큼)
   };
+
+  /* 택배사 (관리자 '발송 처리' · 마이페이지 배송 조회 · 고객 발송 메일) — 서버 supabase/functions/shop-payment/index.ts 의 COURIERS 와 같게
+     url 의 {no} 자리에 송장번호가 들어감 · url 이 비어 있으면 송장번호만 보이고 [배송 조회] 링크 없음
+     ▸ 택배사 사이트가 조회 주소를 바꾸면 여기와 서버 두 곳을 고쳐 주세요 */
+  const COURIERS = {
+    cj: { ko: 'CJ대한통운', en: 'CJ Logistics', ja: 'CJ大韓通運', url: 'https://trace.cjlogistics.com/next/tracking.html?wblNo={no}' },
+    epost: { ko: '우체국택배', en: 'Korea Post', ja: '韓国郵便', url: 'https://service.epost.go.kr/trace.RetrieveDomRigiTraceList.comm?sid1={no}' },
+    hanjin: { ko: '한진택배', en: 'Hanjin Express', ja: '韓進宅配', url: 'https://www.hanjin.com/kor/CMS/DeliveryMgr/WaybillResult.do?mCode=MN038&schLang=KR&wblnumText2={no}' },
+    lotte: { ko: '롯데택배', en: 'Lotte Global Logistics', ja: 'ロッテ宅配', url: 'https://www.lotteglogis.com/home/reservation/tracking/linkView?InvNo={no}' },
+    logen: { ko: '로젠택배', en: 'Logen', ja: 'ロジェン宅配', url: 'https://www.ilogen.com/web/personal/trace/{no}' },
+    kdexp: { ko: '경동택배', en: 'Kyungdong Express', ja: '慶東宅配', url: 'https://kdexp.com/service/delivery/etc/delivery.do?barcode={no}' },
+    direct: { ko: '직접 배송', en: 'Direct delivery', ja: '直接配送', url: '' },
+    etc: { ko: '기타 택배', en: 'Other courier', ja: 'その他の宅配', url: '' },
+  };
+  const courierName = (code, lang) => { const c = COURIERS[code]; return c ? c[lang] || c.ko : ''; };
+  const trackUrl = (code, no) => { const c = COURIERS[code]; return c && c.url && no ? c.url.replace('{no}', encodeURIComponent(no)) : ''; };
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const won = (n) => `₩ ${Number(n).toLocaleString('ko-KR')}`;
@@ -131,5 +147,5 @@
   const saveOrder = (o) => { try { sessionStorage.setItem(ORDER_KEY, JSON.stringify(o)); } catch (e) {} };
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
-  window.PM_SHOP = { config, esc, won, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, isTest, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder };
+  window.PM_SHOP = { config, esc, won, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, isTest, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
 })();
