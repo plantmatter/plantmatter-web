@@ -210,29 +210,25 @@
         addBtn.hidden = true;
         return;
       }
+      /* 배송지 카드 (탬버린즈 주소록처럼): 이름 + 표시, 우편번호, 주소, 상세 주소, 오른쪽 아래 수정 · 삭제
+         기본 배송지 = 주문자 정보로 받음 (회원 정보 · 휴대폰) */
       const c = customer;
+      const lines = (x) => `<p>${esc(x.zip)}</p><p>${esc(x.addr)}</p>${x.addr2 ? `<p>${esc(x.addr2)}</p>` : ''}`;
+      const tel = (v) => { const x = String(v || '').replace(/\D/g, ''); return x.length === 11 ? `${x.slice(0, 3)}-${x.slice(3, 7)}-${x.slice(7)}` : x.length === 10 ? `${x.slice(0, 3)}-${x.slice(3, 6)}-${x.slice(6)}` : x; };
       const def = c && c.addr
         ? `<li class="addr-item addr-item--default" data-id="default">
-          <div class="addr-item__text">
-            <span class="addr-item__label">${esc(t('addrDefault'))}</span>
-            ${c.phone ? `<span>${esc(c.phone)}</span>` : ''}
-            <span>(${esc(c.zip)}) ${esc(c.addr)} ${esc(c.addr2 || '')}</span>
-          </div>
+          <p class="addr-item__head"><span class="addr-item__tag">${esc(t('addrDefault'))}</span>${c.phone ? `<span class="addr-item__sub">${esc(tel(c.phone))}</span>` : ''}</p>
+          <div class="addr-item__text">${lines(c)}</div>
           <div class="addr-item__act"><button class="link-btn" type="button" data-addr-edit>${esc(t('addrEdit'))}</button></div>
         </li>`
         : `<li class="addr-item addr-item--default" data-id="default">
-          <div class="addr-item__text">
-            <span class="addr-item__label">${esc(t('addrDefault'))}</span>
-            <span>${esc(t('addrDefaultEmpty'))}</span>
-          </div>
+          <p class="addr-item__head"><span class="addr-item__tag">${esc(t('addrDefault'))}</span></p>
+          <div class="addr-item__text"><p>${esc(t('addrDefaultEmpty'))}</p></div>
           <div class="addr-item__act"><button class="link-btn" type="button" data-addr-edit>${esc(t('addrRegister'))}</button></div>
         </li>`;
       listEl.innerHTML = def + addresses.map((a, i) => `<li class="addr-item" data-id="${esc(a.id)}">
-          <div class="addr-item__text">
-            <span class="addr-item__label">${esc(a.label || t('addrNoLabel', { n: i + 1 }))}</span>
-            <span>${esc(a.name)} · ${esc(a.phone)}</span>
-            <span>(${esc(a.zip)}) ${esc(a.addr)} ${esc(a.addr2 || '')}</span>
-          </div>
+          <p class="addr-item__head"><b class="addr-item__name">${esc(a.name)}</b><span class="addr-item__tag is-soft">${esc(a.label || t('addrNoLabel', { n: i + 1 }))}</span></p>
+          <div class="addr-item__text"><p>${esc(tel(a.phone))}</p>${lines(a)}</div>
           <div class="addr-item__act">
             <button class="link-btn" type="button" data-addr-edit>${esc(t('addrEdit'))}</button>
             <button class="link-btn" type="button" data-addr-del>${esc(t('addrDelete'))}</button>
@@ -571,6 +567,7 @@
       showErr(infoForm, null);
       try { customer = await A.getCustomer(); } catch (err) { customer = null; showErr(infoForm, err); }
       firstBox.hidden = Boolean(customer);
+      setInfoMode(!customer);   // 처음 쓰는 회원은 바로 입력 칸, 아니면 보기
       if (!customer) openPanel('info', false);   // 웹을 처음 쓰는 회원: 정보·동의 입력이 필요하니 회원 정보 칸을 먼저
       const verified = Boolean(customer && customer.identity_verified_at);
       F.phone.readOnly = verified;   // 본인인증한 번호는 고정 (서버에서도 고정)
@@ -623,6 +620,120 @@
       }
     });
 
+    /* ---------- 회원 정보 (탬버린즈처럼): 먼저 보기 (가린 이메일 · 아이디 · 가린 휴대폰 · 소식 받기) → 수정하기 · 회원 탈퇴하기 ---------- */
+    const infoView = infoForm.querySelector('[data-info-view]');
+    const infoEditBox = infoForm.querySelector('[data-info-form]');
+    const maskEmail = (v) => {
+      const [l, d] = String(v || '').split('@');
+      return d ? `${l.slice(0, Math.min(4, Math.ceil(l.length / 2)))}***@${d}` : String(v || '');
+    };
+    const maskPhone = (v) => { const x = String(v || '').replace(/\D/g, ''); return x.length >= 10 ? `${x.slice(0, 3)}-****-${x.slice(-4)}` : x; };
+    const renderInfoView = () => {
+      const u = A.user();
+      const rows = [
+        [t('fEmail'), maskEmail(u && u.email)],
+        [t('fUserId'), (customer && customer.name) || ''],
+        [t('fPhone'), maskPhone(customer && customer.phone)],
+        [t('infoMarketing'), t(customer && customer.marketing_consent ? 'infoMkOn' : 'infoMkOff')],
+      ];
+      infoView.querySelector('[data-info-list]').innerHTML = rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v || '—')}</dd></div>`).join('');
+    };
+    const setInfoMode = (edit) => {
+      infoView.hidden = edit;
+      infoEditBox.hidden = !edit;
+      infoForm.querySelector('[data-info-cancel]').hidden = !customer;   // 처음 쓰는 회원은 저장해야 함
+      if (!edit) renderInfoView();
+    };
+    PM.onLang(() => { if (!infoView.hidden) renderInfoView(); });
+    infoForm.querySelector('[data-info-edit]').addEventListener('click', () => { setInfoMode(true); const f = infoForm.elements.name; if (f && !f.readOnly) f.focus(); });
+    infoForm.querySelector('[data-info-cancel]').addEventListener('click', () => {
+      const F = infoForm.elements;
+      if (customer) { F.name.value = customer.name || ''; F.phone.value = customer.phone || ''; F.marketing.checked = Boolean(customer.marketing_consent); }
+      infoCheck.clear();
+      showErr(infoForm, null);
+      updateNameHint();
+      setInfoMode(false);
+    });
+
+    /* 회원 탈퇴: 앱과 같은 계정이라 계정 전체 삭제 (Edge Function 'delete-account' — 앱이 쓰는 것과 같음 · 사진 → 계정 삭제, 딸린 기록은 함께 지워짐)
+       주문 기록은 법정 보관 기간 동안 남고 계정과 연결만 끊김 (shop_orders.user_id → null) · 진행 중인 주문(입금 대기 · 결제 완료 · 배송 중)이 있으면 탈퇴 불가 */
+    const DELETE_URL = 'https://qssrtzvipwvxcfszxomo.supabase.co/functions/v1/delete-account';
+    let wdx = null;
+    const resetMy = () => {
+      customer = null;
+      infoForm.reset();
+      addresses = [];
+      closeAddrForm();
+      history.replaceState(null, '', location.pathname + location.search);
+      goPanel('');
+      window.scrollTo(0, 0);
+    };
+    const withdrawDialog = () => {
+      if (wdx) return wdx;
+      wdx = document.createElement('dialog');
+      wdx.className = 'ocx wdx';
+      wdx.setAttribute('aria-labelledby', 'wdx-title');
+      wdx.innerHTML = `<form class="ocx__box" novalidate>
+        <p class="ocx__title" id="wdx-title"></p>
+        <ul class="wdx__notes"></ul>
+        <p class="wdx__block" hidden></p>
+        <label class="check wdx__agree"><input type="checkbox" name="agree"><span class="check__box" aria-hidden="true"></span><span data-wdx-agree></span></label>
+        <p class="field__err ocx__err" aria-live="polite"></p>
+        <div class="ocx__btns"><button class="btn-line" type="button" data-wdx-close></button><button class="btn-buy" type="submit" data-wdx-go></button></div>
+      </form>`;
+      document.body.appendChild(wdx);
+      const form = wdx.querySelector('form');
+      const err = wdx.querySelector('.ocx__err');
+      const go = wdx.querySelector('[data-wdx-go]');
+      form.elements.agree.addEventListener('change', () => { go.disabled = !form.elements.agree.checked; });
+      wdx.addEventListener('click', (e) => { if (e.target === wdx || e.target.closest('[data-wdx-close]')) wdx.close(); });
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!form.elements.agree.checked || go.disabled) return;
+        go.disabled = true;
+        err.textContent = '';
+        let ok = false;
+        try {
+          const token = await A.accessToken();
+          const r = await fetch(DELETE_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: '{}' });
+          const d = await r.json().catch(() => ({}));
+          ok = r.ok && d.deleted === true;
+          if (!ok) console.error('delete-account', r.status, d);
+        } catch (x) { console.error(x); }
+        if (!ok) { go.disabled = false; err.textContent = t('wdFail'); return; }
+        wdx.close();
+        try { await A.signOut(); } catch (x) { /* 계정이 이미 없음 — 이 기기 로그인만 정리 */ }
+        resetMy();
+        PM.toast(t('wdDone'));
+      });
+      return wdx;
+    };
+    infoForm.querySelector('[data-withdraw]').addEventListener('click', async () => {
+      const d = withdrawDialog();
+      const form = d.querySelector('form');
+      d.querySelector('#wdx-title').textContent = t('wdTitle');
+      d.querySelector('.wdx__notes').innerHTML = ['wdNoteApp', 'wdNoteInfo', 'wdNoteOrders'].map((k) => `<li>${esc(t(k))}</li>`).join('');
+      d.querySelector('[data-wdx-agree]').textContent = t('wdAgree');
+      d.querySelector('[data-wdx-close]').textContent = t('close');
+      const go = d.querySelector('[data-wdx-go]');
+      go.textContent = t('wdGo');
+      form.reset();
+      go.disabled = true;
+      d.querySelector('.ocx__err').textContent = '';
+      // 진행 중인 주문이 있으면 탈퇴 불가 (배송 완료 · 취소된 주문만 있으면 가능)
+      let busyOrders = 0;
+      try {
+        const { data } = await A.client().from('shop_orders').select('id').eq('user_id', A.user().id).in('status', ['waiting', 'paid', 'shipped']).limit(5);
+        busyOrders = (data || []).length;
+      } catch (x) { /* 확인 못 하면 서버(주문은 남음)에 맡김 */ }
+      const block = d.querySelector('.wdx__block');
+      block.hidden = !busyOrders;
+      block.textContent = busyOrders ? t('wdBlocked') : '';
+      d.querySelector('.wdx__agree').hidden = Boolean(busyOrders);
+      go.hidden = Boolean(busyOrders);
+      d.showModal();
+    });
+
     infoForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       showErr(infoForm, null);
@@ -641,6 +752,7 @@
         updateNameHint();
         setHello();
         renderBook();   // 기본 배송지 카드의 이름·휴대폰도 새로
+        setInfoMode(false);
         PM.toast(t('saved'));
       } catch (err) {
         const locked = /name_locked:(\S+)/.exec(String((err && err.message) || ''));
@@ -680,14 +792,8 @@
     root.querySelector('[data-logout]').addEventListener('click', async () => {
       try {
         await A.signOut();
-        customer = null;
-        infoForm.reset();
-        addresses = [];
-        closeAddrForm();
-        history.replaceState(null, '', location.pathname + location.search);
-        goPanel('');
+        resetMy();
         PM.toast(t('loggedOut'));
-        window.scrollTo(0, 0);
       } catch (err) {
         PM.toast(t(A.errorKey(err) || 'errNetwork'));
       }
