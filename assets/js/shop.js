@@ -1,19 +1,18 @@
 /* PLANT MATTER — 주문·결제 설정 (제품 상세 · 주문/결제 · 결제 결과 페이지가 함께 씀)
    PC(plantmatter-web)와 모바일(plantmatter-mobile) 저장소에 같은 파일이 있으니 둘 다 고쳐 주세요.
 
-   ▸ 결제: 토스페이먼츠 결제위젯
-     - clientKey 는 '클라이언트 키'(공개해도 되는 키)만 넣습니다. test_gck_… 또는 live_gck_…
-     - 시크릿 키(test_gsk_… / live_gsk_…)는 절대 이 파일이나 사이트 어디에도 넣지 마세요.
-     - 지금 키는 토스페이먼츠 개발 문서의 공용 테스트 키 → 결제 화면은 실제와 같지만 돈은 나가지 않습니다.
+   ▸ 결제: KG이니시스 INIpay PRO (PC · 모바일 같은 결제창 · checkout 페이지가 INIPayPro_v2.js 를 불러옴)
+     - 이 파일에는 비밀값이 없습니다. 상점아이디(MID) · 위변조 Hash Key · INIAPI Key 는 모두 서버(Supabase > Edge Functions > Secrets)에만:
+       INICIS_MID · INICIS_HASHKEY · INICIS_API_KEY (supabase/functions/shop-payment/index.ts 맨 위 설명)
+     - 지금은 이니시스 공용 테스트 상점(INIpayTest) → payTest: true 로 화면에 '테스트 결제' 표시
      - 주문 · 결제 승인은 서버(Supabase Edge Function 'shop-payment', payUrl)가 합니다:
-       주문 버튼 → 서버가 DB 가격으로 금액 계산 · 주문번호 발급 → 토스 결제창 → 서버가 재고 확인 후 토스에 승인 요청 → 주문 저장
-     - 실제 판매: 가맹 계약 후 상점관리자 > 개발 정보 > '결제위젯 연동 키'의 클라이언트 키(live_gck_…)를 아래 clientKey 에,
-       시크릿 키(live_gsk_…)를 Supabase > Edge Functions > Secrets 의 TOSS_SECRET_KEY 에 넣습니다 (두 키는 같은 짝).
+       주문 버튼 → 서버가 DB 가격으로 금액 계산 · 주문번호 · 결제창 값 발급 → 이니시스 결제창 → 서버가 재고 확인 후 승인 → 주문 저장
+     - 실제 판매: 이니시스 계약 후 위 Secrets 3개를 넣고, 아래 payTest 를 false 로 바꿉니다.
        배송비를 바꾸면 supabase/functions/shop-payment/index.ts 의 SHIPPING 도 같게 바꿔 주세요.
  */
 (() => {
   const config = {
-    clientKey: 'test_gck_docs_Ovk5rk1EwkEbP0W43n07xlzm',
+    payTest: true,           // 이니시스 테스트 상점(INIpayTest)으로 결제 중이면 true (실제 판매를 시작하면 false)
     payUrl: 'https://qssrtzvipwvxcfszxomo.supabase.co/functions/v1/shop-payment',   // 주문 · 결제 승인 서버
     shippingFee: 0,          // 배송비(원). 0 이면 화면에 표시하지 않음
     freeShippingOver: null,  // 이 금액(원) 이상 구매 시 배송비 무료. 쓰지 않으면 null
@@ -28,7 +27,7 @@
   const maxQty = (p) => Math.max(1, Math.min(config.maxQty, p && Number.isFinite(p.stock) ? p.stock : config.maxQty));
   const shippingFor = (subtotal) =>
     config.shippingFee > 0 && !(config.freeShippingOver != null && subtotal >= config.freeShippingOver) ? config.shippingFee : 0;
-  const isTest = () => /^test_/.test(config.clientKey);
+  const isTest = () => config.payTest === true;
   /* 이름 아래 둘째 줄: 식물은 학명(앞부분 이탤릭), 협업 제품은 sub (예: BOWL LONG - 4)
      계통 코드(예: LA0515-05)는 여기 붙이지 않고 식물 상세 › 개체 정보를 펼쳤을 때만 보임 (codeHtml) */
   /* ---------- 식물 이름 구성 (Supabase taxon · supabase/web16_taxon.sql) ----------

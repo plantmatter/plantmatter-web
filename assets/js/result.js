@@ -1,8 +1,8 @@
 /* PLANT MATTER — 결제 결과 (/checkout/success/ · /checkout/fail/)
-   토스페이먼츠 결제창이 끝나면 이 페이지로 돌아옵니다.
-   - 성공: ?paymentKey=…&orderId=…&amount=… → 결제 서버(shop.js 의 payUrl, Edge Function 'shop-payment')에 승인 요청
-           서버가 재고를 확인하고 토스에 승인 → 주문 완료 (가상계좌는 '입금 대기' + 입금 계좌 안내)
-   - 실패/취소: ?code=…&message=…&orderId=…
+   KG이니시스 결제창이 끝나면 결제 서버(Edge Function 'shop-payment' ?hook=next)가 재고 확인 · 승인을 마치고 이 페이지로 보냅니다.
+   - 성공: ?orderId=… → 서버에서 주문 요약을 다시 읽음 (action=status · 주문할 때 이 탭에 저장한 viewKey 로만)
+           완료 (가상계좌는 '입금 대기' + 입금 계좌 안내)
+   - 실패/취소: ?code=…&message=…&orderId=… (결제창 닫기: code=USER_CANCEL)
    장바구니에서 한 주문이면 결제가 끝난 뒤 주문한 식물을 장바구니에서 뺍니다 (assets/js/cart.js). */
 (() => {
   const PM = window.PM;
@@ -73,40 +73,33 @@
 
   if (kind === 'fail') {
     const code = q.get('code') || '';
-    const msg = code === 'PAY_PROCESS_CANCELED' || code === 'USER_CANCEL' ? t('canceled') : (q.get('message') || t('payError', { msg: code }));
+    const msg = code === 'USER_CANCEL' ? t('canceled')
+      : code === 'soldout' ? t('soldoutNoCharge') : code === 'amount' ? t('amountMismatch') : code === 'state' ? t('orderState')
+      : (q.get('message') || t('payError', { msg: code }));
     setState('fail', msg);
     return;
   }
 
-  /* ---------- 성공으로 돌아온 경우 ---------- */
-  const paymentKey = q.get('paymentKey');
-  const amount = Number(q.get('amount'));
-  if (!paymentKey || !orderId || !Number.isFinite(amount)) { setState('error', t('payError', { msg: 'missing parameters' })); return; }
-  if (mine && mine.amount !== amount) { setState('error', t('amountMismatch')); return; }
+  /* ---------- 성공으로 돌아온 경우 (승인은 서버가 이미 마침) ---------- */
+  if (!orderId) { setState('error', t('payError', { msg: 'missing order' })); return; }
   /* 장바구니에서 주문한 식물 빼기 */
   const clearCart = () => {
     if (mine && mine.fromCart && window.PM_CART && Array.isArray(mine.items)) window.PM_CART.remove(mine.items.map((i) => i.id));
   };
-  if (mine && mine.confirmed && server) { setState(server.status === 'waiting' ? 'waiting' : 'done'); return; }   // 새로고침: 다시 승인하지 않음 (장바구니도 이미 비움)
-
   const finish = (data) => {
     server = data;
-    if (mine) S.saveOrder({ ...mine, confirmed: true, server: data, paymentKey });
-    clearCart();
+    if (mine) S.saveOrder({ ...mine, confirmed: true, server: data });
+    if (!(mine && mine.confirmed)) clearCart();
     setState(data.status === 'waiting' ? 'waiting' : 'done');
   };
-
+  if (!mine || !mine.viewKey) { setState('done'); return; }   // 다른 탭 · 브라우저에서 연 경우: 주문번호만 보여 줌
   if (!S.config.payUrl) { setState('error', t('noServer')); return; }
-
   setState('confirming');
-  S.payCall({ action: 'confirm', paymentKey, orderId, amount })
+  S.payCall({ action: 'status', orderId, key: mine.viewKey })
     .then(({ ok, data }) => {
-      if (ok) { finish(data); return; }
-      const d = data || {};
-      if (d.error === 'soldout') setState('error', t('soldoutNoCharge'));
-      else if (d.error === 'amount') setState('error', t('amountMismatch'));
-      else if (d.error === 'state') setState('error', t('orderState'));
-      else setState('error', t('confirmFail', { msg: d.message || d.code || d.error || '' }));
+      if (ok && ['paid', 'waiting', 'shipped', 'delivered'].includes(data.status)) { finish(data); return; }
+      if (ok) { setState('error', t('orderState')); return; }
+      setState('error', t('confirmFail', { msg: (data && (data.message || data.error)) || '' }));
     })
     .catch((err) => setState('error', t('confirmFail', { msg: err.message })));
 })();
