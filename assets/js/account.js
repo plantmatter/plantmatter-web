@@ -355,7 +355,7 @@
       const PC = window.PM_GALLERY === 'stack';   // PC 사이트 (layout.js) — 표로 · 모바일은 카드로
       const SHOWN = ['waiting', 'paid', 'shipped', 'delivered', 'canceled'];
       const STEPS = ['waiting', 'paid', 'shipped', 'delivered'];
-      const PROG = ['paid', 'shipped', 'delivered'];   // 주문마다 진행 막대 (입금 대기 · 취소는 막대 없이 상태만)
+      const PROG = ['paid', 'shipped', 'delivered'];   // 주문마다 진행 막대 — PC 표의 '주문 상태' 칸 · 모바일 카드 (입금 대기 · 취소는 막대 없이 상태만)
       const CHEV = '<svg viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>';
       let orders = null;   // null: 아직 읽는 중 · 실패
       let view = 'all';
@@ -414,7 +414,7 @@
             <td class="ord-table__item">${thumb(x)}${nameHtml(x)}</td>
             <td class="ord-table__qty">${x.qty}</td>
             <td class="ord-table__price">${esc(won(x.sum))}</td>
-            ${i ? '' : `<td class="ord-table__st" rowspan="${n}">${stHtml(o)}${note(o)}<span class="ord-table__sum">${esc(t('ordTotal'))} ${esc(won(o.amount))}</span>${receipt(o)}${cancelBtn(o)}</td>`}
+            ${i ? '' : `<td class="ord-table__st" rowspan="${n}">${stHtml(o)}${note(o)}${prog(o)}<span class="ord-table__sum">${esc(t('ordTotal'))} ${esc(won(o.amount))}</span>${receipt(o)}${cancelBtn(o)}</td>`}
           </tr>`).join('')}${b ? `<tr class="ord-table__bank"><td></td><td colspan="4">${b}</td></tr>` : ''}</tbody>`;
         }).join('')}
       </table></div>`;
