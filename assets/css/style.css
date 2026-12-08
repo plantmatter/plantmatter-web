@@ -558,7 +558,10 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .ord-table th { padding: 12px 12px; border-top: 1px solid var(--text); border-bottom: 1px solid var(--line); font-size: 11px; font-weight: 500; letter-spacing: .03em; color: var(--text); text-align: center; }
 .ord-table th:nth-child(2) { text-align: left; }
 .ord-table td { padding: 14px 12px; border-bottom: 1px solid #f0f0ee; vertical-align: middle; text-align: center; color: var(--text); }
-.ord-table__order tr:last-child td, .ord-table td[rowspan] { border-bottom-color: var(--line); }
+.ord-table__order tr:first-child td { padding-top: 20px; }   /* 주문마다 위아래 여백을 더 줘서 주문끼리 나뉘어 보이게 */
+.ord-table__order tr:last-child td, .ord-table__order td[rowspan] { padding-bottom: 20px; }
+.ord-table__order.has-bank tr:nth-last-child(2) td, .ord-table__order.has-bank td[rowspan] { padding-bottom: 12px; }
+.ord-table__order tr:last-child td, .ord-table td[rowspan] { border-bottom-color: #c9c9c7; }   /* 주문과 주문 사이: 진한 선 (한 주문 안 상품 사이는 옅은 선) */
 .ord-table__date b { display: block; font-size: 13px; font-weight: 400; }
 .ord-table__date span { display: block; margin-top: 4px; font-size: 10.5px; color: var(--muted); word-break: break-all; }
 .ord-table__date .ord__test { display: inline-block; }
@@ -568,7 +571,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .ord-table__st .ord__st { display: block; font-size: 13px; }
 .ord-table__sum { display: block; margin-top: 4px; font-size: 11px; color: var(--mid); }
 .ord-table__st .ord__receipt { display: inline-block; margin-top: 6px; font-size: 11px; }
-.ord-table__bank td { padding: 0 12px 14px; border-bottom-color: var(--line); text-align: left; font-size: 11px; color: var(--mid); }
+.ord-table__bank td { padding: 0 12px 16px; border-bottom-color: #c9c9c7; text-align: left; font-size: 11px; color: var(--mid); }
 .ord-table__order.has-bank tr:nth-last-child(2) td, .ord-table__order.has-bank td[rowspan] { border-bottom: 0; }   /* 입금 계좌 줄 위에는 구분선 없음 (주문 아래 선 하나만) */
 
 /* 주문 취소 (마이페이지 · assets/js/account.js) — 상태 아래 작은 안내, 작은 테두리 버튼, 가운데 창 */
