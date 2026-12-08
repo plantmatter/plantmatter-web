@@ -369,13 +369,14 @@
     };
     PM.onLang(setHello);
 
-    /* 관리자 계정이면 왼쪽 메뉴 맨 아래에 '관리자 페이지' (로그인할 때마다 확인) */
+    /* 관리자 계정이면 왼쪽 메뉴 맨 아래 '관리자' 묶음: 이용자 관리(#users · admin-users.js) · 페이지 관리(/admin/)
+       관리자로 로그인한 기기는 방문 통계에서 빼도록 표시 (layout.js 가 pm-no-visit 를 보면 방문을 세지 않음) */
     const showAdminLink = async () => {
-      const nav = myEl.querySelector('.my-nav');
-      const link = nav.querySelector('[data-admin-link]');
+      const group = myEl.querySelector('[data-admin-group]');
       const ok = A.isAdmin ? await A.isAdmin() : false;
-      if (ok && !link) nav.insertAdjacentHTML('beforeend', '<div class="my-nav__group" data-admin-link><a class="my-nav__a" href="/admin/">관리자 페이지</a></div>');
-      if (!ok && link) link.remove();
+      if (group) group.hidden = !ok;
+      if (ok) { try { localStorage.setItem('pm-no-visit', '1'); } catch (e) { /* 없음 */ } }
+      document.dispatchEvent(new CustomEvent('pm:admin', { detail: ok }));   // admin-users.js
     };
     /* ---------- 주문내역/배송현황 (마이페이지 맨 위) ----------
        배송 현황 표: 입금 대기 › 결제 완료 › 배송 중 › 배송 완료 — 단계별 건수를 점 · 선으로 이은 줄 (네이버 주문처럼) · 누르면 그 단계 주문만, 한 번 더 누르면 전체

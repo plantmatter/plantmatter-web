@@ -15,7 +15,7 @@
   const OUT_W = 750;
   const OUT_H = 1000;
   const STATUS = { available: '판매 중', soldout: '품절', hidden: '숨김' };
-  const TABS = { plants: 'PLANTS', products: 'PRODUCTS', orders: 'ORDERS', points: 'POINTS', events: 'EVENTS', b2b: 'B2B', collab: 'COLLAB' };   // 식물 · 제품은 탭을 따로 (사장님 지시 2026-12)
+  const TABS = { plants: 'PLANTS', products: 'PRODUCTS', orders: 'ORDERS', events: 'EVENTS', b2b: 'B2B', collab: 'COLLAB' };   // 회원 · 적립금 · 방문 통계는 마이페이지 › 관리자 › 이용자 관리 (admin-users.js)   // 식물 · 제품은 탭을 따로 (사장님 지시 2026-12)
   const B2B_TYPES = { shop: '식물 매장·꽃집', space: '카페·쇼룸 등 공간', landscape: '조경·인테리어', online: '온라인 판매', other: '기타' };
 
   const $ = (sel, el = document) => el.querySelector(sel);
@@ -68,7 +68,6 @@
     document.title = `ADMIN · ${TABS[tab]} — PLANT MATTER`;
     if ((tab === 'plants' || tab === 'products') && productsLoaded) renderProducts();
     if (tab === 'orders') loadOrders();
-    if (tab === 'points') loadPts();
     if (tab === 'events') loadEvents();
     if (tab === 'b2b') loadB2B();
     if (tab === 'collab') loadCollab();
@@ -992,91 +991,6 @@
     setEvEditor(false);
     PM.toast('행사를 삭제했습니다.');
     loadEvents();
-  });
-
-  /* ---------- 적립금 수동 조정 (supabase/web26 · web27) ----------
-     회원 찾기 (admin_points_members: 아이디 · 이메일 · 휴대폰 번호, 비우면 최근 가입 순 30명) → [조정] → 지급(+) / 차감(−) · 금액 · 사유 → admin_adjust_points
-     사유는 회원 마이페이지 › 적립금 내역에 그대로 보임 · 차감은 보유 적립금까지만 · 배송 완료 적립 · 회수는 DB 트리거가 자동으로 */
-  const ptsEl = $('[data-adm-pts]');
-  const ptsSearch = $('[data-pts-search]');
-  const PTS_KIND = { earn: '배송 완료 적립', revoke: '적립 회수', adjust: '수동 조정' };
-  const PTS_ERR = { insufficient: '보유 적립금보다 많이 차감할 수 없습니다.', note_required: '사유를 적어 주세요.', amount_invalid: '금액을 확인해 주세요 (1원 ~ 1,000만 원).', member_missing: '회원 정보를 찾지 못했습니다.', 'not admin': '관리자 계정만 조정할 수 있습니다.' };
-  const ptsErrText = (err) => { const m = errText(err); const k = Object.keys(PTS_ERR).find((x) => m.includes(x)); return k ? PTS_ERR[k] : `처리하지 못했습니다: ${m}`; };
-  let ptsMembers = [];
-  let ptsOpen = '';   // 조정 창을 연 회원 id
-  const ptsQuery = () => (ptsSearch.elements.q.value || '').trim();
-  const ptsRowHtml = (m) => `<li class="adm-card adm-pts" data-uid="${esc(m.user_id)}">
-      <p class="adm-card__top"><span>가입 ${esc(when(m.joined_at))}</span><span class="adm-pts__bal">보유 <b>${esc(won(m.balance))}</b></span></p>
-      <p class="adm-card__title">${esc(m.member_id || '(아이디 없음)')}</p>
-      <dl class="adm-card__dl">
-        <div><dt>이메일</dt><dd>${esc(m.email || '—')}</dd></div>
-        <div><dt>휴대폰</dt><dd>${esc(phoneFmt(m.phone) || '—')}</dd></div>
-      </dl>
-      <div class="adm-card__btns"><button class="btn-line" type="button" data-pts-toggle>${ptsOpen === m.user_id ? '닫기' : '적립금 조정 · 내역'}</button></div>
-      ${ptsOpen === m.user_id ? `<form class="adm-ship adm-pts__form" data-pts-form novalidate>
-        <label class="adm-row__field"><span>구분</span><span class="select"><select name="sign"><option value="1">지급 (+)</option><option value="-1">차감 (−)</option></select><svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></span></label>
-        <label class="adm-row__field"><span>금액 (원)</span><input name="amount" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="예: 1000"></label>
-        <label class="adm-row__field adm-pts__note"><span>사유 (회원에게 보임)</span><input name="note" maxlength="200" autocomplete="off" placeholder="예: 가입 축하 적립금 · 반품으로 회수"></label>
-        <p class="adm-ship__err" data-pts-err hidden></p>
-        <div class="adm-ship__btns"><button class="btn-line" type="submit">조정하기</button></div>
-      </form>
-      <ul class="adm-pts__hist" data-pts-hist><li class="adm-pts__none">내역 불러오는 중…</li></ul>` : ''}
-    </li>`;
-  const renderPts = () => {
-    ptsEl.innerHTML = ptsMembers.length ? `<ul class="adm-cards">${ptsMembers.map(ptsRowHtml).join('')}</ul>` : `<p class="adm__empty">${ptsQuery() ? '찾는 회원이 없습니다.' : '아직 회원이 없습니다.'}</p>`;
-    if (ptsOpen) loadPtsHist(ptsOpen);
-  };
-  const loadPtsHist = async (uid) => {
-    const box = ptsEl.querySelector(`.adm-pts[data-uid="${CSS.escape(uid)}"] [data-pts-hist]`);
-    if (!box) return;
-    const { data, error } = await db.from('shop_points').select('kind,amount,note,order_id,created_at').eq('user_id', uid).order('created_at', { ascending: false }).limit(50);
-    if (!box.isConnected) return;
-    if (error) { box.innerHTML = `<li class="adm-pts__none">내역을 불러오지 못했습니다. ${esc(errText(error))}</li>`; return; }
-    box.innerHTML = data.length ? data.map((r) => `<li><span class="adm-pts__d">${esc(when(r.created_at))}</span><span>${esc(PTS_KIND[r.kind] || r.kind)}${r.order_id ? ` · ${esc(r.order_id)}` : ''}${r.kind === 'adjust' && r.note ? ` · ${esc(r.note)}` : ''}</span><b class="${r.amount < 0 ? 'is-minus' : ''}">${r.amount > 0 ? '+' : '−'}${esc(Math.abs(r.amount).toLocaleString('ko-KR'))}</b></li>`).join('') : '<li class="adm-pts__none">적립금 내역이 없습니다.</li>';
-  };
-  const loadPts = async () => {
-    ptsEl.innerHTML = '<p class="adm__empty">불러오는 중…</p>';
-    const { data, error } = await db.rpc('admin_points_members', { p_query: ptsQuery() });
-    if (error) { ptsEl.innerHTML = `<p class="adm__err">${esc(ptsErrText(error))}${/admin_points_members/.test(errText(error)) ? ' (supabase/web27_points_admin.sql 을 실행해 주세요)' : ''}</p>`; return; }
-    ptsMembers = data || [];
-    if (ptsOpen && !ptsMembers.some((m) => m.user_id === ptsOpen)) ptsOpen = '';
-    renderPts();
-  };
-  ptsSearch.addEventListener('submit', (e) => { e.preventDefault(); ptsOpen = ''; loadPts(); });
-  ptsEl.addEventListener('input', (e) => {
-    if (e.target.name === 'amount') { const d = e.target.value.replace(/[^\d]/g, ''); if (d !== e.target.value) e.target.value = d; }
-  });
-  ptsEl.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-pts-toggle]');
-    if (!t) return;
-    const uid = t.closest('.adm-pts').dataset.uid;
-    ptsOpen = ptsOpen === uid ? '' : uid;
-    renderPts();
-    if (ptsOpen) { const f = ptsEl.querySelector('[data-pts-form]'); if (f) f.elements.amount.focus(); }
-  });
-  ptsEl.addEventListener('submit', async (e) => {
-    const form = e.target.closest('[data-pts-form]');
-    if (!form) return;
-    e.preventDefault();
-    const li = form.closest('.adm-pts');
-    const m = ptsMembers.find((x) => x.user_id === li.dataset.uid);
-    const errEl = form.querySelector('[data-pts-err]');
-    const showErr = (text) => { errEl.textContent = text; errEl.hidden = !text; };
-    const amount = Number(form.elements.amount.value || 0);
-    const sign = Number(form.elements.sign.value);
-    const note = form.elements.note.value.trim();
-    if (!amount) { showErr('금액을 적어 주세요.'); form.elements.amount.focus(); return; }
-    if (!note) { showErr('사유를 적어 주세요. 회원 마이페이지 내역에 그대로 보입니다.'); form.elements.note.focus(); return; }
-    if (sign < 0 && amount > m.balance) { showErr(`보유 적립금(${won(m.balance)})보다 많이 차감할 수 없습니다.`); return; }
-    showErr('');
-    const btn = form.querySelector('[type=submit]');
-    btn.disabled = true;
-    const { data, error } = await db.rpc('admin_adjust_points', { p_user: m.user_id, p_amount: sign * amount, p_note: note });
-    btn.disabled = false;
-    if (error) { showErr(ptsErrText(error)); return; }
-    m.balance = Number(data) || 0;
-    PM.toast(`${m.member_id || '회원'} 님 적립금을 ${sign > 0 ? '지급' : '차감'}했습니다 · 보유 ${won(m.balance)}`);
-    renderPts();
   });
 
   /* ---------- B2B 도매 문의 ---------- */

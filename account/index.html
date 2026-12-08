@@ -62,11 +62,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://qssrtzvipwvxcfszxomo.supabase.co" crossorigin>   <!-- 제품 목록(Supabase)을 빨리 읽도록 미리 연결 -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;0,700;0,800;1,300;1,700&family=Noto+Sans+KR:wght@300;700&family=Noto+Sans+JP:wght@300;700&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261209d">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261209e">
 </head>
 <body class="page-sub page-acct">
   <!-- 상단 바 · PLANT 메뉴 (공통: assets/js/layout.js) -->
-  <script src="/assets/js/layout.js?v=20261209d"></script>
+  <script src="/assets/js/layout.js?v=20261209e"></script>
   <script>PM_LAYOUT.top()</script>
 
   <!-- ───────── 로그인 · 마이페이지 (assets/js/account.js · auth.js) ───────── -->
@@ -135,6 +135,12 @@
           <a class="my-nav__a" href="/terms/#refund" data-i18n="footReturns">교환 및 반품</a>
           <a class="my-nav__a" href="/contact/" data-i18n="myContact">문의하기</a>
         </div>
+        <!-- 관리자 계정에만 보임 (account.js showAdminLink): 이용자 관리 = 이 페이지의 #users 칸 (admin-users.js) · 페이지 관리 = /admin/ -->
+        <div class="my-nav__group" data-admin-group hidden>
+          <p class="my-nav__h" data-i18n="myAdmin">관리자</p>
+          <a class="my-nav__a" href="#users" data-my-go="users" data-i18n="myAdminUsers">이용자 관리</a>
+          <a class="my-nav__a" href="/admin/" data-i18n="myAdminPages">페이지 관리</a>
+        </div>
       </nav>
 
       <div class="my-main">
@@ -152,6 +158,12 @@
             <p data-i18n="ordersEmpty">구매 내역이 없습니다</p>
             <a class="btn-buy" href="/plant/" data-i18n="goShopping">쇼핑하러 가기</a>
           </div>
+        </section>
+
+        <!-- 관리자 › 이용자 관리 — 방문 통계 · 가입자 · 적립금 조정 · 강제 탈퇴 (assets/js/admin-users.js · supabase/web28) -->
+        <section class="my-panel is-wide adu" data-my-panel="users" data-adm-users hidden>
+          <h2 class="my__ptitle">이용자 관리</h2>
+          <div data-adu-body><p class="adu__msg">불러오는 중…</p></div>
         </section>
 
         <!-- 적립금 — 보유 적립금 · 적립 예정 · 내역 (배송 완료된 주문 상품 금액의 1% · supabase/web26 · assets/js/account.js 가 그림) -->
@@ -296,15 +308,16 @@
   <!-- 하단 · 검색 · 언어 창 (공통: assets/js/layout.js) -->
   <script>PM_LAYOUT.bottom()</script>
 
-  <script src="/assets/js/i18n.js?v=20261209d" defer></script>
-  <script src="/assets/js/main.js?v=20261209d" defer></script>
-  <script src="/assets/js/products.js?v=20261209d" defer></script>
-  <script src="/assets/js/shop.js?v=20261209d" defer></script>
-  <script src="/assets/js/cart.js?v=20261209d" defer></script>
-  <script src="/assets/js/form.js?v=20261209d" defer></script>
-  <script src="/assets/js/postcode.js?v=20261209d" defer></script>
+  <script src="/assets/js/i18n.js?v=20261209e" defer></script>
+  <script src="/assets/js/main.js?v=20261209e" defer></script>
+  <script src="/assets/js/products.js?v=20261209e" defer></script>
+  <script src="/assets/js/shop.js?v=20261209e" defer></script>
+  <script src="/assets/js/cart.js?v=20261209e" defer></script>
+  <script src="/assets/js/form.js?v=20261209e" defer></script>
+  <script src="/assets/js/postcode.js?v=20261209e" defer></script>
   <script src="/assets/vendor/supabase-2.118.0.js" defer></script>
-  <script src="/assets/js/auth.js?v=20261209d" defer></script>
-  <script src="/assets/js/account.js?v=20261209d" defer></script>
+  <script src="/assets/js/auth.js?v=20261209e" defer></script>
+  <script src="/assets/js/account.js?v=20261209e" defer></script>
+  <script src="/assets/js/admin-users.js?v=20261209e" defer></script>
 </body>
 </html>

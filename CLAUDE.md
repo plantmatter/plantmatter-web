@@ -48,3 +48,10 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - 수동 조정: 관리자 페이지 › POINTS — 회원 찾기(아이디 · 이메일 · 휴대폰) → 지급(+) / 차감(−) · 금액 · 사유(회원 마이페이지에 그대로 보임) · 차감은 보유액까지 — supabase/web27_points_admin.sql (`admin_points_members` · `admin_adjust_points`, 조정한 관리자 `created_by`)
 - 적립률을 바꾸면 세 곳을 같게: SQL `shop_points_rate()` · account.js `POINT_RATE` · checkout.js `POINT_RATE` · 이용약관 제16조의2 · i18n `ptsNote` / `coPoints`
 
+## 관리자 메뉴 (사장님 지시 2026-12)
+
+- 마이페이지 왼쪽 메뉴 맨 아래 '관리자' 묶음 (관리자 계정만 · account.js `showAdminLink`): **이용자 관리** = 마이페이지 `#users` 칸 (assets/js/admin-users.js) · **페이지 관리** = /admin/ (PLANTS · PRODUCTS · ORDERS · EVENTS · B2B · COLLAB)
+- 이용자 관리: 한눈에(방문자 · 페이지뷰 · 회원 수) · 가입자(찾기 · 적립금 지급/차감 · 내역 · 강제 탈퇴) · 방문 통계(14일 막대 · 많이 본 페이지 · 유입 경로) — supabase/web28_admin_users.sql
+- 강제 탈퇴 = 계정 전체 삭제(본인 탈퇴와 같음) · 사유 + 아이디 재입력 + '회원에게 알리고 소명 기회를 줬음' 체크(이용약관 제7조 ③) · 진행 중 주문 · 관리자 계정은 불가 · 기록(admin_actions) 1년
+- 방문 통계: layout.js 맨 아래가 페이지를 열 때 `log_visit` 호출 — 쿠키 · 저장소 식별자 없음, IP 저장 안 함(하루마다 바뀌는 값으로 같은 날 방문자만 셈) · 관리자 페이지 · 로봇 · 관리자로 로그인했던 기기(`pm-no-visit`) 제외 · 1년 보관 (개인정보처리방침 2 · 9)
+

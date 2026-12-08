@@ -424,3 +424,26 @@ ${collabItems}
     }
   };
 })();
+
+/* 방문 통계 (관리자 › 이용자 관리 · supabase/web28 log_visit) — 페이지를 열 때 한 번 알림
+   쿠키 · 브라우저 저장소에 아무것도 남기지 않음 (같은 날 방문자 수는 서버가 접속 정보를 되돌릴 수 없게 바꿔서 셈 · IP 저장 안 함)
+   관리자 페이지 · 검색 로봇 · 자동 브라우저 · 관리자로 로그인했던 기기(pm-no-visit)는 세지 않음 · 실패해도 화면에는 영향 없음 */
+(function () {
+  try {
+    if (!window.fetch || navigator.webdriver || !/(^|\.)plantmatter\.kr$/.test(location.hostname)) return;
+    if (/^\/(ja\/)?admin\//.test(location.pathname)) return;
+    try { if (localStorage.getItem('pm-no-visit') === '1') return; } catch (e) { /* 저장소를 못 쓰면 그냥 셈 */ }
+    var id = new URLSearchParams(location.search).get('id');
+    var path = location.pathname + (id && /^\/(ja\/)?(product|event)\/$/.test(location.pathname) && /^[A-Za-z0-9_-]{1,80}$/.test(id) ? '?id=' + id : '');
+    var ref = '';
+    try { if (document.referrer) { var r = new URL(document.referrer); if (!/(^|\.)plantmatter\.kr$/.test(r.hostname)) ref = r.hostname; } } catch (e) { /* 없음 */ }
+    var send = function () {
+      fetch('https://qssrtzvipwvxcfszxomo.supabase.co/rest/v1/rpc/log_visit', {
+        method: 'POST', keepalive: true,
+        headers: { apikey: 'sb_publishable_qJhjHRcc95Ew7bYRs3Qt4A_N0nQw9hu', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_site: 'pc', p_path: path, p_ref: ref })
+      }).catch(function () {});
+    };
+    if (document.readyState === 'complete') setTimeout(send, 800); else window.addEventListener('load', function () { setTimeout(send, 800); });
+  } catch (e) { /* 방문 통계는 실패해도 그만 */ }
+})();
