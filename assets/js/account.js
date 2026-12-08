@@ -393,6 +393,7 @@
       const PC = window.PM_GALLERY === 'stack';   // PC 사이트 (layout.js) — 표로 · 모바일은 카드로
       const SHOWN = ['waiting', 'paid', 'shipped', 'delivered', 'canceled'];
       const STEPS = ['waiting', 'paid', 'shipped', 'delivered'];
+      const PAST = ['delivered', 'canceled'];   // '지난 주문' — 나머지(입금 대기 · 결제 완료 · 배송 중)는 '진행 중인 주문'
       const PROG = ['paid', 'shipped', 'delivered'];   // 모바일 카드마다 진행 막대 (입금 대기 · 취소는 막대 없이 상태만)
       let orders = null;   // null: 아직 읽는 중 · 실패
       let view = 'all';
@@ -491,10 +492,18 @@
         if (none) { bar.innerHTML = ''; ordList.innerHTML = ''; return; }
         const rows = list.filter((o) => view === 'all' || o.status === view);
         const canceled = count('canceled');
-        bar.innerHTML = `<p class="ords__count">${esc(view === 'all' ? t('ordAll') : t(`ordSt_${view}`))} <b>${esc(t('ordCount', { n: rows.length }))}</b></p>
-          <p class="ords__links">${canceled && view !== 'canceled' ? `<button type="button" data-ord-view="canceled">${esc(t('ordSt_canceled'))} ${canceled}</button>` : ''}${view !== 'all' ? `<button type="button" data-ord-view="all">${esc(t('ordShowAll'))}</button>` : ''}</p>`;
-        ordList.innerHTML = !rows.length ? `<p class="ords__none">${esc(t('ordNoneHere'))}</p>`
-          : PC ? tableHtml(rows) : `<ul class="ords__cards">${rows.map(cardHtml).join('')}</ul>`;
+        const listHtml = (rs) => (PC ? tableHtml(rs) : `<ul class="ords__cards">${rs.map(cardHtml).join('')}</ul>`);
+        const countHtml = (label, n) => `<p class="ords__count">${esc(label)} <b>${esc(t('ordCount', { n }))}</b></p>`;
+        const links = `<p class="ords__links">${canceled && view !== 'canceled' ? `<button type="button" data-ord-view="canceled">${esc(t('ordSt_canceled'))} ${canceled}</button>` : ''}${view !== 'all' ? `<button type="button" data-ord-view="all">${esc(t('ordShowAll'))}</button>` : ''}</p>`;
+        if (view === 'all') {
+          /* 전체: '진행 중인 주문'(입금 대기 · 결제 완료 · 배송 중)과 '지난 주문'(배송 완료 · 취소 완료)을 나눠 보여 줌 (사장님 지시 2026-12) */
+          const groups = [['ordGroupNow', rows.filter((o) => !PAST.includes(o.status))], ['ordGroupPast', rows.filter((o) => PAST.includes(o.status))]].filter((g) => g[1].length);
+          bar.innerHTML = countHtml(t(groups[0][0]), groups[0][1].length) + links;
+          ordList.innerHTML = groups.map((g, i) => `${i ? `<div class="ords__bar ords__bar--sub">${countHtml(t(g[0]), g[1].length)}</div>` : ''}${listHtml(g[1])}`).join('');
+          return;
+        }
+        bar.innerHTML = countHtml(t(`ordSt_${view}`), rows.length) + links;
+        ordList.innerHTML = !rows.length ? `<p class="ords__none">${esc(t('ordNoneHere'))}</p>` : listHtml(rows);
       };
       /* 취소 창 — 사유를 고르고 '주문 취소하기' / '취소 요청하기' */
       let dlg = null;

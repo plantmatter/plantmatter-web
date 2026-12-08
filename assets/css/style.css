@@ -548,6 +548,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .ord-board__label { font-size: 12px; }
 .ords__msg { margin: 56px 0; }
 .ords__bar { margin: 34px 0 10px; font-size: 12px; }
+.ords__bar--sub { margin-top: 64px; }   /* 진행 중인 주문 아래 '지난 주문' 묶음 — 넉넉히 띄워 따로 보이게 */
 .ords__links button { font-size: 11px; }
 .ords__none { padding: 44px 0; font-size: 13px; }
 .ords__empty { padding: 72px 0 16px; }
