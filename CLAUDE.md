@@ -45,5 +45,6 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - 회원 주문이 '배송 완료'가 되면 상품 금액(배송비 제외)의 **1%** 적립 (원 단위 버림) · '배송 완료'에서 되돌리면 자동 회수 — DB 트리거 (supabase/web26_points.sql · 표 `shop_points`)
 - 테스트 결제(test) · 비회원 주문은 적립 안 함 · 유효기간 없음 · 탈퇴 시 삭제 · **지금은 적립만** (결제할 때 쓰는 기능은 아직 없음)
 - 마이페이지 › 적립금 (보유 · 적립 예정 · 내역) · 결제 화면 '적립 예정' 줄 (회원만) — account.js · checkout.js
+- 수동 조정: 관리자 페이지 › POINTS — 회원 찾기(아이디 · 이메일 · 휴대폰) → 지급(+) / 차감(−) · 금액 · 사유(회원 마이페이지에 그대로 보임) · 차감은 보유액까지 — supabase/web27_points_admin.sql (`admin_points_members` · `admin_adjust_points`, 조정한 관리자 `created_by`)
 - 적립률을 바꾸면 세 곳을 같게: SQL `shop_points_rate()` · account.js `POINT_RATE` · checkout.js `POINT_RATE` · 이용약관 제16조의2 · i18n `ptsNote` / `coPoints`
 
