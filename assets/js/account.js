@@ -175,12 +175,50 @@
       });
       return cur;
     };
-    const openPanel = (name, push = true) => {
-      const cur = goPanel(name);
-      const url = cur ? `#${cur}` : location.pathname + location.search;
-      if (push) history.pushState({ my: 1 }, '', url); else history.replaceState(history.state, '', url);
+    /* 칸을 바꿀 때 부드럽게 — 제품 상세에서 옆 식물로 넘어갈 때와 같은 느낌 (사장님 지시 2026-12):
+       나가는 칸은 살짝 밀리며 사라지고(0.2초), 새 칸은 반대쪽에서 미끄러져 들어옴 (style.css .my-out · .my-in)
+       방향 --my-dir: 메뉴에서 아래쪽 칸으로 가면 1 (오른쪽에서 들어옴) · 위쪽 칸 · 모바일에서 메뉴로 돌아가면 -1 */
+    const navOrder = ['', ...new Set([...myEl.querySelectorAll('[data-my-go]')].map((a) => a.dataset.myGo))];
+    const curName = () => (myEl.classList.contains('is-menu') ? '' : ((panels.find((x) => !x.hidden) || {}).dataset || {}).myPanel || '');
+    const shownEl = () => (myEl.classList.contains('is-menu') ? myEl.querySelector('.my-nav') : panels.find((x) => !x.hidden)) || null;
+    const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let swapT = 0;
+    let swapN = 0;
+    const showPanel = (name, animate, after) => {
+      const target = panels.some((x) => x.dataset.myPanel === name) ? name : WIDE ? 'orders' : '';
+      const from = curName();
+      const outEl = shownEl();
+      const n = ++swapN;
+      clearTimeout(swapT);
+      const swap = () => { goPanel(name); if (after) after(); };
+      if (!animate || calm() || myEl.hidden || target === from || !outEl) {
+        myEl.querySelectorAll('.my-out, .my-in').forEach((x) => x.classList.remove('my-out', 'my-in'));
+        swap();
+        return target;
+      }
+      myEl.style.setProperty('--my-dir', navOrder.indexOf(target) >= navOrder.indexOf(from) ? '1' : '-1');
+      outEl.classList.remove('my-in');
+      outEl.classList.add('my-out');
+      swapT = setTimeout(() => {
+        if (n !== swapN) return;
+        outEl.classList.remove('my-out');
+        swap();
+        const inEl = shownEl();
+        if (!inEl) return;
+        inEl.classList.add('my-in');   // 들어올 쪽에 먼저 놓고
+        void inEl.offsetWidth;
+        inEl.classList.remove('my-in');   // → 제자리로 (transition)
+      }, 200);
+      return target;
+    };
+    const toTop = () => {
       window.scrollTo(0, 0);
       myEl.scrollTop = 0;   // PC: 마이페이지 칸이 따로 스크롤되므로 맨 위로
+    };
+    const openPanel = (name, push = true, animate = true) => {
+      const cur = showPanel(name, animate, toTop);
+      const url = cur ? `#${cur}` : location.pathname + location.search;
+      if (push) history.pushState({ my: 1 }, '', url); else history.replaceState(history.state, '', url);
     };
     myEl.addEventListener('click', (e) => {
       const a = e.target.closest('[data-my-go]');
@@ -189,7 +227,7 @@
         if (history.state && history.state.my) history.back(); else openPanel('');
       }
     });
-    window.addEventListener('popstate', () => { if (!myEl.hidden) { goPanel(location.hash.slice(1)); window.scrollTo(0, 0); } });
+    window.addEventListener('popstate', () => { if (!myEl.hidden) showPanel(location.hash.slice(1), true, toTop); });
     const setOpen = (sec, open) => { if (open) openPanel(sec.dataset.myPanel); };   // 그 칸으로 이동 (회원 정보를 먼저 저장해야 할 때 등)
 
     /* ---------- 배송지: 기본 배송지(회원 정보에 저장, 받는 분 = 회원) + 추가 배송지 2곳(서버에서도 2곳 제한 — supabase/web03) ---------- */
@@ -567,7 +605,7 @@
       const u = A.user();
       if (!u) return;
       show('my');
-      goPanel(location.hash.slice(1));
+      showPanel(location.hash.slice(1), false);   // 처음 열 때는 효과 없이
       loadOrders();
       const F = infoForm.elements;
       F.email.value = u.email || '';
@@ -575,7 +613,7 @@
       try { customer = await A.getCustomer(); } catch (err) { customer = null; showErr(infoForm, err); }
       firstBox.hidden = Boolean(customer);
       setInfoMode(!customer);   // 처음 쓰는 회원은 바로 입력 칸, 아니면 보기
-      if (!customer) openPanel('info', false);   // 웹을 처음 쓰는 회원: 정보·동의 입력이 필요하니 회원 정보 칸을 먼저
+      if (!customer) openPanel('info', false, false);   // 웹을 처음 쓰는 회원: 정보·동의 입력이 필요하니 회원 정보 칸을 먼저
       const verified = Boolean(customer && customer.identity_verified_at);
       F.phone.readOnly = verified;   // 본인인증한 번호는 고정 (서버에서도 고정)
       root.querySelector('[data-phone-hint]').textContent = verified ? t('phoneVerified') : '';
@@ -672,7 +710,7 @@
       addresses = [];
       closeAddrForm();
       history.replaceState(null, '', location.pathname + location.search);
-      goPanel('');
+      showPanel('', false);
       window.scrollTo(0, 0);
     };
     const withdrawDialog = () => {
