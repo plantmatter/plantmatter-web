@@ -611,6 +611,55 @@
       };
     })();
 
+    /* ---------- 적립금 (supabase/web26): 배송 완료된 주문의 상품 금액(배송비 제외) × 1% — 사장님 지시 2026-12
+       보유 적립금(my_points) · 적립 예정(입금 대기 · 결제 완료 · 배송 중인 실제 주문) · 내역 (적립 + / 회수 −)
+       테스트 결제 주문은 적립되지 않음 · 지금은 적립만 (결제할 때 쓰는 기능은 나중에)
+       적립률을 바꾸면 supabase 의 shop_points_rate() · checkout.js 의 POINT_RATE 도 같게 */
+    const POINT_RATE = 0.01;
+    const loadPoints = (() => {
+      const box = root.querySelector('[data-points]');
+      if (!box) return () => {};
+      const balEl = box.querySelector('[data-pts-balance]');
+      const penEl = box.querySelector('[data-pts-pending]');
+      const listEl = box.querySelector('[data-pts-list]');
+      const won = (n) => (window.PM_SHOP ? window.PM_SHOP.won(n) : `₩ ${Number(n).toLocaleString('ko-KR')}`);
+      const ymd = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
+      let data = null;   // { balance, pending, rows } · 'fail'
+      const render = () => {
+        if (data === 'fail') { balEl.textContent = penEl.textContent = '–'; listEl.innerHTML = `<li class="pts__none">${esc(t('ptsLoadFail'))}</li>`; return; }
+        if (!data) { balEl.textContent = penEl.textContent = '…'; listEl.innerHTML = ''; return; }
+        balEl.textContent = won(data.balance);
+        penEl.textContent = won(data.pending);
+        listEl.innerHTML = data.rows.length ? data.rows.map((r) => `<li class="pts__row">
+            <span class="pts__date">${esc(ymd(r.created_at))}</span>
+            <span class="pts__what">${esc(t(r.kind === 'earn' ? 'ptsEarn' : r.kind === 'revoke' ? 'ptsRevoke' : 'ptsAdjust'))}${r.order_id ? `<small>${esc(r.order_id)}</small>` : r.note ? `<small>${esc(r.note)}</small>` : ''}</span>
+            <b class="pts__amt${r.amount < 0 ? ' is-minus' : ''}">${r.amount > 0 ? '+' : '−'}${esc(won(Math.abs(r.amount)).replace(/^₩\s*/, ''))}</b>
+          </li>`).join('') : `<li class="pts__none">${esc(t('ptsEmpty'))}</li>`;
+      };
+      PM.onLang(render);
+      return async () => {
+        const c = A.client && A.client();
+        const u = A.user();
+        if (!c || !u) return;
+        data = null;
+        render();
+        try {
+          const [rows, bal, pend] = await Promise.all([
+            c.from('shop_points').select('id,order_id,kind,amount,note,created_at').eq('user_id', u.id).order('created_at', { ascending: false }).limit(100),
+            c.rpc('my_points'),
+            c.from('shop_orders').select('subtotal,amount,shipping').eq('user_id', u.id).eq('test', false).in('status', ['waiting', 'paid', 'shipped']).limit(100),
+          ]);
+          if (rows.error || bal.error || pend.error) throw rows.error || bal.error || pend.error;
+          const base = (o) => Math.max(0, o.subtotal != null ? o.subtotal : (o.amount || 0) - (o.shipping || 0));
+          data = { balance: Number(bal.data) || 0, pending: (pend.data || []).reduce((sum, o) => sum + Math.floor(base(o) * POINT_RATE), 0), rows: rows.data || [] };
+        } catch (err) {
+          console.error(err);
+          data = 'fail';
+        }
+        render();
+      };
+    })();
+
     const openMy = async () => {
       showAdminLink();
       const u = A.user();
@@ -618,6 +667,7 @@
       show('my');
       showPanel(location.hash.slice(1), false);   // 처음 열 때는 효과 없이
       loadOrders();
+      loadPoints();
       const F = infoForm.elements;
       F.email.value = u.email || '';
       showErr(infoForm, null);

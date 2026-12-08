@@ -88,6 +88,9 @@
   }
 
   /* ---------- 주문 상품 · 금액 ---------- */
+  /* 적립 예정 (회원만 · 배송 완료 후 상품 금액의 1% — supabase/web26 · account.js 와 같은 값) */
+  const POINT_RATE = 0.01;
+  let member = false;
   const renderSummary = () => {
     const lang = PM.getLang();
     document.title = `${t('checkout')} — PLANT MATTER`;
@@ -102,7 +105,8 @@
     sumEl.innerHTML = `
       <div><dt>${esc(t('subtotal'))}</dt><dd>${esc(won(subtotal))}</dd></div>
       ${S.shipRowHtml(shipping, t)}
-      <div class="co-sum__total"><dt>${esc(t('payTotal'))}</dt><dd>${esc(won(amount))}</dd></div>`;
+      <div class="co-sum__total"><dt>${esc(t('payTotal'))}</dt><dd>${esc(won(amount))}</dd></div>
+      ${member ? `<div class="co-sum__pts"><dt>${esc(t('coPoints'))}${S.isTest && S.isTest() ? `<small>${esc(t('coPointsTest'))}</small>` : ''}</dt><dd>${esc(won(Math.floor(subtotal * POINT_RATE)))}</dd></div>` : ''}`;
     payBtn.textContent = t('payBtn', { amount: won(amount) });
   };
   PM.onLang(() => { if (form.hidden) showNone(); else renderSummary(); });
@@ -175,6 +179,8 @@
         memberNote.hidden = false;
         return;
       }
+      member = true;
+      if (!form.hidden) renderSummary();
       const [c, extras] = await Promise.all([A.getCustomer().catch(() => null), A.listAddresses().catch(() => [])]);
       fillEmpty({ buyerEmail: u.email, buyerPhone: c && c.phone, zip: c && c.zip, addr: c && c.addr, addr2: c && c.addr2 });   // 주문자 이름은 직접 입력 (회원 정보에 실명을 받지 않음)
       /* 기본 배송지로 채워졌고 받는 분이 저장돼 있으면 받는 분 · 연락처도 (아직 아무것도 안 쓴 경우만) */

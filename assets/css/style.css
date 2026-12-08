@@ -405,6 +405,9 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .co-sum dd { margin: 0; }
 .co-sum .co-sum__total { align-items: baseline; margin-top: 10px; padding-top: 16px; border-top: 1px solid var(--line); }
 .co-sum__total dt { color: var(--text); }
+.co-sum .co-sum__pts { align-items: baseline; padding-top: 8px; font-size: 12px; }   /* 적립 예정 (회원만 · checkout.js) */
+.co-sum__pts dt small { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
+.co-sum__pts dd { color: var(--mid); }
 .co-sum__total dd { font-size: 20px; letter-spacing: .01em; }
 .co__agree { margin: 4px 0 14px; }
 .co__err { margin: 0 0 12px; font-size: 13px; line-height: 1.6; color: #b3261e; }
@@ -613,6 +616,21 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .addr-item__act { display: flex; justify-content: flex-end; gap: 14px; margin-top: 6px; }
 .addr-add, .my__pad > .addr-add { width: 100%; margin-top: 24px; }
 /* 회원 정보 보기 (탬버린즈처럼) · 회원 탈퇴 창 */
+/* 적립금 (마이페이지 · account.js loadPoints · supabase/web26) — 위: 보유 · 적립 예정 / 아래: 내역 (날짜 · 내용 · +금액) */
+.pts__sum { margin: 0 0 14px; padding: 18px 20px; background: #f6f6f4; }
+.pts__sum > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 3px 0; font-size: 13px; }
+.pts__sum dt { color: var(--mid); }
+.pts__sum dd { margin: 0; }
+.pts__sum .pts__bal { padding-bottom: 8px; }
+.pts__sum .pts__bal dt { color: var(--text); }
+.pts__sum .pts__bal dd { font-size: 18px; font-weight: 500; }
+.pts__list { margin: 22px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--text); }
+.pts__row { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.pts__date { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pts__what small { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); word-break: break-all; }
+.pts__amt { font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pts__amt.is-minus { color: var(--muted); font-weight: 400; }
+.pts__none { padding: 32px 0; text-align: center; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); }
 .my-info__list { margin: 0 0 40px; font-size: 14px; line-height: 1.7; }
 .my-info__list > div { display: flex; gap: 6px; padding: 4px 0; }
 .my-info__list dt { flex: none; color: var(--mid); }

@@ -39,3 +39,11 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - 배송비는 **장바구니 · 주문/결제에서만** 보임: `배송비 [5만원 이상 구매 시 무료]   ₩ 4,500` (무료면 ₩ 0) — shop.js `shipRowHtml` · style.css `.ship-badge`
 - 제품 상세 페이지(상품)에는 배송비를 넣지 않음.
 - 금액: 4,500원, 상품 합계 50,000원 이상 무료 — shop.js `shippingFee` · `freeShippingOver` = 함수 `SHIPPING` (세 곳 같게)
+
+## 적립금 (사장님 지시 2026-12)
+
+- 회원 주문이 '배송 완료'가 되면 상품 금액(배송비 제외)의 **1%** 적립 (원 단위 버림) · '배송 완료'에서 되돌리면 자동 회수 — DB 트리거 (supabase/web26_points.sql · 표 `shop_points`)
+- 테스트 결제(test) · 비회원 주문은 적립 안 함 · 유효기간 없음 · 탈퇴 시 삭제 · **지금은 적립만** (결제할 때 쓰는 기능은 아직 없음)
+- 마이페이지 › 적립금 (보유 · 적립 예정 · 내역) · 결제 화면 '적립 예정' 줄 (회원만) — account.js · checkout.js
+- 적립률을 바꾸면 세 곳을 같게: SQL `shop_points_rate()` · account.js `POINT_RATE` · checkout.js `POINT_RATE` · 이용약관 제16조의2 · i18n `ptsNote` / `coPoints`
+
