@@ -28,6 +28,8 @@
   /* 상세 페이지 사진 보기 방식: 'slide' = 옆으로 넘기기 · 'stack' = 세로로 길게 이어 붙이기
      사이트마다 assets/js/layout.js 의 window.PM_GALLERY 한 줄로 정함 (지금: PC stack · 모바일 slide) */
   const GALLERY = window.PM_GALLERY === 'stack' ? 'stack' : 'slide';   // 사이트마다 layout.js 의 PM_GALLERY (PC: stack · 모바일: slide)
+  /* 첫 사진(대표) 틀: PC 는 모든 제품 세로 3:4 · 모바일은 1:1 (사장님 지시 2026-12) — 사이트마다 layout.js 의 window.PM_MAIN_TALL */
+  const MAIN_TALL = window.PM_MAIN_TALL === true;
   const CHEV = '<svg class="acc__chev" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>';
   const MINUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"/></svg>';
   const PLUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M8 3v10"/></svg>';
@@ -140,16 +142,19 @@
 
   /* ---------- 사진 (첫 장 = 목록 썸네일 · 아래 그라데이션) ----------
      slide: 옆으로 넘기기 — 3초마다 저절로 (메인 화면처럼) · 사진 위 점: 지금 사진은 진하게 · 점을 누르면 그 사진 · 모바일은 밀어서 · 키보드 ← → · 트랙패드
-            모든 사진이 같은 틀 (식물: 대표 사진에 맞춘 3:4 · 협업 제품: 1:1) — 1:1 · 가로 사진은 잘리지 않게 가로 가득 놓고
-            위아래는 흰 배경 (사진 배경도 흰색이라 이어져 보임) · 넘길 때 높이가 안 바뀜
+            모든 사진이 같은 틀 (모바일: 1:1 · 대표 사진이 3:4 인 사이트(MAIN_TALL)면 3:4 — 1:1 · 가로 사진은 잘리지 않게 가로 가득 놓고
+            위아래는 흰 배경 (사진 배경도 흰색이라 이어져 보임)) · 넘길 때 높이가 안 바뀜
      stack: 세로로 이어 붙이기 (가로 사진은 제 비율) */
   /* 사진 배경 처리 (둘째 장부터)
      · PC (stack, 세로로 이어 붙임): 모두 같은 회색 톤 — 사진끼리 경계 없이 이어지게
      · 모바일 (slide, 한 장씩): 기본은 회색 톤 · 주소 끝 #white = 흰 배경 그대로 · #grad = 첫 장처럼 흰 배경 + 아래 그라데이션
-       (예: …/staurogyne-subglabra-3.jpg?v=5#white · …/ficus-murung-raya-2.jpg?v=2#grad) */
+       (예: …/staurogyne-subglabra-3.jpg?v=5#white · …/ficus-murung-raya-2.jpg?v=2#grad)
+     첫 장 (대표 3:4 사진): 모바일 1:1 틀에서는 가운데를 잘라 보임 · 주소 끝 #y84 처럼 쓰면 위에서 84% 지점을 기준으로 자름
+       (0 = 맨 위 · 50 = 가운데 · 100 = 맨 아래 — 피사체가 가운데가 아닌 사진용. PC 3:4 틀에서는 사진 전체가 보여 영향 없음) */
   const figureHtml = (raw, i, name, lazy) => {
-    const mark = (String(raw).match(/#(white|grad)$/) || [])[1] || '';
-    const src = String(raw).replace(/#(white|grad)$/, '');
+    const mark = (String(raw).match(/#(white|grad|y\d{1,3})$/) || [])[1] || '';
+    const src = String(raw).replace(/#(white|grad|y\d{1,3})$/, '');
+    const posY = /^y\d+$/.test(mark) ? Math.min(100, Number(mark.slice(1))) : null;   // #y84 → 1:1 틀에서 자르는 높이
     let cls = '';
     if (p.plain) cls = ' is-plain';
     else if (!i) cls = '';
@@ -157,8 +162,8 @@
     else if (mark === 'white') cls = ' is-plain';
     else if (mark === 'grad') cls = '';
     else cls = ' is-tone';
-    if (!i && p.category) cls += ' is-main';   // 식물 대표 사진: 3:4 틀 (style.css .pd__img.is-main) · 협업 · PRODUCT(BASE Series 등) 제품은 모두 1:1
-    return `<figure class="pd__img${cls}"><img src="${esc(src)}" alt="${i ? '' : esc(name)}" width="750" height="1000"${i && lazy ? ' loading="lazy"' : ''}></figure>`;
+    if (!i && MAIN_TALL) cls += ' is-main';   // 대표 사진 3:4 틀 (style.css .pd__img.is-main) — PC 만, 모든 제품 · 모바일은 1:1
+    return `<figure class="pd__img${cls}"><img src="${esc(src)}" alt="${i ? '' : esc(name)}" width="750" height="1000"${posY === null ? '' : ` style="object-position: 50% ${posY}%"`}${i && lazy ? ' loading="lazy"' : ''}></figure>`;
   };
   const mediaHtml = (images, name) => {
     if (GALLERY !== 'slide' || images.length < 2) {
@@ -168,7 +173,7 @@
         : '';
       return `<div class="pd__media">${images.map((src, i) => figureHtml(src, i, name, true)).join('')}${vdots}</div>`;
     }
-    return `<div class="pd__media is-slide${p.category ? ' is-tall' : ''}" data-gal>
+    return `<div class="pd__media is-slide${MAIN_TALL ? ' is-tall' : ''}" data-gal>
         <div class="pd-gal">
           <div class="pd-gal__track" data-gal-track tabindex="0" role="group" aria-roledescription="carousel" aria-label="${esc(t('galLabel', { n: images.length }))}">${images.map((src, i) => figureHtml(src, i, name, false)).join('')}</div>
           <div class="pd-gal__dots" role="group" aria-label="${esc(t('galPick'))}">${images.map((_, i) => `<button class="pd-dot${i ? '' : ' is-active'}" type="button" data-gal-bar="${i}" aria-label="${esc(t('galGo', { n: i + 1, total: images.length }))}" aria-current="${i ? 'false' : 'true'}"><span class="pd-dot__timer"></span></button>`).join('')}</div>
