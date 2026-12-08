@@ -491,10 +491,9 @@
         ordList.hidden = none;
         if (none) { bar.innerHTML = ''; ordList.innerHTML = ''; return; }
         const rows = list.filter((o) => view === 'all' || o.status === view);
-        const canceled = count('canceled');
         const listHtml = (rs) => (PC ? tableHtml(rs) : `<ul class="ords__cards">${rs.map(cardHtml).join('')}</ul>`);
         const countHtml = (label, n) => `<p class="ords__count">${esc(label)} <b>${esc(t('ordCount', { n }))}</b></p>`;
-        const links = `<p class="ords__links">${canceled && view !== 'canceled' ? `<button type="button" data-ord-view="canceled">${esc(t('ordSt_canceled'))} ${canceled}</button>` : ''}${view !== 'all' ? `<button type="button" data-ord-view="all">${esc(t('ordShowAll'))}</button>` : ''}</p>`;
+        const links = view !== 'all' ? `<p class="ords__links"><button type="button" data-ord-view="all">${esc(t('ordShowAll'))}</button></p>` : '';   // 단계를 골랐을 때만 '전체 보기' (취소 완료는 '지난 주문'에 이미 보여서 따로 링크 없음)
         if (view === 'all') {
           /* 전체: '진행 중인 주문'(입금 대기 · 결제 완료 · 배송 중)과 '지난 주문'(배송 완료 · 취소 완료)을 나눠 보여 줌 (사장님 지시 2026-12) */
           const groups = [['ordGroupNow', rows.filter((o) => !PAST.includes(o.status))], ['ordGroupPast', rows.filter((o) => PAST.includes(o.status))]].filter((g) => g[1].length);
