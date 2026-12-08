@@ -146,12 +146,14 @@
   };
   pickEl.addEventListener('click', (e) => { const b = e.target.closest('[data-pick]'); if (b) applyPick(b.dataset.pick); });
   PM.onLang(renderPick);
+  /* 기본 배송지: 받는 분을 저장해 두었으면 받는 분 · 연락처도 채움 (supabase/web25) · 없으면 예전처럼 '주문자와 같음' */
+  const defaultFill = (c) => (c.ship_name
+    ? { same: false, recvName: c.ship_name, recvPhone: c.ship_phone || c.phone || '', zip: c.zip, addr: c.addr, addr2: c.addr2 }
+    : { same: true, recvName: '', recvPhone: '', zip: c.zip, addr: c.addr, addr2: c.addr2 });
   const setupPick = (c, extras) => {
     if (!extras.length) return;
     pickOpts = [];
-    if (c && c.addr) {
-      pickOpts.push({ key: 'default', label: () => t('addrDefault'), fill: () => ({ same: true, recvName: '', recvPhone: '', zip: c.zip, addr: c.addr, addr2: c.addr2 }) });
-    }
+    if (c && c.addr) pickOpts.push({ key: 'default', label: () => c.ship_label || t('addrDefault'), fill: () => defaultFill(c) });
     extras.forEach((a, i) => pickOpts.push({
       key: String(a.id), label: () => a.label || t('addrNoLabel', { n: i + 1 }),
       fill: () => ({ same: false, recvName: a.name, recvPhone: a.phone, zip: a.zip, addr: a.addr, addr2: a.addr2 }),
@@ -175,6 +177,14 @@
       }
       const [c, extras] = await Promise.all([A.getCustomer().catch(() => null), A.listAddresses().catch(() => [])]);
       fillEmpty({ buyerEmail: u.email, buyerPhone: c && c.phone, zip: c && c.zip, addr: c && c.addr, addr2: c && c.addr2 });   // 주문자 이름은 직접 입력 (회원 정보에 실명을 받지 않음)
+      /* 기본 배송지로 채워졌고 받는 분이 저장돼 있으면 받는 분 · 연락처도 (아직 아무것도 안 쓴 경우만) */
+      if (c && c.addr && c.ship_name && !(prev && prev.ship) && !F.recvName.value && F.zip.value === c.zip && F.addr.value.trim() === c.addr) {
+        const v = defaultFill(c);
+        sameBox.checked = false;
+        syncSame();
+        F.recvName.value = v.recvName;
+        F.recvPhone.value = v.recvPhone;
+      }
       setupPick(c, extras);
     });
   }

@@ -248,15 +248,16 @@
         addBtn.hidden = true;
         return;
       }
-      /* 배송지 카드 (탬버린즈 주소록처럼): 이름 + 표시, 우편번호, 주소, 상세 주소, 오른쪽 아래 수정 · 삭제
-         기본 배송지 = 주문자 정보로 받음 (회원 정보 · 휴대폰) */
+      /* 배송지 카드 (탬버린즈 주소록처럼): 받는 분 + 표시, 연락처, 우편번호, 주소, 상세 주소, 오른쪽 아래 수정 · 삭제
+         기본 배송지도 배송지 이름 · 받는 분 · 연락처를 따로 가짐 (supabase/web25 · 연락처를 비워 두면 회원 휴대폰 번호) */
       const c = customer;
       const lines = (x) => `<p>${esc(x.zip)}</p><p>${esc(x.addr)}</p>${x.addr2 ? `<p>${esc(x.addr2)}</p>` : ''}`;
       const tel = (v) => { const x = String(v || '').replace(/\D/g, ''); return x.length === 11 ? `${x.slice(0, 3)}-${x.slice(3, 7)}-${x.slice(7)}` : x.length === 10 ? `${x.slice(0, 3)}-${x.slice(3, 6)}-${x.slice(6)}` : x; };
+      const defPhone = c && (c.ship_phone || c.phone);
       const def = c && c.addr
         ? `<li class="addr-item addr-item--default" data-id="default">
-          <p class="addr-item__head"><span class="addr-item__tag">${esc(t('addrDefault'))}</span>${c.phone ? `<span class="addr-item__sub">${esc(tel(c.phone))}</span>` : ''}</p>
-          <div class="addr-item__text">${lines(c)}</div>
+          <p class="addr-item__head">${c.ship_name ? `<b class="addr-item__name">${esc(c.ship_name)}</b>` : ''}<span class="addr-item__tag">${esc(t('addrDefault'))}</span>${c.ship_label ? `<span class="addr-item__tag is-soft">${esc(c.ship_label)}</span>` : ''}</p>
+          <div class="addr-item__text">${defPhone ? `<p>${esc(tel(defPhone))}</p>` : ''}${lines(c)}</div>
           <div class="addr-item__act"><button class="link-btn" type="button" data-addr-edit>${esc(t('addrEdit'))}</button></div>
         </li>`
         : `<li class="addr-item addr-item--default" data-id="default">
@@ -298,13 +299,16 @@
       addrCheck.clear();
       showErr(addrForm, null);
       const F = addrForm.elements;
-      extraFields.hidden = editing === 'default';   // 기본 배송지는 받는 분이 회원 본인이라 주소만
-      if (editing === 'default') ['zip', 'addr', 'addr2'].forEach((k) => { F[k].value = customer[k] || ''; });
-      else if (a) ['label', 'name', 'phone', 'zip', 'addr', 'addr2'].forEach((k) => { F[k].value = a[k] || ''; });
+      extraFields.hidden = false;   // 기본 배송지도 배송지 이름 · 받는 분 · 연락처를 고칠 수 있음 (사장님 지시 2026-12)
+      if (editing === 'default') {
+        const c = customer;
+        Object.entries({ label: c.ship_label, name: c.ship_name, phone: c.ship_phone || c.phone, zip: c.zip, addr: c.addr, addr2: c.addr2 })
+          .forEach(([k, v]) => { F[k].value = v || ''; });
+      } else if (a) ['label', 'name', 'phone', 'zip', 'addr', 'addr2'].forEach((k) => { F[k].value = a[k] || ''; });
       addrTitle(book).textContent = t(editing === 'default' ? 'addrDefault' : editing === 'new' ? 'addrNewTitle' : 'addrEditTitle');
       addrForm.hidden = false;
       renderBook();
-      (editing === 'default' ? F.zip : F.label).focus();
+      F.label.focus();
     };
     addBtn.addEventListener('click', () => openAddrForm(null));
     addrForm.querySelector('[data-addr-cancel]').addEventListener('click', closeAddrForm);
@@ -344,8 +348,7 @@
       busy(addrForm, true);
       try {
         if (editing === 'default') {
-          await A.saveCustomer({ name: customer.name, phone: customer.phone, zip: data.zip, addr: data.addr, addr2: data.addr2,
-            marketing: Boolean(customer.marketing_consent) });
+          await A.saveDefaultAddress(data);   // 회원 아이디 · 휴대폰 번호는 그대로 (supabase/web25)
           customer = await A.getCustomer();
         } else if (editing === 'new') await A.addAddress(data);
         else await A.updateAddress(editing, data);
