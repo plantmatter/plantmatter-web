@@ -1,6 +1,7 @@
 /* PLANT MATTER — 관리자 페이지 (/admin/)
    관리자 명단(public.app_admins, 앱과 같음)에 있는 계정으로 로그인하면 열립니다.
    - 제품: 가격 · 재고 · 판매 상태(판매 중 / 품절 / 숨김) 바로 고치기, 순서 바꾸기, 새 제품 등록 · 수정 · 삭제(사진 올리기 포함)
+     식물(PLANT 분류)과 제품(PRODUCT · COLLAB)은 따로 등록 · 목록도 따로 ('+ 새 식물' / '+ 새 제품' · 사장님 지시 2026-12)
    - B2B 도매 문의 · COLLAB 협업 제안: 목록 보기, 사업자등록증 열기, 지우기
    고친 내용은 Supabase 의 shop_products 표에 바로 저장되고 사이트에 바로 반영됩니다 (supabase/web08_admin_products.sql).
    읽기·쓰기 권한은 서버(RLS)가 관리자인지 다시 확인하므로, 이 화면을 흉내 내도 관리자가 아니면 아무것도 바뀌지 않습니다.
@@ -83,7 +84,7 @@
     products = data || [];
     renderProducts();
   };
-  const rowHtml = (p, i) => `<li class="adm-row${p.status === 'hidden' ? ' is-hidden' : ''}" data-id="${esc(p.id)}">
+  const rowHtml = (p, i, n) => `<li class="adm-row${p.status === 'hidden' ? ' is-hidden' : ''}" data-id="${esc(p.id)}">
       <span class="adm-row__img${p.plain ? ' is-plain' : ''}">${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy">` : ''}</span>
       <span class="adm-row__text">
         <a class="adm-row__name" href="/product/?id=${encodeURIComponent(p.id)}" target="_blank" rel="noopener">${esc((p.name && p.name.ko) || p.id)}</a>
@@ -95,14 +96,21 @@
       <label class="adm-row__field"><span>상태</span><span class="select"><select name="status">${Object.entries(STATUS).map(([v, l]) => `<option value="${v}"${p.status === v ? ' selected' : ''}>${l}</option>`).join('')}</select><svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></span></label>
       <span class="adm-row__btns">
         <button class="adm-icon" type="button" data-move="-1" aria-label="위로"${i === 0 ? ' disabled' : ''}>↑</button>
-        <button class="adm-icon" type="button" data-move="1" aria-label="아래로"${i === products.length - 1 ? ' disabled' : ''}>↓</button>
+        <button class="adm-icon" type="button" data-move="1" aria-label="아래로"${i === n - 1 ? ' disabled' : ''}>↓</button>
         <button class="btn-line adm-row__edit" type="button" data-edit>편집</button>
         <button class="btn-buy adm-row__save" type="button" data-save hidden>저장</button>
       </span>
     </li>`;
+  /* 목록도 식물 · 제품을 따로 (순서 ↑↓ 는 같은 묶음 안에서만) */
+  const isPlant = (p) => Boolean(p.category);
+  const groupOf = (p) => products.filter((x) => isPlant(x) === isPlant(p));
   const renderProducts = () => {
-    $('[data-adm-count]').textContent = `${products.length}개의 제품 · 판매 중 ${products.filter((p) => p.status === 'available' && p.stock !== 0).length}`;
-    listEl.innerHTML = products.length ? `<ul class="adm-list">${products.map(rowHtml).join('')}</ul>` : '<p class="adm__empty">제품이 없습니다.</p>';
+    const plants = products.filter(isPlant);
+    const goods = products.filter((p) => !isPlant(p));
+    const selling = products.filter((p) => p.status === 'available' && p.stock !== 0).length;
+    $('[data-adm-count]').textContent = `식물 ${plants.length} · 제품 ${goods.length} · 판매 중 ${selling}`;
+    const group = (title, list, empty) => `<section class="adm-group"><h2 class="adm-group__title">${title} <span>${list.length}</span></h2>${list.length ? `<ul class="adm-list">${list.map((p, i) => rowHtml(p, i, list.length)).join('')}</ul>` : `<p class="adm__empty">${empty}</p>`}</section>`;
+    listEl.innerHTML = group('식물', plants, '등록된 식물이 없습니다.') + group('제품', goods, '등록된 제품이 없습니다.');
   };
   const numOrNull = (v) => { const d = String(v).replace(/[^\d]/g, ''); return d === '' ? null : Number(d); };
 
@@ -137,9 +145,11 @@
     }
     const mv = e.target.closest('[data-move]');
     if (mv) {
+      const g = groupOf(p);
+      const q = g[g.indexOf(p) + Number(mv.dataset.move)];   // 같은 묶음(식물 / 제품)에서 바로 위 · 아래
+      if (!q) return;
       const i = products.indexOf(p);
-      const j = i + Number(mv.dataset.move);
-      if (j < 0 || j >= products.length) return;
+      const j = products.indexOf(q);
       [products[i], products[j]] = [products[j], products[i]];
       /* 순서 번호를 10, 20, 30 … 으로 다시 매겨 바뀐 것만 저장 */
       const changes = products.map((x, k) => ({ x, sort: (k + 1) * 10 })).filter(({ x, sort }) => x.sort !== sort);
@@ -162,11 +172,26 @@
   let editing = null;      // 고치는 제품 (새 제품이면 null)
   let pendingImage = null; // 새로 고른 사진 (750×1000 JPEG Blob)
 
-  /* 구분 칸: PLANT 분류 · PRODUCT · (MATTER) · COLLABORATION 목록 (layout.js) */
-  F.where.innerHTML = `<optgroup label="PLANT">${cats().map((c) => `<option value="category:${esc(c.id)}">${esc(c.name)}</option>`).join('')}</optgroup>`
-    + `<optgroup label="PRODUCT">${lines().map((c) => `<option value="line:${esc(c.id)}">${esc(c.name)}</option>`).join('')}</optgroup>`
-    + (matters().length ? `<optgroup label="MATTER">${matters().map((c) => `<option value="matter:${esc(c.id)}">${esc(c.name)}</option>`).join('')}</optgroup>` : '')
-    + `<optgroup label="COLLAB">${collabs().map((c) => `<option value="collab:${esc(c.id)}">${esc(c.name)}</option>`).join('')}</optgroup>`;
+  /* 구분 칸 (layout.js 목록): 식물 → PLANT 분류만 · 제품 → PRODUCT · (MATTER) · COLLAB 만 — 식물과 제품은 따로 등록 */
+  const whereLabel = $('[data-adm-where-label]');
+  const KIND = {
+    plant: { title: ['새 식물', '식물 편집'], del: '식물 삭제', label: '분류 (PLANT)', idPh: '예: ficus-punctata', namePh: '예: 피커스 푼타타 · 같은 종 여러 개체는 끝에 #1, #2',
+      options: () => `<optgroup label="PLANT">${cats().map((c) => `<option value="category:${esc(c.id)}">${esc(c.name)}</option>`).join('')}</optgroup>` },
+    product: { title: ['새 제품', '제품 편집'], del: '제품 삭제', label: '구분 (PRODUCT · COLLAB)', idPh: '예: terra-base-s', namePh: '예: 테라 베이스',
+      options: () => `<optgroup label="PRODUCT">${lines().map((c) => `<option value="line:${esc(c.id)}">${esc(c.name)}</option>`).join('')}</optgroup>`
+        + (matters().length ? `<optgroup label="MATTER">${matters().map((c) => `<option value="matter:${esc(c.id)}">${esc(c.name)}</option>`).join('')}</optgroup>` : '')
+        + `<optgroup label="COLLAB">${collabs().map((c) => `<option value="collab:${esc(c.id)}">${esc(c.name)}</option>`).join('')}</optgroup>` },
+  };
+  let kind = 'plant';
+  const setKind = (k) => {
+    kind = KIND[k] ? k : 'plant';
+    const K = KIND[kind];
+    F.where.innerHTML = K.options();
+    if (whereLabel) whereLabel.textContent = K.label;
+    F.id.placeholder = K.idPh;
+    F.name_ko.placeholder = K.namePh;
+  };
+  setKind('plant');
 
   const setEditor = (open) => {
     editor.classList.toggle('is-open', open);
@@ -178,15 +203,16 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && editor.classList.contains('is-open')) setEditor(false); });
 
   const showPreview = (src) => { imgPreview.innerHTML = src ? `<img src="${esc(src)}" alt="">` : '<span>사진 없음</span>'; };
-  const openEditor = (p) => {
+  const openEditor = (p, k) => {
     editing = p || null;
     pendingImage = null;
     form.reset();
+    setKind(p ? (isPlant(p) ? 'plant' : 'product') : k);   // 고칠 때는 그 제품이 식물인지로
     formErr.hidden = true;
     delBtn.hidden = !p;
     delBtn.dataset.armed = '';
-    delBtn.textContent = '제품 삭제';
-    editTitle.textContent = p ? '제품 편집' : '새 제품';
+    delBtn.textContent = KIND[kind].del;
+    editTitle.textContent = KIND[kind].title[p ? 1 : 0];
     F.id.readOnly = Boolean(p);
     if (p) {
       F.id.value = p.id;
@@ -230,7 +256,7 @@
     showTaxon();
     setEditor(true);
   };
-  $('[data-adm-new]').addEventListener('click', () => openEditor(null));
+  document.querySelectorAll('[data-adm-new]').forEach((b) => b.addEventListener('click', () => openEditor(null, b.dataset.admNew)));   // '+ 새 식물' · '+ 새 제품'
 
   /* ID 자동 제안 (새 제품): 식물은 학명 + 개체 번호, 제품은 영어 이름에서 */
   const slug = (v) => String(v).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
@@ -511,7 +537,7 @@
       if (editing) res = await db.from('shop_products').update(row).eq('id', editing.id);
       else res = await db.from('shop_products').insert({ ...row, sort: (products.reduce((m, p) => Math.max(m, p.sort || 0), 0)) + 10 });
       if (res.error) throw res.error;
-      const done = editing ? '저장했습니다' : '새 제품을 등록했습니다';
+      const done = editing ? '저장했습니다' : kind === 'plant' ? '새 식물을 등록했습니다' : '새 제품을 등록했습니다';
       PM.toast(trWarn ? `저장했습니다 · 자동 번역은 못 했습니다 (${trWarn}) — 영어 · 일본어는 한국어로 보입니다`
         : trPending ? `${done} · 영어 · 일본어 번역이 아직 없는 칸이 있습니다 (번역을 올리기 전까지는 한국어로 보입니다)` : done);
       setEditor(false);
@@ -530,7 +556,7 @@
     if (!delBtn.dataset.armed) {
       delBtn.dataset.armed = '1';
       delBtn.textContent = '한 번 더 누르면 삭제됩니다';
-      setTimeout(() => { delBtn.dataset.armed = ''; delBtn.textContent = '제품 삭제'; }, 4000);
+      setTimeout(() => { delBtn.dataset.armed = ''; delBtn.textContent = KIND[kind].del; }, 4000);
       return;
     }
     const { error } = await db.from('shop_products').delete().eq('id', editing.id);

@@ -62,11 +62,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://qssrtzvipwvxcfszxomo.supabase.co" crossorigin>   <!-- 제품 목록(Supabase)을 빨리 읽도록 미리 연결 -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;0,700;0,800;1,300;1,700&family=Noto+Sans+KR:wght@300;700&family=Noto+Sans+JP:wght@300;700&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261208m">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261208n">
 </head>
 <body class="page-sub page-adm">
   <!-- 상단 바 · PLANT 메뉴 (공통: assets/js/layout.js) -->
-  <script src="/assets/js/layout.js?v=20261208m"></script>
+  <script src="/assets/js/layout.js?v=20261208n"></script>
   <script>PM_LAYOUT.top()</script>
 
   <!-- ───────── 관리자 페이지 — assets/js/admin.js (관리자 명단 public.app_admins 의 계정만) ───────── -->
@@ -86,7 +86,7 @@
         </nav>
       </div>
       <section data-adm-panel="products">
-        <div class="adm__tools"><p class="list__count" data-adm-count></p><button class="btn-buy adm__new" type="button" data-adm-new>+ 새 제품</button></div>
+        <div class="adm__tools"><p class="list__count" data-adm-count></p><span class="adm__news"><button class="btn-buy adm__new" type="button" data-adm-new="plant">+ 새 식물</button><button class="btn-line adm__new" type="button" data-adm-new="product">+ 새 제품</button></span></div>
         <p class="adm__note">가격 · 재고 · 상태를 고치고 그 줄의 [저장]을 누르면 사이트에 바로 반영됩니다. 재고를 0 으로 두면 SOLD OUT, 비우면 수량을 관리하지 않습니다. 숨김은 사이트에 보이지 않습니다.</p>
         <div data-adm-products></div>
       </section>
@@ -120,7 +120,7 @@
         </div>
         <div class="field"><label for="a-id">ID (주소에 쓰임 · 영문 소문자 · 숫자 · -)</label><input id="a-id" name="id" maxlength="80" autocomplete="off" placeholder="예: ficus-punctata"></div>
         <div class="field"><label for="a-ko">이름 (한국어)</label><input id="a-ko" name="name_ko" maxlength="120" placeholder="예: 피커스 푼타타 · 같은 종 여러 개체는 끝에 #1, #2"></div>
-        <div class="field"><label for="a-where">구분 (PLANT 분류 · PRODUCT · COLLAB)</label><div class="select"><select id="a-where" name="where"></select><svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></div></div>
+        <div class="field"><label for="a-where" data-adm-where-label>구분</label><div class="select"><select id="a-where" name="where"></select><svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></div></div>
         <div data-only="plant">
           <p class="adm-sec">학명 — 속명만 쓰면 되고 나머지는 선택입니다. 영어 이름 · 이름 아래 둘째 줄 · 개체 정보의 학명(명명자 포함)이 자동으로 만들어집니다.</p>
           <div class="adm-editor__two">
@@ -147,7 +147,7 @@
           <div class="field"><label for="a-stock">재고 (비우면 관리 안 함)</label><input id="a-stock" name="stock" inputmode="numeric"></div>
         </div>
         <div class="field"><label for="a-status">상태</label><div class="select"><select id="a-status" name="status"><option value="available">판매 중</option><option value="soldout">품절</option><option value="hidden">숨김 (사이트에 안 보임)</option></select><svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></div></div>
-        <label class="check"><input type="checkbox" name="exact"><span class="check__box" aria-hidden="true"></span><span>동일 개체 배송 (사진과 동일한 개체가 배송됩니다)</span></label>
+        <label class="check" data-only="plant"><input type="checkbox" name="exact"><span class="check__box" aria-hidden="true"></span><span>동일 개체 배송 (사진과 동일한 개체가 배송됩니다)</span></label>
         <label class="check"><input type="checkbox" name="plain"><span class="check__box" aria-hidden="true"></span><span>단색 배경 사진 (아래쪽 그라데이션 없음)</span></label>
         <div class="field"><label for="a-desc-ko">설명 (선택 · 가격 아래에 보임)</label><textarea id="a-desc-ko" name="desc_ko" rows="4" maxlength="2000"></textarea></div>
         <div data-only="plant">
@@ -238,14 +238,14 @@
   <!-- 하단 · 검색 · 언어 창 (공통: assets/js/layout.js) -->
   <script>PM_LAYOUT.bottom()</script>
 
-  <script src="/assets/js/i18n.js?v=20261208m" defer></script>
-  <script src="/assets/js/main.js?v=20261208m" defer></script>
-  <script src="/assets/js/products.js?v=20261208m" defer></script>
-  <script src="/assets/js/shop.js?v=20261208m" defer></script>
-  <script src="/assets/js/cart.js?v=20261208m" defer></script>
+  <script src="/assets/js/i18n.js?v=20261208n" defer></script>
+  <script src="/assets/js/main.js?v=20261208n" defer></script>
+  <script src="/assets/js/products.js?v=20261208n" defer></script>
+  <script src="/assets/js/shop.js?v=20261208n" defer></script>
+  <script src="/assets/js/cart.js?v=20261208n" defer></script>
   <script src="/assets/vendor/supabase-2.118.0.js" defer></script>
-  <script src="/assets/js/auth.js?v=20261208m" defer></script>
-  <script src="/assets/js/events.js?v=20261208m" defer></script>
-  <script src="/assets/js/admin.js?v=20261208m" defer></script>
+  <script src="/assets/js/auth.js?v=20261208n" defer></script>
+  <script src="/assets/js/events.js?v=20261208n" defer></script>
+  <script src="/assets/js/admin.js?v=20261208n" defer></script>
 </body>
 </html>
