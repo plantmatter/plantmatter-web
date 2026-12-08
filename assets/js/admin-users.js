@@ -1,11 +1,13 @@
 /* PLANT MATTER — 마이페이지 › 관리자 › 이용자 관리 (관리자 계정만 · 사장님 지시 2026-12)
    PC(plantmatter-web)와 모바일(plantmatter-mobile) 저장소에 같은 파일이 있으니 둘 다 고쳐 주세요.
    ▸ 위: 한눈에 (오늘 방문자 · 최근 7일 방문자 · 최근 30일 페이지뷰 · 회원 수)
-   ▸ 가입자: 아이디 · 이메일 · 휴대폰 찾기 → [관리] 를 열면 적립금 지급 · 차감(사유는 회원 마이페이지에 그대로 보임) · 내역 · 강제 탈퇴
-     강제 탈퇴 = 계정 전체 삭제 (회원 본인 탈퇴와 같음) · 사유 + 아이디를 한 번 더 입력 · 진행 중인 주문이 있거나 관리자 계정이면 안 됨
+   ▸ 가입자: 아이디 · 이메일 · 휴대폰 찾기 → [관리] 를 열면 적립금 지급 · 차감(사유는 회원 마이페이지에 그대로 보임) · 내역 · 이용 제한
+     이용 제한 (사장님 지시 2026-12) = 3일 이용 정지 · 7일 이용 정지 · 탈퇴 처리 중 하나 + 사유 (관리자 계정은 안 됨)
+       이용 정지: 그 기간 웹 · 앱 로그인 불가, 기간이 끝나면 저절로 풀림 · [정지 풀기] · 회원 안내 메일 문구(메일 쓰기 · 복사) — supabase/web29
+       탈퇴 처리 = 계정 전체 삭제 (회원 본인 탈퇴와 같음) · 먼저 안내 메일로 소명 기회 → 아이디를 한 번 더 입력 + 체크 · 진행 중인 주문이 있으면 안 됨
    ▸ 방문 통계: 최근 14일 방문자 막대(마우스를 올리면 페이지뷰 · 모바일) · 표로 보기 · 많이 본 페이지 · 유입 경로 (최근 30일)
      방문은 layout.js 가 페이지를 열 때 log_visit 으로 셈 — 쿠키 · 저장소 식별자 없음, 같은 날 같은 사람은 한 명 (supabase/web28)
-   DB: supabase/web26_points · web27_points_admin · web28_admin_users (모두 관리자인지 서버가 다시 확인) */
+   DB: supabase/web26_points · web27_points_admin · web28_admin_users · web29_member_suspend (모두 관리자인지 서버가 다시 확인) */
 (() => {
   const box = document.querySelector('[data-adm-users]');
   if (!box) return;
@@ -16,15 +18,19 @@
   const num = (n) => Number(n || 0).toLocaleString('ko-KR');
   const ymd = (iso) => { if (!iso) return '—'; const d = new Date(iso); return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\s/g, '').replace(/\.$/, ''); };
   const when = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
+  const longWhen = (d) => new Date(d).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  const longDay = (d) => new Date(d).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'short' });
+  const shortDay = (d) => new Date(d).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }).replace(/\.\s*/g, '.').replace(/\.$/, '');
   const phoneFmt = (p) => (p && p.length === 11 ? `${p.slice(0, 3)}-${p.slice(3, 7)}-${p.slice(7)}` : p || '—');
   const toast = (t) => (window.PM && PM.toast ? PM.toast(t) : null);
   const db = () => (A && A.client ? A.client() : null);
   const ERR = {
-    open_orders: '진행 중인 주문(입금 대기 · 결제 완료 · 배송 중)이 있어 탈퇴시킬 수 없습니다. 주문을 먼저 처리해 주세요.',
+    open_orders: '진행 중인 주문(입금 대기 · 결제 완료 · 배송 중)이 있어 탈퇴 처리할 수 없습니다. 주문을 먼저 마무리해 주세요.',
     confirm_mismatch: '확인용 아이디가 맞지 않습니다.',
-    reason_required: '탈퇴 사유를 적어 주세요.',
-    target_admin: '관리자 계정은 탈퇴시킬 수 없습니다.',
-    self: '본인 계정은 여기서 탈퇴시킬 수 없습니다.',
+    reason_required: '사유를 적어 주세요.',
+    target_admin: '관리자 계정은 이용을 제한할 수 없습니다.',
+    self: '본인 계정은 여기서 제한할 수 없습니다.',
+    days_invalid: '정지 기간은 3일 또는 7일 중에서 골라 주세요.',
     member_missing: '회원 정보를 찾지 못했습니다 (이미 탈퇴했을 수 있습니다).',
     insufficient: '보유 적립금보다 많이 차감할 수 없습니다.',
     note_required: '사유를 적어 주세요.',
@@ -35,6 +41,7 @@
     const m = (err && (err.message || err.error_description)) || String(err || '');
     const k = Object.keys(ERR).find((x) => m.includes(x));
     if (k) return ERR[k];
+    if (/admin_suspend_member|admin_unsuspend_member/i.test(m)) return 'DB 준비가 필요합니다 — supabase/web29_member_suspend.sql 을 실행해 주세요.';
     if (/admin_members|admin_visit_stats|admin_delete_member|function .* does not exist/i.test(m)) return 'DB 준비가 필요합니다 — supabase/web28_admin_users.sql 을 실행해 주세요.';
     return `처리하지 못했습니다: ${m}`;
   };
@@ -153,17 +160,110 @@
     renderVisits();
   };
 
+  /* ---------- 이용 제한 (3일 · 7일 이용 정지 · 탈퇴 처리) ---------- */
+  const LIMITS = { 3: '3일 이용 정지', 7: '7일 이용 정지', del: '탈퇴 처리' };
+  const SIGN = 'PLANT MATTER 드림';
+  /* 회원에게 보낼 안내 메일 문구 — 관리자가 메일 앱에서 고쳐 보낼 수 있음 (이용약관 제7조 ③ · ⑤) */
+  const banMail = (m) => {
+    const at = m.suspended_at ? new Date(m.suspended_at) : new Date();
+    const until = new Date(m.suspended_until);
+    const days = Math.max(1, Math.round((until - at) / 86400000));
+    return {
+      subject: '[PLANT MATTER] 계정 이용 정지 안내',
+      body: [
+        `안녕하세요, ${m.member_id || '회원'} 님. PLANT MATTER 입니다.`,
+        '',
+        '이용약관 제7조에 따라 회원님의 계정 이용을 아래와 같이 잠시 정지하게 되어 안내드립니다.',
+        '',
+        `· 정지 기간: ${longWhen(at)} ~ ${longWhen(until)} (${days}일)`,
+        `· 사유: ${m.suspend_reason || ''}`,
+        '',
+        '정지 기간에는 웹사이트와 앱에 로그인하실 수 없으며, 이미 접수된 주문은 그대로 처리됩니다. 기간이 끝나면 따로 신청하지 않으셔도 다시 이용하실 수 있습니다.',
+        '',
+        '안내드린 내용에 대해 하실 말씀이 있으시면 이 메일로 회신해 주세요. 꼼꼼히 살펴본 뒤 답변드리겠습니다.',
+        '',
+        SIGN,
+      ].join('\n'),
+    };
+  };
+  const delMail = (m, reason) => ({
+    subject: '[PLANT MATTER] 회원 자격 상실 예정 안내',
+    body: [
+      `안녕하세요, ${m.member_id || '회원'} 님. PLANT MATTER 입니다.`,
+      '',
+      '회원님의 계정 이용과 관련하여 아래 사유가 이용약관 제7조에 해당하여, 회원 자격 상실(탈퇴 처리)에 앞서 미리 안내드립니다.',
+      '',
+      `· 사유: ${reason || ''}`,
+      '',
+      `이 내용에 대해 소명하실 부분이 있으시면 ${longDay(Date.now() + 7 * 86400000)}까지 이 메일로 회신해 주세요. 보내 주신 내용을 충분히 살펴본 뒤 처리 여부를 결정하겠습니다.`,
+      '',
+      '기한까지 회신이 없으면 탈퇴 처리되며, 이때 회원 정보와 적립금은 삭제되어 되돌릴 수 없습니다. 주문 기록은 관련 법령에 따라 정해진 기간 동안 보관됩니다.',
+      '',
+      SIGN,
+    ].join('\n'),
+  });
+  const mailHref = (m, mail) => `mailto:${encodeURI(m.email || '')}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}`;
+  const mailTools = (kind, href) => `<p class="adu-mail"><span>회원 안내 메일</span><a href="${esc(href)}" data-adu-mail="${kind}">메일 쓰기</a><button type="button" data-adu-copy="${kind}">문구 복사</button></p>`;
+  const limitHtml = (m) => {
+    if (m.is_admin) return '<p class="adu__msg">관리자 계정은 이용을 제한할 수 없습니다.</p>';
+    const now = m.suspended_until ? `<div class="adu-ban-now">
+          <p class="adu-ban-now__t"><b>${esc(longWhen(m.suspended_until))}까지 이용 정지 중</b>${m.suspend_reason ? `<span>사유: ${esc(m.suspend_reason)}</span>` : ''}</p>
+          ${mailTools('ban', mailHref(m, banMail(m)))}
+          <button class="btn-line adu-go" type="button" data-adu-unban>정지 풀기</button>
+        </div>` : '';
+    return `${now}
+        <form class="adu-ban" data-adu-ban novalidate>
+          <div class="adu-seg" role="radiogroup" aria-label="제한 방법">
+            ${['3', '7', 'del'].map((k, i) => `<label class="adu-seg__o"><input type="radio" name="kind" value="${k}"${i === 0 ? ' checked' : ''}><span>${LIMITS[k]}</span></label>`).join('')}
+          </div>
+          <p class="adu-note" data-adu-ban-note></p>
+          <label class="adu-f adu-f--wide"><span data-adu-reason-label>사유</span><input name="reason" maxlength="300" autocomplete="off" placeholder="예: 허위 주문 반복 · 다른 회원 정보 도용"></label>
+          <div class="adu-ban__del" data-adu-del-only hidden>
+            ${mailTools('del', '#')}
+            <label class="adu-f adu-f--wide"><span>확인을 위해 아이디 <b>${esc(m.member_id || '')}</b> 를 그대로 입력</span><input name="confirm" maxlength="40" autocomplete="off" spellcheck="false"></label>
+            <label class="adu-chk"><input type="checkbox" name="notified"> 회원에게 사유를 알리고 소명할 기회를 드렸습니다</label>
+          </div>
+          <p class="adu-err" data-adu-ban-err hidden></p>
+          <button class="btn-line adu-del__go" type="submit" disabled>${LIMITS[3]}</button>
+        </form>`;
+  };
+  const memberOf = (el) => { const li = el.closest('.adu-m'); return li ? members.find((x) => x.user_id === li.dataset.uid) : null; };
+  /* 고른 방법에 맞게 설명 · 칸 · 버튼을 바꿈 (입력할 때마다) */
+  const syncBan = (form) => {
+    const m = memberOf(form);
+    if (!m) return;
+    const k = form.elements.kind.value;
+    const del = k === 'del';
+    const reason = form.elements.reason.value.trim();
+    form.querySelector('[data-adu-ban-note]').innerHTML = del
+      ? `계정이 완전히 삭제되며 되돌릴 수 없습니다. 회원 정보 · 주소록 · 적립금 · 앱 기록이 함께 지워지고, 주문 기록은 법정 보관을 위해 남되 계정과의 연결만 끊깁니다.<br>이용약관 제7조 ⑤에 따라, 먼저 아래 안내 메일로 사유를 알리고 소명할 기회를 드린 뒤 처리해 주세요.${m.suspensions ? ` (지난 1년 이용 정지 ${num(m.suspensions)}회)` : ''}`
+      : `${k}일 동안 웹사이트와 앱에 로그인할 수 없으며, 지금 정지하면 ${esc(longWhen(Date.now() + Number(k) * 86400000))}에 저절로 풀립니다. 이미 접수된 주문과 적립금은 그대로 둡니다.${m.suspended_until ? '<br>지금 정지 중인 회원이라 남은 기간 대신 지금부터 새로 셉니다.' : ''}`;
+    form.querySelector('[data-adu-reason-label]').textContent = del ? '탈퇴 사유 (관리 기록에 1년 보관 · 안내 메일에 들어감)' : '정지 사유 (관리 기록에 1년 보관 · 안내 메일에 들어감)';
+    const blocked = del && m.open_orders;
+    form.querySelector('[data-adu-del-only]').hidden = !del || Boolean(blocked);
+    const errEl = form.querySelector('[data-adu-ban-err]');
+    if (blocked || errEl.dataset.auto) {
+      errEl.textContent = blocked ? `진행 중인 주문 ${num(m.open_orders)}건이 있어 지금은 탈퇴 처리할 수 없습니다. 주문을 먼저 마무리해 주세요. (이용 정지는 할 수 있습니다)` : '';
+      errEl.hidden = !blocked;
+      errEl.dataset.auto = blocked ? '1' : '';
+    }
+    if (del) form.querySelector('[data-adu-mail="del"]').href = mailHref(m, delMail(m, reason));
+    const btn = form.querySelector('[type=submit]');
+    btn.textContent = LIMITS[k];
+    btn.disabled = !reason || (del && (blocked || form.elements.confirm.value.trim() !== (m.member_id || '').trim() || !form.elements.notified.checked));
+  };
+
   /* ---------- 가입자 ---------- */
   const memberHtml = (m) => {
     const open = openId === m.user_id;
     const orders = m.orders ? `주문 ${num(m.orders)}건 · ${won(m.orders_amount)}` : '주문 없음';
     return `<li class="adu-m${open ? ' is-open' : ''}" data-uid="${esc(m.user_id)}">
       <div class="adu-m__head">
-        <p class="adu-m__id">${esc(m.member_id || '(아이디 없음)')}${m.is_admin ? '<span class="adu-badge">관리자</span>' : ''}</p>
+        <p class="adu-m__id">${esc(m.member_id || '(아이디 없음)')}${m.is_admin ? '<span class="adu-badge">관리자</span>' : ''}${m.suspended_until ? `<span class="adu-badge is-ban">${esc(shortDay(m.suspended_until))}까지 이용 정지</span>` : ''}</p>
         <p class="adu-m__bal">적립금 <b>${won(m.balance)}</b></p>
       </div>
       <p class="adu-m__line">${esc(m.email || '—')} · ${esc(phoneFmt(m.phone))}</p>
-      <p class="adu-m__line is-sub">가입 ${esc(ymd(m.joined_at))} · 최근 로그인 ${esc(m.last_sign_in_at ? ymd(m.last_sign_in_at) : '—')} · ${esc(orders)}${m.test_orders ? ` (테스트 ${num(m.test_orders)}건)` : ''}${m.open_orders ? ` · <span class="adu-warn">진행 중 ${num(m.open_orders)}건</span>` : ''}${m.marketing ? ' · 소식 받기 동의' : ''}</p>
+      <p class="adu-m__line is-sub">가입 ${esc(ymd(m.joined_at))} · 최근 로그인 ${esc(m.last_sign_in_at ? ymd(m.last_sign_in_at) : '—')} · ${esc(orders)}${m.test_orders ? ` (테스트 ${num(m.test_orders)}건)` : ''}${m.open_orders ? ` · <span class="adu-warn">진행 중 ${num(m.open_orders)}건</span>` : ''}${m.marketing ? ' · 소식 받기 동의' : ''}${m.suspensions ? ` · 지난 1년 이용 정지 ${num(m.suspensions)}회` : ''}</p>
       <button class="btn-line adu-m__toggle" type="button" data-adu-open aria-expanded="${open}">${open ? '닫기' : '관리'}</button>
       ${open ? `<div class="adu-m__panel">
         <h4 class="adu-h">적립금 지급 · 차감</h4>
@@ -175,17 +275,8 @@
           <button class="btn-line adu-go" type="submit">적립금 조정</button>
         </form>
         <ul class="adu-hist" data-adu-hist><li class="adu-hist__none">내역 불러오는 중…</li></ul>
-        <h4 class="adu-h adu-h--danger">강제 탈퇴</h4>
-        ${m.is_admin ? '<p class="adu__msg">관리자 계정은 탈퇴시킬 수 없습니다.</p>' : `
-        <p class="adu-note">계정 전체가 삭제됩니다 (회원 본인 탈퇴와 같음 — 앱 기록 · 주소록 · 적립금 함께 삭제, 주문 기록은 법정 보관을 위해 남고 계정과 연결만 끊김). 되돌릴 수 없습니다.<br>이용약관 제7조 ③: 자격을 상실시키기 전에 회원에게 이유를 알리고 소명할 기회를 드려야 합니다.</p>
-        ${m.open_orders ? `<p class="adu-err">진행 중인 주문 ${num(m.open_orders)}건이 있어 지금은 탈퇴시킬 수 없습니다. 주문을 먼저 처리해 주세요.</p>` : `
-        <form class="adu-del" data-adu-del novalidate>
-          <label class="adu-f adu-f--wide"><span>탈퇴 사유 (관리 기록에 1년 보관)</span><input name="reason" maxlength="300" autocomplete="off" placeholder="예: 부정 이용(허위 주문 반복)"></label>
-          <label class="adu-f adu-f--wide"><span>확인을 위해 아이디 <b>${esc(m.member_id || '')}</b> 를 그대로 입력</span><input name="confirm" maxlength="40" autocomplete="off" spellcheck="false"></label>
-          <label class="adu-chk"><input type="checkbox" name="notified"> 회원에게 탈퇴 사유를 알리고 소명할 기회를 드렸습니다</label>
-          <p class="adu-err" data-adu-del-err hidden></p>
-          <button class="btn-line adu-del__go" type="submit" disabled>강제 탈퇴</button>
-        </form>`}`}
+        <h4 class="adu-h adu-h--danger">이용 제한</h4>
+        ${limitHtml(m)}
       </div>` : ''}
     </li>`;
   };
@@ -194,6 +285,7 @@
     if (!el) return;
     const q = (body.querySelector('[data-adu-search]').elements.q.value || '').trim();
     el.innerHTML = members.length ? `<ul class="adu-list">${members.map(memberHtml).join('')}</ul>` : `<p class="adu__msg">${q ? '찾는 회원이 없습니다.' : '아직 회원이 없습니다.'}</p>`;
+    body.querySelectorAll('[data-adu-ban]').forEach(syncBan);
     if (openId) loadHist(openId);
   };
   const loadHist = async (uid) => {
@@ -225,15 +317,38 @@
       const uid = o.closest('.adu-m').dataset.uid;
       openId = openId === uid ? '' : uid;
       renderMembers();
+      return;
+    }
+    const cp = e.target.closest('[data-adu-copy]');
+    if (cp) {
+      const m = memberOf(cp);
+      const form = cp.closest('[data-adu-ban]');
+      const mail = cp.dataset.aduCopy === 'del' ? delMail(m, form ? form.elements.reason.value.trim() : '') : banMail(m);
+      const text = `받는 사람: ${m.email || ''}\n제목: ${mail.subject}\n\n${mail.body}`;
+      (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject())
+        .then(() => toast('안내 메일 문구를 복사했습니다'), () => toast('복사하지 못했습니다 — 메일 쓰기를 눌러 주세요'));
+      return;
+    }
+    const ub = e.target.closest('[data-adu-unban]');
+    if (ub) {
+      const m = memberOf(ub);
+      if (!m) return;
+      ub.disabled = true;
+      db().rpc('admin_unsuspend_member', { p_user: m.user_id }).then(({ error }) => {
+        if (error) { ub.disabled = false; toast(errText(error)); return; }
+        m.suspended_until = null;
+        m.suspended_at = null;
+        m.suspend_reason = null;
+        toast(`${m.member_id || '회원'} 님의 이용 정지를 풀었습니다`);
+        renderMembers();
+      });
     }
   });
+  body.addEventListener('change', (e) => { const f = e.target.closest('[data-adu-ban]'); if (f) syncBan(f); });
   body.addEventListener('input', (e) => {
     if (e.target.name === 'amount') { const d = e.target.value.replace(/[^\d]/g, ''); if (d !== e.target.value) e.target.value = d; }
-    const del = e.target.closest('[data-adu-del]');
-    if (del) {
-      const m = members.find((x) => x.user_id === del.closest('.adu-m').dataset.uid);
-      del.querySelector('.adu-del__go').disabled = !(m && del.elements.confirm.value.trim() === (m.member_id || '').trim() && del.elements.reason.value.trim() && del.elements.notified.checked);
-    }
+    const ban = e.target.closest('[data-adu-ban]');
+    if (ban) syncBan(ban);
   });
   body.addEventListener('submit', async (e) => {
     const form = e.target;
@@ -263,15 +378,28 @@
       renderMembers();
       return;
     }
-    if (form.matches('[data-adu-del]')) {
-      const errEl = form.querySelector('[data-adu-del-err]');
-      const show = (t) => { errEl.textContent = t; errEl.hidden = !t; };
+    if (form.matches('[data-adu-ban]')) {
+      const errEl = form.querySelector('[data-adu-ban-err]');
+      const show = (t) => { errEl.textContent = t; errEl.hidden = !t; errEl.dataset.auto = ''; };
+      const k = form.elements.kind.value;
       const reason = form.elements.reason.value.trim();
-      const confirmId = form.elements.confirm.value.trim();
-      if (!reason) { show(ERR.reason_required); return; }
-      if (confirmId !== (m.member_id || '').trim()) { show(ERR.confirm_mismatch); return; }
-      if (!form.elements.notified.checked) { show('회원에게 알리고 소명할 기회를 드린 뒤 체크해 주세요 (이용약관 제7조 ③).'); return; }
+      if (!reason) { show(ERR.reason_required); form.elements.reason.focus(); return; }
       const btn = form.querySelector('[type=submit]');
+      if (k !== 'del') {
+        btn.disabled = true;
+        const { data, error } = await db().rpc('admin_suspend_member', { p_user: m.user_id, p_days: Number(k), p_reason: reason });
+        if (error) { btn.disabled = false; show(errText(error)); return; }
+        m.suspended_until = data;
+        m.suspended_at = new Date().toISOString();
+        m.suspend_reason = reason;
+        m.suspensions = (m.suspensions || 0) + 1;
+        toast(`${m.member_id || '회원'} 님을 ${longWhen(data)}까지 이용 정지했습니다 · 안내 메일을 보내 주세요`);
+        renderMembers();
+        return;
+      }
+      const confirmId = form.elements.confirm.value.trim();
+      if (confirmId !== (m.member_id || '').trim()) { show(ERR.confirm_mismatch); return; }
+      if (!form.elements.notified.checked) { show('회원에게 사유를 알리고 소명할 기회를 드린 뒤 체크해 주세요 (이용약관 제7조 ⑤).'); return; }
       btn.disabled = true;
       const { error } = await db().rpc('admin_delete_member', { p_user: m.user_id, p_reason: reason, p_confirm: confirmId });
       if (error) { btn.disabled = false; show(errText(error)); return; }

@@ -182,6 +182,7 @@
       const code = String((err && (err.code || err.error_code)) || '');
       const msg = String((err && err.message) || err || '');
       if (code === 'invalid_credentials' || /invalid login credentials/i.test(msg)) return 'errLogin';
+      if (code === 'user_banned' || /user is banned/i.test(msg)) return 'errBanned';   /* 관리자가 이용 정지한 계정 (supabase/web29) */
       if (code === 'email_not_confirmed' || /email not confirmed/i.test(msg)) return 'errNotConfirmed';
       if (code === 'user_already_exists' || code === 'email_exists' || /already registered/i.test(msg)) return 'errExists';
       if (code === 'otp_expired' || code === 'otp_invalid' || /token has expired|otp|invalid.*token/i.test(msg)) return 'errCode';

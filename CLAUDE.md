@@ -51,7 +51,10 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 ## 관리자 메뉴 (사장님 지시 2026-12)
 
 - 마이페이지 왼쪽 메뉴 맨 아래 '관리자' 묶음 (관리자 계정만 · account.js `showAdminLink`): **이용자 관리** = 마이페이지 `#users` 칸 (assets/js/admin-users.js) · **페이지 관리** = /admin/ (PLANTS · PRODUCTS · ORDERS · EVENTS · B2B · COLLAB)
-- 이용자 관리: 한눈에(방문자 · 페이지뷰 · 회원 수) · 가입자(찾기 · 적립금 지급/차감 · 내역 · 강제 탈퇴) · 방문 통계(14일 막대 · 많이 본 페이지 · 유입 경로) — supabase/web28_admin_users.sql
-- 강제 탈퇴 = 계정 전체 삭제(본인 탈퇴와 같음) · 사유 + 아이디 재입력 + '회원에게 알리고 소명 기회를 줬음' 체크(이용약관 제7조 ③) · 진행 중 주문 · 관리자 계정은 불가 · 기록(admin_actions) 1년
+- 이용자 관리: 한눈에(방문자 · 페이지뷰 · 회원 수) · 가입자(찾기 · 적립금 지급/차감 · 내역 · 이용 제한) · 방문 통계(14일 막대 · 많이 본 페이지 · 유입 경로) — supabase/web28_admin_users.sql · web29_member_suspend.sql
+- 이용 제한 (사장님 지시 2026-12) = **3일 이용 정지 · 7일 이용 정지 · 탈퇴 처리** 중 선택 + 사유 · 관리자 계정은 불가 · 기록(admin_actions) 1년
+  - 이용 정지: `admin_suspend_member` → auth.users.banned_until (웹 · 앱 로그인 불가, 기간이 끝나면 자동 해제) + 열린 로그인 끊기 · [정지 풀기] `admin_unsuspend_member` · 주문 · 적립금은 그대로
+    회원 안내 메일 문구(메일 쓰기 · 문구 복사) · 정지된 회원이 로그인하면 i18n `errBanned` (auth.js `user_banned`) · 이용약관 제7조 ③ ④ (2026-12-16 시행)
+  - 탈퇴 처리 = 계정 전체 삭제(본인 탈퇴와 같음) · 먼저 안내 메일로 사유를 알리고 소명 기회 → 아이디 재입력 + 체크(이용약관 제7조 ⑤) · 진행 중 주문이 있으면 불가
 - 방문 통계: layout.js 맨 아래가 페이지를 열 때 `log_visit` 호출 — 쿠키 · 저장소 식별자 없음, IP 저장 안 함(하루마다 바뀌는 값으로 같은 날 방문자만 셈) · 관리자 페이지 · 로봇 · 관리자로 로그인했던 기기(`pm-no-visit`) 제외 · 1년 보관 (개인정보처리방침 2 · 9)
 

@@ -646,7 +646,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .adu-pts, .adu-del { display: grid; grid-template-columns: 140px 140px minmax(0, 1fr); gap: 10px; align-items: end; }
 .adu-del { grid-template-columns: minmax(0, 1fr); }
 .adu-f { display: grid; gap: 4px; min-width: 0; font-size: 11px; color: var(--mid); }
-.adu-f input, .adu-f .select select { height: 38px; padding: 0 10px; border: 1px solid #d6d6d6; border-radius: 0; background: #fff; font: inherit; font-size: 14px; color: var(--text); }
+.adu-f input, .adu-f .select select { width: 100%; min-width: 0; height: 38px; padding: 0 10px; border: 1px solid #d6d6d6; border-radius: 0; background: #fff; font: inherit; font-size: 14px; color: var(--text); }
 .adu-f .select select { padding-right: 30px; }
 .adu-f input:focus { outline: none; border-color: var(--text); }
 .adu-err { grid-column: 1 / -1; margin: 0; font-size: 12px; line-height: 1.6; color: #b3261e; }
@@ -655,6 +655,25 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .adu-del__go:disabled { opacity: .4; cursor: default; }
 .adu-note { margin: 0 0 12px; font-size: 12px; line-height: 1.6; color: var(--mid); }
 .adu-chk { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--mid); cursor: pointer; }
+/* 이용 제한 (3일 · 7일 이용 정지 · 탈퇴 처리 — admin-users.js limitHtml · supabase/web29) */
+.adu-ban, .adu-ban__del { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.adu-ban__del[hidden] { display: none; }
+.adu-ban .adu-note { margin: 0; }
+.adu-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.adu-seg__o { position: relative; cursor: pointer; }
+.adu-seg__o input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.adu-seg__o span { display: inline-flex; align-items: center; height: 34px; padding: 0 16px; border: 1px solid #d6d6d6; border-radius: 999px; background: #fff; font-size: 13px; color: var(--mid); transition: border-color .2s, background-color .2s, color .2s; }
+.adu-seg__o:hover span { border-color: var(--text); color: var(--text); }
+.adu-seg__o input:checked + span { border-color: var(--text); background: var(--text); color: #fff; }
+.adu-seg__o input[value="del"]:checked + span { border-color: #b3261e; background: #b3261e; }
+.adu-seg__o input:focus-visible + span { outline: 2px solid var(--text); outline-offset: 2px; }
+.adu-ban-now { display: grid; gap: 8px; margin: 0 0 14px; padding: 12px 14px; border-left: 2px solid #b3261e; background: #fff; }
+.adu-ban-now__t { margin: 0; font-size: 13px; line-height: 1.6; }
+.adu-ban-now__t b { font-weight: 500; color: #b3261e; }
+.adu-ban-now__t span { display: block; font-size: 12px; color: var(--mid); overflow-wrap: anywhere; }
+.adu-mail { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; font-size: 12px; color: var(--mid); }
+.adu-mail a, .adu-mail button { padding: 0; border: 0; background: none; font: inherit; color: var(--text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.adu-badge.is-ban { border-color: #b3261e; color: #b3261e; }
 .adu-hist { margin: 14px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.6; }
 .adu-hist li { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 12px; padding: 7px 0; border-bottom: 1px solid #ececea; }
 .adu-hist__d { color: var(--muted); font-variant-numeric: tabular-nums; }
