@@ -996,14 +996,19 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .ev__people { line-height: 1.9; }
 .ev__ig { text-decoration: underline; text-decoration-color: rgba(23, 23, 23, .3); text-underline-offset: 4px; text-decoration-thickness: 1px; transition: text-decoration-color .2s; }
 .ev__ig:hover { text-decoration-color: currentColor; }
-.ev__sep { margin: 0 8px; color: #c8c8c8; }
+/* 이름 하나는 한 덩어리로(띄어쓰기에서 안 끊김) · 이름 사이에서만 줄바꿈 · 칸 밖으로 넘치지 않게 (사장님 지시 2026-12 · events.js peopleHtml)
+   사이의 '·' 는 각 이름 왼쪽에 붙어 있고, 줄 맨 앞에 오는 '·' 는 .ev__people 밖이라 잘려 안 보임 */
+.ev__people { min-width: 0; overflow: hidden; }
+.ev__plist { display: flex; flex-wrap: wrap; margin: 0 0 0 -20px; padding: 0; list-style: none; }
+.ev__p { position: relative; max-width: calc(100% - 20px); margin-left: 20px; white-space: nowrap; }
+.ev__p::before { content: "·"; position: absolute; left: -12px; color: #c8c8c8; }
 .ev__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 13px; color: var(--muted); }
 .ev__sub { margin-top: 8px; }
 .ev__dl { margin: 28px 0 0; border-top: 1px solid var(--line); }
 .ev__dl div { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 1.7; }
 .ev__dl dt { color: var(--muted); }
 .ev__dl dd { margin: 0; }
-.ev__map { margin-left: 8px; font-size: 13px; color: var(--mid); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.ev__map { margin-left: 8px; white-space: nowrap; font-size: 13px; color: var(--mid); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 .ev__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 32px; }
 .ev__actions .btn-buy, .ev__actions .btn-line { flex: 1 1 200px; width: auto; height: 52px; }
 

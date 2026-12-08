@@ -79,10 +79,14 @@
   }).filter(Boolean);
   const label = (x) => (x.ig && x.name === x.ig ? `@${x.ig}` : x.name);   // 이름 없이 아이디만 쓴 곳은 '@아이디'로
   const peopleText = (list) => (Array.isArray(list) ? list : []).map((x) => (x.ig && x.name === x.ig ? `@${x.ig}` : `${x.name}${x.ig ? ` @${x.ig}` : ''}`)).join('\n');
-  const peopleHtml = (list) => (Array.isArray(list) ? list : []).filter((x) => x && x.name).map((x) => {
-    const h = igHandle(x.ig);
-    return h ? `<a class="ev__ig" href="https://www.instagram.com/${h}/" target="_blank" rel="noopener" title="@${h}">${esc(label(x))}</a>` : `<span>${esc(x.name)}</span>`;
-  }).join('<span class="ev__sep" aria-hidden="true">·</span>');
+  /* 이름 하나(띄어쓰기 포함)는 한 덩어리 — 줄은 이름과 이름 사이에서만 바뀜 · 사이의 '·' 는 style.css .ev__p::before (줄 맨 앞의 '·' 는 안 보임) */
+  const peopleHtml = (list) => {
+    const items = (Array.isArray(list) ? list : []).filter((x) => x && x.name).map((x) => {
+      const h = igHandle(x.ig);
+      return `<li class="ev__p">${h ? `<a class="ev__ig" href="https://www.instagram.com/${h}/" target="_blank" rel="noopener" title="@${h}">${esc(label(x))}</a>` : `<span>${esc(x.name)}</span>`}</li>`;
+    });
+    return items.length ? `<ul class="ev__plist">${items.join('')}</ul>` : '';
+  };
   window.PM_EVENTS = { posterUrl, stateOf, dateRange, todayKst, seriesOf, cleanMap, extrasOf, mapUrl, igHandle, parsePeople, peopleText };
 
   /* ---------- 목록 (/matter/) ---------- */
