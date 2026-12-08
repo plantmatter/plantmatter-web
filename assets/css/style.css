@@ -569,6 +569,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .ord-table__sum { display: block; margin-top: 4px; font-size: 11px; color: var(--mid); }
 .ord-table__st .ord__receipt { display: inline-block; margin-top: 6px; font-size: 11px; }
 .ord-table__bank td { padding: 0 12px 14px; border-bottom-color: var(--line); text-align: left; font-size: 11px; color: var(--mid); }
+.ord-table__order.has-bank tr:nth-last-child(2) td, .ord-table__order.has-bank td[rowspan] { border-bottom: 0; }   /* 입금 계좌 줄 위에는 구분선 없음 (주문 아래 선 하나만) */
 
 /* 주문 취소 (마이페이지 · assets/js/account.js) — 상태 아래 작은 안내, 작은 테두리 버튼, 가운데 창 */
 .ord__note { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }

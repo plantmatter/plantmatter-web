@@ -407,7 +407,7 @@
         return m === 'now' || m === 'request' ? `<button class="ord__cancel" type="button" data-ord-cancel="${esc(o.id)}">${esc(t(m === 'now' ? 'ordCancelBtn' : 'ordCancelReqBtn'))}</button>` : '';
       };
 
-      /* PC: 표 — 한 주문의 상품이 여러 개면 주문일자 · 주문 상태 칸을 세로로 합침 · 입금 계좌는 그 주문 아래 한 줄 */
+      /* PC: 표 — 한 주문의 상품이 여러 개면 주문일자 · 주문 상태 칸을 세로로 합침 · 입금 계좌는 그 주문 아래 한 줄 (맨 앞 칸부터 · 사이 줄 없음) */
       const tableHtml = (rows) => `<div class="ord-scroll"><table class="ord-table">
         <colgroup><col class="ord-table__c1"><col><col class="ord-table__c3"><col class="ord-table__c4"><col class="ord-table__c5"></colgroup>
         <thead><tr><th>${esc(t('ordColDate'))}</th><th>${esc(t('ordColItem'))}</th><th>${esc(t('qty'))}</th><th>${esc(t('ordColPrice'))}</th><th>${esc(t('ordColStatus'))}</th></tr></thead>
@@ -415,13 +415,13 @@
           const items = itemsOf(o);
           const n = items.length;
           const b = bank(o) || track(o);
-          return `<tbody class="ord-table__order">${items.map((x, i) => `<tr>
+          return `<tbody class="ord-table__order${b ? ' has-bank' : ''}">${items.map((x, i) => `<tr>
             ${i ? '' : `<td class="ord-table__date" rowspan="${n}"><b>${esc(ymd(o.created_at))}</b><span>${esc(o.id)}</span>${test(o)}</td>`}
             <td class="ord-table__item">${thumb(x)}${nameHtml(x)}</td>
             <td class="ord-table__qty">${x.qty}</td>
             <td class="ord-table__price">${esc(won(x.sum))}</td>
             ${i ? '' : `<td class="ord-table__st" rowspan="${n}">${stHtml(o)}${note(o)}<span class="ord-table__sum">${esc(t('ordTotal'))} ${esc(won(o.amount))}</span>${receipt(o)}${cancelBtn(o)}</td>`}
-          </tr>`).join('')}${b ? `<tr class="ord-table__bank"><td></td><td colspan="4">${b}</td></tr>` : ''}</tbody>`;
+          </tr>`).join('')}${b ? `<tr class="ord-table__bank"><td colspan="5">${b}</td></tr>` : ''}</tbody>`;   // 입금 계좌 · 배송 정보: 맨 앞 칸부터 · 위 상품 줄과 구분선 없이
         }).join('')}
       </table></div>`;
 
