@@ -482,10 +482,9 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 /* 메뉴는 왼쪽, 내용(표)은 화면 가운데 (오른쪽 여백 = 왼쪽 여백)
    왼쪽 메뉴는 고정, 스크롤은 오른쪽 내용만: 상단 바 아래 화면 높이만큼이 한 칸으로 스크롤되고 메뉴는 그 안에 붙어 있음
    (메뉴 위 · 오른쪽 여백 어디서 굴려도 내용만 움직임) · 내용을 끝까지 내리면 페이지 아래(하단 정보)로 이어짐 */
-.my { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 860px) minmax(0, 1fr); align-items: start; height: calc(100vh - var(--gnb-h)); overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
+.my { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 860px) minmax(0, 1fr); align-items: start; height: calc(100vh - var(--gnb-h)); min-height: var(--my-nav-h, 0px); overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }   /* 창이 메뉴보다 낮으면 칸을 메뉴 길이만큼 (페이지를 조금 내리면 메뉴 끝까지 보임 · 아래 바닥글이 메뉴를 가리지 않음) */
 .my::-webkit-scrollbar { display: none; }
-.my-nav { grid-column: 1; position: sticky; top: 0; max-height: calc(100vh - var(--gnb-h)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 72px 32px 16px 0; }   /* 글자 · 간격은 그대로 — 창이 낮아 메뉴가 넘치면 메뉴만 스스로 스크롤 (예전엔 높이 기준이 잘못돼 아래가 잘렸음) */
-.my-nav::-webkit-scrollbar { display: none; }
+.my-nav { grid-column: 1; position: sticky; top: 0; padding: 72px 32px 16px 0; }   /* 메뉴는 잘리지도 스스로 스크롤하지도 않음 — 마이페이지 칸(.my)이 메뉴 길이보다 짧아지지 않게 account.js 가 --my-nav-h 를 맞춤 */
 .my-nav__title { margin: 0; font-size: 16px; font-weight: 500; line-height: 1.4; letter-spacing: .02em; }
 .my__hello { margin-top: 6px; font-size: 12px; color: var(--muted); }
 .my-nav__group { margin-top: 30px; }

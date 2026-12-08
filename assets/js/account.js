@@ -371,6 +371,12 @@
 
     /* 관리자 계정이면 왼쪽 메뉴 맨 아래 '관리자' 묶음: 이용자 관리(#users · admin-users.js) · 페이지 관리(/admin/)
        관리자로 로그인한 기기는 방문 통계에서 빼도록 표시 (layout.js 가 pm-no-visit 를 보면 방문을 세지 않음) */
+    /* PC: 마이페이지 칸(.my)은 창 높이만큼이지만, 왼쪽 메뉴가 그보다 길면(관리자 묶음 · 낮은 창) 메뉴 길이만큼 늘려
+       메뉴 아래쪽이 칸 밖으로 잘리거나 바닥글에 가려지지 않게 (style.css .my min-height: var(--my-nav-h)) */
+    if (WIDE && window.ResizeObserver) {
+      const navEl = myEl.querySelector('.my-nav');
+      if (navEl) new ResizeObserver(() => myEl.style.setProperty('--my-nav-h', `${Math.ceil(navEl.getBoundingClientRect().height)}px`)).observe(navEl);
+    }
     const showAdminLink = async () => {
       const group = myEl.querySelector('[data-admin-group]');
       const ok = A.isAdmin ? await A.isAdmin() : false;
