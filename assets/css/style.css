@@ -484,7 +484,8 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
    (메뉴 위 · 오른쪽 여백 어디서 굴려도 내용만 움직임) · 내용을 끝까지 내리면 페이지 아래(하단 정보)로 이어짐 */
 .my { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 860px) minmax(0, 1fr); align-items: start; height: calc(100vh - var(--gnb-h)); overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
 .my::-webkit-scrollbar { display: none; }
-.my-nav { grid-column: 1; position: sticky; top: 0; padding: 72px 32px 16px 0; }   /* 메뉴는 따로 스크롤하지 않음 (사장님 지시) — 창 높이가 낮으면 아래 @media 로 간격을 줄여 한 화면에 다 들어가게 */
+.my-nav { grid-column: 1; position: sticky; top: 0; max-height: calc(100vh - var(--gnb-h)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 72px 32px 16px 0; }   /* 글자 · 간격은 그대로 — 창이 낮아 메뉴가 넘치면 메뉴만 스스로 스크롤 (예전엔 높이 기준이 잘못돼 아래가 잘렸음) */
+.my-nav::-webkit-scrollbar { display: none; }
 .my-nav__title { margin: 0; font-size: 16px; font-weight: 500; line-height: 1.4; letter-spacing: .02em; }
 .my__hello { margin-top: 6px; font-size: 12px; color: var(--muted); }
 .my-nav__group { margin-top: 30px; }
@@ -492,20 +493,6 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .my-nav__a { display: block; width: fit-content; padding: 5px 0; border: 0; background: none; cursor: pointer; text-align: left; font-family: inherit; font-size: 13px; font-weight: 300; letter-spacing: .02em; color: var(--mid); transition: color .2s; }
 .my-nav__a:hover { color: var(--text); }
 .my-nav__a.is-active { color: var(--text); font-weight: 400; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
-/* 노트북처럼 창이 낮을 때: 메뉴 간격을 줄여 관리자 묶음까지 한 화면에 (메뉴 안 스크롤 없음) · 아주 낮은 창에서는 메뉴도 내용과 함께 스크롤 */
-@media (max-height: 820px) {
-  .my-nav { padding-top: 40px; }
-  .my-nav__group { margin-top: 20px; }
-  .my-nav__h { margin-bottom: 6px; }
-  .my-nav__a { padding: 3px 0; }
-}
-@media (max-height: 660px) {
-  .my-nav { padding-top: 24px; }
-  .my-nav__group { margin-top: 14px; }
-  .my-nav__h { margin-bottom: 4px; }
-  .my-nav__a { padding: 2px 0; }
-}
-@media (max-height: 540px) { .my-nav { position: static; } }
 .my-main { grid-column: 2; min-width: 0; padding: 72px 0 96px; }
 .my-main > * { max-width: 860px; }
 .my-panel:not(.ords):not(.is-wide) { max-width: 400px; margin: 0 auto; }   /* 회원 정보 · 주소록 · 비밀번호 변경: 작게, 화면 가운데 */
