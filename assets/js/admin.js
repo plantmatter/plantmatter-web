@@ -1,7 +1,7 @@
 /* PLANT MATTER — 관리자 페이지 (/admin/)
    관리자 명단(public.app_admins, 앱과 같음)에 있는 계정으로 로그인하면 열립니다.
    - 제품: 가격 · 재고 · 판매 상태(판매 중 / 품절 / 숨김) 바로 고치기, 순서 바꾸기, 새 제품 등록 · 수정 · 삭제(사진 올리기 포함)
-     식물(PLANT 분류)과 제품(PRODUCT · COLLAB)은 따로 등록 · 목록도 따로 ('+ 새 식물' / '+ 새 제품' · 사장님 지시 2026-12)
+     식물(PLANT 분류)과 제품(PRODUCT · COLLAB)은 탭부터 따로: PLANTS 탭 '+ 새 식물' · PRODUCTS 탭 '+ 새 제품' (사장님 지시 2026-12)
    - B2B 도매 문의 · COLLAB 협업 제안: 목록 보기, 사업자등록증 열기, 지우기
    고친 내용은 Supabase 의 shop_products 표에 바로 저장되고 사이트에 바로 반영됩니다 (supabase/web08_admin_products.sql).
    읽기·쓰기 권한은 서버(RLS)가 관리자인지 다시 확인하므로, 이 화면을 흉내 내도 관리자가 아니면 아무것도 바뀌지 않습니다.
@@ -15,7 +15,7 @@
   const OUT_W = 750;
   const OUT_H = 1000;
   const STATUS = { available: '판매 중', soldout: '품절', hidden: '숨김' };
-  const TABS = { products: 'PRODUCTS', orders: 'ORDERS', events: 'EVENTS', b2b: 'B2B', collab: 'COLLAB' };
+  const TABS = { plants: 'PLANTS', products: 'PRODUCTS', orders: 'ORDERS', events: 'EVENTS', b2b: 'B2B', collab: 'COLLAB' };   // 식물 · 제품은 탭을 따로 (사장님 지시 2026-12)
   const B2B_TYPES = { shop: '식물 매장·꽃집', space: '카페·쇼룸 등 공간', landscape: '조경·인테리어', online: '온라인 판매', other: '기타' };
 
   const $ = (sel, el = document) => el.querySelector(sel);
@@ -49,31 +49,63 @@
   const titleEl = $('[data-adm-title]');
   let db = null;
   let products = [];
+  let productsLoaded = false;
 
   const setState = (html) => { stateEl.innerHTML = html; stateEl.hidden = !html; };
   const errText = (err) => (err && (err.message || err.error_description)) || String(err || '');
 
   /* ---------- 탭 ---------- */
-  let tab = 'products';
+  let tab = 'plants';
   const showTab = (next) => {
-    tab = TABS[next] ? next : 'products';
+    tab = TABS[next] ? next : 'plants';
     document.querySelectorAll('[data-adm-tab]').forEach((a) => {
       const on = a.dataset.admTab === tab;
       a.classList.toggle('is-active', on);
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
-    document.querySelectorAll('[data-adm-panel]').forEach((p) => { p.hidden = p.dataset.admPanel !== tab; });
+    document.querySelectorAll('[data-adm-panel]').forEach((p) => { p.hidden = !p.dataset.admPanel.split(' ').includes(tab); });   // PLANTS · PRODUCTS 는 같은 칸을 나눠 씀
     titleEl.textContent = TABS[tab];
     document.title = `ADMIN · ${TABS[tab]} — PLANT MATTER`;
+    if ((tab === 'plants' || tab === 'products') && productsLoaded) renderProducts();
     if (tab === 'orders') loadOrders();
     if (tab === 'events') loadEvents();
     if (tab === 'b2b') loadB2B();
     if (tab === 'collab') loadCollab();
   };
+  /* 탭은 제목 바로 오른쪽 (PLANT · MATTER 목록과 같음) — 제목 길이가 바뀌면 탭이 따라 미끄러짐 (layout.js PM_TITLE_FOLLOW)
+     탭을 바꿀 때 옆으로 넘기는 애니메이션도 MATTER 목록(events.js slideTo)과 같은 거리 · 시간 · 곡선 */
+  const barEl = $('[data-adm-bar]');
+  const headEl = titleEl.closest('.list__head');
+  if (window.PM_TITLE_FOLLOW) window.PM_TITLE_FOLLOW(headEl, barEl);
+  const ORDER = Object.keys(TABS);
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const panelOf = (k) => [...document.querySelectorAll('[data-adm-panel]')].find((p) => p.dataset.admPanel.split(' ').includes(k));
+  let running = [];
+  const slideTab = (next) => {
+    const from = tab;
+    const to = TABS[next] ? next : 'plants';
+    const dir = Math.sign(ORDER.indexOf(to) - ORDER.indexOf(from));
+    running.forEach((a) => a.cancel());
+    running = [];
+    if (!dir || reduceMotion.matches || !headEl.animate) { showTab(to); return; }
+    const dist = Math.round(Math.min(72, window.innerWidth * 0.08));
+    const outs = [headEl, panelOf(from)].filter(Boolean).map((el) => el.animate(
+      [{ transform: 'none', opacity: 1 }, { transform: `translateX(${-dir * dist}px)`, opacity: 0 }],
+      { duration: 220, easing: 'cubic-bezier(.55, 0, .75, .3)', fill: 'forwards' }));
+    running = outs;
+    Promise.all(outs.map((a) => a.finished)).then(() => {
+      showTab(to);
+      outs.forEach((a) => a.cancel());
+      running = [headEl, panelOf(to)].filter(Boolean).map((el, i) => el.animate(
+        [{ transform: `translateX(${dir * dist}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
+        { duration: 560, delay: i ? 40 : 0, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'backwards' }));
+    }, () => {});
+  };
   document.querySelectorAll('[data-adm-tab]').forEach((a) => a.addEventListener('click', (e) => {
     e.preventDefault();
-    history.replaceState(null, '', a.dataset.admTab === 'products' ? '/admin/' : `/admin/?t=${a.dataset.admTab}`);
-    showTab(a.dataset.admTab);
+    if (a.dataset.admTab === tab) return;
+    history.replaceState(null, '', a.dataset.admTab === 'plants' ? '/admin/' : `/admin/?t=${a.dataset.admTab}`);
+    slideTab(a.dataset.admTab);
   }));
 
   /* ---------- 제품 목록 ---------- */
@@ -82,6 +114,7 @@
     const { data, error } = await db.from('shop_products').select('*').order('sort', { ascending: true }).order('id', { ascending: true });
     if (error) { listEl.innerHTML = `<p class="adm__err">제품을 불러오지 못했습니다. ${esc(errText(error))}</p>`; return; }
     products = data || [];
+    productsLoaded = true;
     renderProducts();
   };
   const rowHtml = (p, i, n) => `<li class="adm-row${p.status === 'hidden' ? ' is-hidden' : ''}" data-id="${esc(p.id)}">
@@ -101,16 +134,16 @@
         <button class="btn-buy adm-row__save" type="button" data-save hidden>저장</button>
       </span>
     </li>`;
-  /* 목록도 식물 · 제품을 따로 (순서 ↑↓ 는 같은 묶음 안에서만) */
+  /* PLANTS 탭 = 식물(PLANT 분류가 있는 것)만 · PRODUCTS 탭 = 제품(PRODUCT · COLLAB)만 — 순서 ↑↓ 도 그 탭 안에서만 */
   const isPlant = (p) => Boolean(p.category);
   const groupOf = (p) => products.filter((x) => isPlant(x) === isPlant(p));
   const renderProducts = () => {
-    const plants = products.filter(isPlant);
-    const goods = products.filter((p) => !isPlant(p));
-    const selling = products.filter((p) => p.status === 'available' && p.stock !== 0).length;
-    $('[data-adm-count]').textContent = `식물 ${plants.length} · 제품 ${goods.length} · 판매 중 ${selling}`;
-    const group = (title, list, empty) => `<section class="adm-group"><h2 class="adm-group__title">${title} <span>${list.length}</span></h2>${list.length ? `<ul class="adm-list">${list.map((p, i) => rowHtml(p, i, list.length)).join('')}</ul>` : `<p class="adm__empty">${empty}</p>`}</section>`;
-    listEl.innerHTML = group('식물', plants, '등록된 식물이 없습니다.') + group('제품', goods, '등록된 제품이 없습니다.');
+    const plantTab = tab !== 'products';
+    const list = products.filter((p) => isPlant(p) === plantTab);
+    const selling = list.filter((p) => p.status === 'available' && p.stock !== 0).length;
+    $('[data-adm-count]').textContent = `${plantTab ? '식물' : '제품'} ${list.length}개 · 판매 중 ${selling}`;
+    document.querySelectorAll('[data-adm-new]').forEach((b) => { b.hidden = (b.dataset.admNew === 'plant') !== plantTab; });   // '+ 새 식물' / '+ 새 제품'
+    listEl.innerHTML = list.length ? `<ul class="adm-list">${list.map((p, i) => rowHtml(p, i, list.length)).join('')}</ul>` : `<p class="adm__empty">${plantTab ? '등록된 식물이 없습니다.' : '등록된 제품이 없습니다.'}</p>`;
   };
   const numOrNull = (v) => { const d = String(v).replace(/[^\d]/g, ''); return d === '' ? null : Number(d); };
 
@@ -1036,6 +1069,7 @@
   /* ---------- 시작: 로그인 · 관리자 확인 ---------- */
   const start = async () => {
     app.hidden = true;
+    barEl.hidden = true;   // 탭은 관리자 확인 뒤에만
     if (!A.available()) { setState('<p>로그인 서버에 연결하지 못했습니다. 잠시 후 새로고침해 주세요.</p>'); return; }
     const u = await A.ready;
     if (!u) {
@@ -1050,6 +1084,7 @@
     db = A.client();
     setState('');
     app.hidden = false;
+    barEl.hidden = false;
     await loadProducts();
     showTab(new URLSearchParams(location.search).get('t'));
   };
