@@ -404,7 +404,7 @@
       const SHOWN = ['waiting', 'paid', 'shipped', 'delivered', 'canceled'];
       const STEPS = ['waiting', 'paid', 'shipped', 'delivered'];
       const PAST = ['delivered', 'canceled'];   // '지난 주문' — 나머지(입금 대기 · 결제 완료 · 배송 중)는 '진행 중인 주문'
-      const PROG = ['paid', 'shipped', 'delivered'];   // 모바일 카드마다 진행 막대 (입금 대기 · 취소는 막대 없이 상태만)
+      const PROG = ['paid', 'shipped', 'delivered'];   // 모바일 카드마다 진행 막대 (입금 대기 · 취소 · 배송 완료는 막대 없이 상태만)
       let orders = null;   // null: 아직 읽는 중 · 실패
       let view = 'all';
       const ymd = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
@@ -435,6 +435,7 @@
         return `${esc(t('ordShipInfo'))}: ${esc(S.courierName(o.courier, PM.getLang()))}${o.tracking_no ? ` ${esc(o.tracking_no)}` : ''}${url ? ` · <a class="ord__track" href="${esc(url)}" target="_blank" rel="noopener">${esc(t('ordTrack'))}</a>` : ''}`;
       };
       const prog = (o) => {
+        if (o.status === 'delivered') return '';   // 배송 완료는 진행 막대 없이 상태만 (사장님 지시 2026-12)
         const k = PROG.indexOf(o.status);
         return k < 0 ? '' : `<ol class="ord__prog">${PROG.map((st, i) => `<li class="${i < k ? 'is-done' : i === k ? 'is-now' : ''}">${esc(t(`ordSt_${st}`))}</li>`).join('')}</ol>`;
       };
