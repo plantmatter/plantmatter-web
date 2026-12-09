@@ -1108,9 +1108,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .ev-card__img { aspect-ratio: 420 / 594; }   /* 행사 썸네일은 A2 포스터 비율 (1:√2) */
 .ev-card__img img { object-fit: contain; }   /* 포스터는 자르지 않고 전체가 보이게 */
 .ev-card__img img.is-fill { object-fit: cover; }   /* A 판형에 거의 맞는 포스터는 꽉 채움 (위아래 회색 줄 없음 · events.js) */
-.ev-card.is-past .ev-card__img img, .ev-sib .pd-sib__item.is-past .pd-sib__img img, .ev__media.is-past .ev__poster img { opacity: .5; filter: grayscale(.35); }   /* 지난 행사 포스터는 뿌옇게 — 밝은 포스터 · 어두운 포스터 모두 (사장님 지시 2026-12 · 목록 · 회차 줄 · 상세 포스터) */
-.ev__media.is-past .ev__poster img { transition: opacity .3s, filter .3s; }
-@media (hover: hover) { .ev__media.is-past:hover .ev__poster img { opacity: 1; filter: none; } }   /* PC: 마우스를 올리면 원래 색으로 (포스터 글씨 읽기) */
+.ev-card.is-past .ev-card__img img, .ev-sib .pd-sib__item.is-past .pd-sib__img img, .ev__media.is-past .ev__poster img { opacity: .5; filter: grayscale(.35); }   /* 지난 행사 포스터는 뿌옇게 — 밝은 포스터 · 어두운 포스터 모두 (사장님 지시 2026-12 · 목록 · 회차 줄 · 상세 포스터 — 마우스를 올려도 그대로) */
 .ev-card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12px; letter-spacing: .02em; color: var(--muted); }
 .ev-state { display: inline-block; padding: 2px 8px; border: 1px solid currentColor; font-size: 11px; line-height: 1.5; letter-spacing: .04em; }
 .ev-state--now { border-color: #88a479; background: #88a479; color: #fff; }
