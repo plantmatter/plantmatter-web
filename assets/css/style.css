@@ -631,7 +631,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 /* 회원 정보 보기 (탬버린즈처럼) · 회원 탈퇴 창 */
 /* ---------- 마이페이지 › 관리자 › 이용자 관리 (admin-users.js · supabase/web28) ---------- */
 .adu__msg { margin: 14px 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
-.adu-sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 26px; }
+.adu-sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 48px; }   /* 한눈에 칸과 아래 탭 사이를 넉넉히 (사장님 지시) */
 .adu-sum > div { padding: 14px 16px; background: #f6f6f4; }
 .adu-sum dt { font-size: 11px; letter-spacing: .02em; color: var(--mid); }
 .adu-sum dd { margin: 6px 0 0; font-size: 22px; font-weight: 500; line-height: 1.2; font-variant-numeric: tabular-nums; }
