@@ -87,6 +87,16 @@
     });
     return items.length ? `<ul class="ev__plist">${items.join('')}</ul>` : '';
   };
+  /* 참여 업체 · 스폰서: 접고 펴는 줄 (사장님 지시 2026-12) — 접힘: 이름들을 한 줄로 미리 보기(넘치면 …) + 화살표 · 펼침: 지금 목록 그대로 (style.css .ev__fold) */
+  const foldHtml = (title, list) => {
+    const html = peopleHtml(list);
+    if (!html) return '';
+    const preview = list.filter((x) => x && x.name).map(label).join(' · ');
+    return `<details class="ev__fold">
+      <summary><span class="ev__fold-k">${esc(title)}</span><span class="ev__fold-v">${esc(preview)}</span><svg class="ev__fold-chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></summary>
+      <div class="ev__people ev__fold-body">${html}</div>
+    </details>`;
+  };
   window.PM_EVENTS = { posterUrl, stateOf, dateRange, todayKst, seriesOf, cleanMap, extrasOf, mapUrl, igHandle, parsePeople, peopleText };
 
   /* ---------- 목록 (/matter/) ---------- */
@@ -252,8 +262,8 @@
       const link = /^https?:\/\//i.test(ev.link_url || '') ? ev.link_url : '';
       const n = posters.length;
       const X = extrasOf(ev);
-      const vendors = peopleHtml(X.vendors);
-      const sponsors = peopleHtml(X.sponsors);
+      const vendors = foldHtml(t('evVendors'), X.vendors);
+      const sponsors = foldHtml(t('evSponsors'), X.sponsors);
       /* 포스터: 옆으로 넘겨 보기 (모바일 상품 사진처럼 · 점 · 화살표 없음) — PC 는 왼쪽 칸 너비에 꽉 차게 (style.css .ev-gal) */
       detail.innerHTML = `
         <div class="pd__media ev__media">
@@ -273,9 +283,8 @@
             <dl class="ev__dl">
               <div><dt>${esc(t('evWhen'))}</dt><dd>${esc(dateRange(ev, lang))}</dd></div>
               ${ev.venue ? `<div><dt>${esc(t('evWhere'))}</dt><dd>${venueHtml(ev.venue, map)}</dd></div>` : ''}
-              ${vendors ? `<div><dt>${esc(t('evVendors'))}</dt><dd class="ev__people">${vendors}</dd></div>` : ''}
-              ${sponsors ? `<div><dt>${esc(t('evSponsors'))}</dt><dd class="ev__people">${sponsors}</dd></div>` : ''}
             </dl>
+            ${vendors}${sponsors}
             ${ev.description ? `<p class="pd__desc ev__desc">${esc(ev.description)}</p>` : ''}
             <div class="ev__actions">
               ${link ? `<a class="btn-buy" href="${esc(link)}" target="_blank" rel="noopener">${esc(t('evMore'))}</a>` : ''}
