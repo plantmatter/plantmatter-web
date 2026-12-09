@@ -1159,8 +1159,8 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .page-ev :is(.pd__media, .ev__meta, .pd__name, .ev__sub, .ev__dl, .ev__fold, .ev__desc) { transition: opacity .34s var(--ease), transform .48s var(--ease); }
 .page-ev .pd__name { transition-delay: .03s; }
 .page-ev .ev__sub { transition-delay: .06s; }
-.page-ev :is(.ev__dl, .ev__fold) { transition-delay: .09s; }
-.page-ev .ev__desc { transition-delay: .12s; }
+.page-ev .ev__desc { transition-delay: .08s; }
+.page-ev :is(.ev__dl, .ev__fold) { transition-delay: .11s; }
 .page-ev .is-leaving :is(.pd__media, .ev__meta, .pd__name, .ev__sub, .ev__dl, .ev__fold, .ev__desc) {
   opacity: 0; transform: translateX(calc(var(--pd-dir, 1) * -28px)); transition-duration: .2s; transition-timing-function: ease-in; transition-delay: 0s;
 }

@@ -6,7 +6,7 @@
      행사 이름이 묶음의 match 로 시작하면 그 묶음 (예: 'THE BOTANICAL VOL.03'). 목록은 예정 · 진행 중(가까운 순) 다음에 지난 행사(최근 순)
    - 포스터는 자르지 않고 전체가 보이게 (세로 포스터 그대로)
    - 회차 줄 (상세 · 사장님 지시 2026-12): 같은 묶음(THE BOTANICAL 등)의 행사가 둘 이상이면 식물의 '같은 속' 줄처럼 포스터 썸네일 + VOL.02 …
-     를 지난 회차부터 나란히 — 누르면 새로고침 없이 그 회차로 넘어감 (식물과 같은 옆으로 밀리는 효과 · style.css .page-ev)
+     를 최신 회차부터(왼쪽) 나란히 · 행사 설명은 부제 바로 아래 — 누르면 새로고침 없이 그 회차로 넘어감 (식물과 같은 옆으로 밀리는 효과 · style.css .page-ev)
    - [지도] 버튼 (PC · 모바일은 장소 글자 자체가 링크 — layout.js PM_VENUE_LINK): 관리자가 넣은 지도 링크(사이트 전용 표 matter_event_extras · supabase/web11_event_map.sql)가 있으면 그 주소,
      없으면 장소의 주소 부분('·' 뒤)으로 네이버 지도 검색
    PC(plantmatter-web)와 모바일(plantmatter-mobile) 저장소에 같은 파일이 있으니 둘 다 고쳐 주세요. */
@@ -255,7 +255,7 @@
     const editionsOf = (e) => {
       const x = e && seriesOf(e);
       if (!x) return [];
-      const list = all.filter((y) => { const z = seriesOf(y); return z && z.id === x.id; }).sort((a, b) => a.starts_on.localeCompare(b.starts_on));
+      const list = all.filter((y) => { const z = seriesOf(y); return z && z.id === x.id; }).sort((a, b) => b.starts_on.localeCompare(a.starts_on));   // 최신 회차가 왼쪽 (사장님 지시 2026-12)
       return list.length < 2 ? [] : list;
     };
     const editionsHtml = () => {
@@ -313,12 +313,12 @@
             <p class="ev__meta">${stateHtml(ev)}<span>${esc(dateRange(ev, lang))}</span></p>
             <h1 class="pd__name">${esc(ev.title)}</h1>
             ${ev.subtitle ? `<p class="pd__sci ev__sub">${esc(ev.subtitle)}</p>` : ''}
+            ${ev.description ? `<p class="pd__desc ev__desc">${esc(ev.description)}</p>` : ''}
             <dl class="ev__dl">
               <div><dt>${esc(t('evWhen'))}</dt><dd>${esc(dateRange(ev, lang))}</dd></div>
               ${ev.venue ? `<div><dt>${esc(t('evWhere'))}</dt><dd>${venueHtml(ev.venue, map)}</dd></div>` : ''}
             </dl>
             ${vendors}${sponsors}
-            ${ev.description ? `<p class="pd__desc ev__desc">${esc(ev.description)}</p>` : ''}
             ${editionsHtml()}
             <div class="ev__actions">
               ${link ? `<a class="btn-buy" href="${esc(link)}" target="_blank" rel="noopener">${esc(t('evMore'))}</a>` : ''}
@@ -344,7 +344,7 @@
       if (!next || !ev || next.id === ev.id || swapping) return;
       swapping = true;
       const order = editionsOf(ev).map((e) => e.id);
-      const dir = order.indexOf(next.id) < order.indexOf(ev.id) ? -1 : 1;   // 지난 회차(왼쪽)면 -1
+      const dir = order.indexOf(next.id) < order.indexOf(ev.id) ? -1 : 1;   // 왼쪽(더 최신) 회차면 -1
       const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const oldRow = detail.querySelector('.ev-sib');
       const rowTop = oldRow ? oldRow.getBoundingClientRect().top : null;

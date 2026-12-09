@@ -49,8 +49,8 @@ const IDC = new Set(['fc', 'ks', 'stg']);   // 이니시스 IDC 센터 코드 (�
 const NOTI_IPS = new Set(['203.238.37.15', '183.109.71.153']);   // 이니시스 노티 서버 (manual.inicis.com/pay/etc-noti.html)
 /* 고객 메일 아래 사업자 정보 · 답장 받을 주소 — 사이트 assets/js/layout.js 의 BIZ 와 같게 */
 const BIZ = {
-  name: '플랜트매터 (PLANT MATTER)', ceo: '이성범', bizNo: '740-10-03079', mailOrderNo: '제2026-성남분당B-1177호',
-  addr: '경기도 성남시 분당구 수내로 181, 305동 1702호 (분당동, 샛별마을)', phone: '010-8746-3917', hours: '평일 10:00 - 18:00',
+  name: '플랜트매터 (PLANT MATTER)', ceo: '이성범', bizNo: '740-10-03079', mailOrderNo: '제2026-용인수지-3916호',
+  addr: '경기도 용인시 수지구 용구대로2771번길 66, 상가동 지하1층 B04호 (죽전동, 용인수지벽산타운2단지)', phone: '010-8746-3917', hours: '평일 10:00 - 18:00',
   email: 'plantmatter.biz@gmail.com',
 };
 /* 택배사 — 사이트 assets/js/shop.js 의 COURIERS 와 같게. url 의 {no} 자리에 송장번호 (url 이 없으면 배송 조회 링크 없음) */
