@@ -299,7 +299,7 @@
       const sponsors = foldHtml(t('evSponsors'), X.sponsors);
       /* 포스터: 옆으로 넘겨 보기 (모바일 상품 사진처럼 · 점 · 화살표 없음) — PC 는 왼쪽 칸 너비에 꽉 차게 (style.css .ev-gal) */
       detail.innerHTML = `
-        <div class="pd__media ev__media">
+        <div class="pd__media ev__media${stateOf(ev) === 'past' ? ' is-past' : ''}">
           ${n ? `<div class="ev-gal">
             <div class="ev-gal__track" data-ev-track${n > 1 ? ` tabindex="0" role="group" aria-roledescription="carousel" aria-label="${esc(ev.title)}"` : ''}>
               ${posters.map((p, i) => `<figure class="ev__poster"><img src="${esc(posterUrl(p))}" alt="${esc(i ? `${ev.title} ${i + 1}` : ev.title)}"${i ? ' loading="lazy"' : ''}></figure>`).join('')}
