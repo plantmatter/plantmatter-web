@@ -3,6 +3,8 @@
 // 이니시스 연동 문서: https://manual.inicis.com/pay/pro.html · 취소: https://manual.inicis.com/pay/cancel.html · 입금통보: https://manual.inicis.com/pay/etc-noti.html
 //
 //   action=create  : 주문 버튼 — 서버가 DB 의 가격·재고로 금액을 다시 계산하고 주문번호 발급 → 'pending' 저장
+//                    회원은 적립금(points)을 1원 단위로 사용 (supabase/web30) — 잔액 · 결제 금액까지만 · 남는 결제 금액이 1~999원이면 거절(points_min)
+//                    적립금으로 전부 내면(남는 금액 0원) 결제창 없이 바로 재고 · 적립금을 잡고 결제 완료(paid · 결제 수단 '적립금')
 //                    → 이니시스 결제창에 넘길 값(P_*)과 위변조 방지 해시(P_CHKFAKE)를 서버가 만들어 돌려줌 (HashKey 는 서버에만)
 //   ?hook=next     : 결제창 인증이 끝나면 이니시스가 손님 브라우저로 여기에 POST (P_NEXT_URL)
 //                    → 금액 · 주문 확인 → 재고 잡기(shop_order_reserve) → 이니시스 승인 요청(payAppl.ini)
@@ -40,6 +42,7 @@ const MAX_QTY = 99;
 const CREATE_PER_HOUR = 30;   // 같은 곳(IP)에서 1시간에 만들 수 있는 주문 수
 const PENDING_KEEP_HOURS = 48;   // 결제창까지 가지 않은 주문은 이 시간이 지나면 지움
 const VBANK_DAYS = 3;   // 가상계좌 입금 기한 (일)
+const MIN_PAY = 1000;   // 결제창으로 낼 수 있는 최소 금액 — 적립금을 쓰고 남은 금액이 1~999원이면 받지 않음 (0원은 적립금 전액 결제)
 const FN_URL = 'https://qssrtzvipwvxcfszxomo.supabase.co/functions/v1/shop-payment';   // 이니시스가 부르는 이 함수의 주소
 const SITES: Record<string, string> = { pc: 'https://plantmatter.kr', m: 'https://m.plantmatter.kr' };   // 결제가 끝나면 돌아갈 사이트
 const IDC = new Set(['fc', 'ks', 'stg']);   // 이니시스 IDC 센터 코드 (승인 주소 https://{P_IDCNAME}paypro.inicis.com)
@@ -180,6 +183,8 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
   if (!ship.addr) bad.push('addr');
   if (bad.length) return json(req, 400, { error: 'invalid', fields: bad });
 
+  const pointsIn = b.points == null || b.points === '' ? 0 : Number(b.points);
+  if (!Number.isInteger(pointsIn) || pointsIn < 0 || pointsIn > 100_000_000) return json(req, 400, { error: 'invalid', fields: ['points'] });
   const methodIn = String(b.method ?? 'CARD');
   const payType = ['CARD', 'BANK', 'VBANK'].includes(methodIn) ? methodIn : 'CARD';
   const site = b.site === 'm' ? 'm' : 'pc';
@@ -209,7 +214,20 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
   }
   const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
   const shipping = SHIPPING.fee > 0 && !(SHIPPING.freeOver != null && subtotal >= SHIPPING.freeOver) ? SHIPPING.fee : 0;
-  const amount = subtotal + shipping;
+  const total = subtotal + shipping;
+  // 적립금 (회원만 · 잔액은 재고를 잡을 때 DB 가 한 번 더 확인하고 뺌 — shop_order_reserve)
+  const uid = await userIdOf(req);
+  let points = 0;
+  if (pointsIn > 0) {
+    if (!uid) return json(req, 401, { error: 'login' });
+    const br = await rpc('shop_points_balance', { p_user: uid });
+    const balance = br.ok ? Number(await br.json()) : NaN;
+    if (!Number.isFinite(balance)) return json(req, 500, { error: 'server' });
+    if (pointsIn > balance || pointsIn > total) return json(req, 409, { error: 'points', balance, max: Math.min(balance, total) });
+    points = pointsIn;
+  }
+  const amount = total - points;   // 실제 결제 금액 (결제창 · 영수증 · 환불 금액)
+  if (amount > 0 && amount < MIN_PAY) return json(req, 400, { error: 'points_min', min: MIN_PAY, total });
   const orderName = (items.length > 1 ? `${items[0].name} 외 ${items.length - 1}건` : items[0].name).slice(0, 100);
 
   // 주문번호: PM + 날짜(한국) + 무작위 10자
@@ -222,8 +240,8 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
     body: JSON.stringify({
-      id, user_id: await userIdOf(req), status: 'pending', test: TEST, order_name: orderName,
-      amount, subtotal, shipping, items, buyer, ship, lang: text(b.lang, 5) || null, ip_hash: ipHash, view_key: viewKey,
+      id, user_id: uid, status: 'pending', test: TEST, order_name: orderName,
+      amount, subtotal, shipping, points_used: points, items, buyer, ship, lang: text(b.lang, 5) || null, ip_hash: ipHash, view_key: viewKey,
     }),
   });
   if (!ins.ok) { console.error('insert', ins.status, await ins.text()); return json(req, 500, { error: 'server' }); }
@@ -233,6 +251,34 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
 
   // 입금 기한이 지난 가상계좌 주문 정리 → 재고 되돌림 (기다리지 않음)
   releaseExpired().catch((e) => console.error('expired', e));
+
+  // 적립금으로 전부 냄 → 결제창 없이 바로: 재고 · 적립금 잡기 → 결제 완료
+  if (amount === 0) {
+    const rr = await rpc('shop_order_reserve', { p_id: id });
+    if (!rr.ok) {
+      const msg = await rr.text();
+      const sold = /soldout:([a-z0-9-]+)/.exec(msg);
+      await rpc('shop_order_release', { p_id: id, p_status: 'failed', p_reason: sold ? `soldout ${sold[1]}` : msg.slice(0, 200) });
+      if (sold) return json(req, 409, { error: 'soldout', id: sold[1], stock: null });
+      if (/points_short/.test(msg)) return json(req, 409, { error: 'points' });
+      console.error('reserve (points)', id, msg.slice(0, 300));
+      return json(req, 500, { error: 'server' });
+    }
+    const upd = { status: 'paid', method: '적립금', approved_at: new Date().toISOString(), pay_info: { type: 'POINTS' } };
+    const sr = await patchOrder(id, upd);
+    if (!sr.ok) {
+      console.error('save (points)', id, sr.status, await sr.text());
+      await rpc('shop_order_release', { p_id: id, p_status: 'failed', p_reason: 'save failed (points)' });
+      return json(req, 500, { error: 'server' });
+    }
+    const saved = (await getOrder(id)) ?? { id, status: 'paid', test: TEST, order_name: orderName, amount, subtotal, shipping, points_used: points, items, buyer, ship, user_id: uid, created_at: new Date().toISOString(), ...upd };
+    const [mailErr] = await Promise.all([
+      notify(saved, '새 주문이 적립금으로 결제되었습니다.'),
+      mailCustomer(saved, 'paid'),   // 고객: 주문 완료
+    ]);
+    if (mailErr) { console.error(mailErr); await patchOrder(id, { email_error: mailErr }); }
+    return json(req, 200, { ok: true, orderId: id, orderName, amount, subtotal, shipping, points, test: TEST, viewKey, paid: true });
+  }
 
   // 이니시스 결제창 값 (INIpay PRO · manual.inicis.com/pay/pro.html) — P_DEVICE_TYPE · P_CLOSE_URL · P_LANG 은 사이트가 붙임
   const ts = String(Date.now());
@@ -246,7 +292,7 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
     P_RESERVED: JSON.stringify({ email: buyer.email, phonenum: buyer.phone,
       ...(payType === 'VBANK' ? { vbank_dt: kstStamp(due).slice(0, 8), vbank_tm: '2359' } : {}) }),
   };
-  return json(req, 200, { ok: true, orderId: id, orderName, amount, subtotal, shipping, test: TEST, viewKey, pay });
+  return json(req, 200, { ok: true, orderId: id, orderName, amount, subtotal, shipping, points, test: TEST, viewKey, pay });
 };
 
 /* 입금 기한이 지난 가상계좌 주문 → 취소 · 재고 되돌림 (주문을 만들 때마다 한 번씩 확인) */
@@ -265,7 +311,7 @@ const releaseExpired = async () => {
 
 /* 결과 화면에 보여 줄 주문 요약 (개인정보는 받는 분 정도만) */
 const summary = (o: Record<string, any>) => ({
-  ok: true, orderId: o.id, status: o.status, test: o.test, orderName: o.order_name, amount: o.amount,
+  ok: true, orderId: o.id, status: o.status, test: o.test, orderName: o.order_name, amount: o.amount, pointsUsed: o.points_used ?? 0,
   method: o.method, receiptUrl: o.receipt_url, virtualAccount: o.pay_info?.virtualAccount ?? null,
   ship: o.ship ? { name: o.ship.name, phone: o.ship.phone, zip: o.ship.zip, addr: o.ship.addr, addr2: o.ship.addr2 } : null,
 });
@@ -281,6 +327,7 @@ const notify = async (o: Record<string, any>, headline: string, tag?: string) =>
     ['상태', STATUS_KO[o.status] ?? o.status],
     ['결제 수단', o.method ?? ''],
     ['결제 금액', won(o.amount) + (o.shipping ? ` (배송비 ${won(o.shipping)} 포함)` : '')],
+    ...(o.points_used ? [['적립금 사용', `${won(o.points_used)} (상품 + 배송비 ${won((o.subtotal ?? 0) + (o.shipping ?? 0))} 중)`] as [string, string]] : []),
     ['상품', (o.items ?? []).map((i: any) => `${i.name} × ${i.qty}  ${won(i.price * i.qty)}`).join('\n')],
     ['주문자', `${o.buyer?.name ?? ''} · ${o.buyer?.phone ?? ''}\n${o.buyer?.email ?? ''}`],
     ['받는 분', `${o.ship?.name ?? ''} · ${o.ship?.phone ?? ''}`],
@@ -327,7 +374,7 @@ const M: Record<Lang, Record<string, string>> = {
     canceled_l_unpaid: '{name}님, 주문이 취소되었습니다. 입금 전이라 결제된 금액은 없습니다.',
     canceled_l_expired: '{name}님, 입금 기한이 지나 주문이 자동으로 취소되었습니다. 다시 주문하시려면 사이트에서 새로 주문해 주세요.',
     canceled_l_manual: '{name}님, 주문이 취소되었습니다. 입금하신 금액은 확인 후 따로 연락드려 환불해 드리겠습니다.',
-    orderId: '주문번호', date: '주문 일시', items: '상품', shipFee: '배송비', free: '무료', total: '결제 금액', method: '결제 수단',
+    orderId: '주문번호', date: '주문 일시', items: '상품', shipFee: '배송비', free: '무료', total: '결제 금액', method: '결제 수단', points: '적립금 사용', pointsBack: '돌려드린 적립금',
     vaBank: '입금 계좌', vaHolder: '예금주', vaDue: '입금 기한', courier: '택배사', trackNo: '송장번호', recv: '받는 분', addr: '배송지', memo: '배송 메모',
     reason: '취소 사유', btnTrack: '배송 조회', btnOrders: '주문 내역 보기', btnReceipt: '영수증 보기',
     contact: '문의', bizNo: '사업자등록번호', ceo: '대표자', mailOrder: '통신판매업신고',
@@ -346,7 +393,7 @@ const M: Record<Lang, Record<string, string>> = {
     canceled_l_unpaid: 'Dear {name}, your order has been canceled. No payment was made, as the transfer had not been received.',
     canceled_l_expired: 'Dear {name}, your order was canceled automatically because the transfer due date passed. Please place a new order on our site if you would still like it.',
     canceled_l_manual: 'Dear {name}, your order has been canceled. We will contact you to refund your transfer.',
-    orderId: 'Order number', date: 'Order date', items: 'Items', shipFee: 'Shipping', free: 'Free', total: 'Total', method: 'Payment method',
+    orderId: 'Order number', date: 'Order date', items: 'Items', shipFee: 'Shipping', free: 'Free', total: 'Total', method: 'Payment method', points: 'Points used', pointsBack: 'Points returned',
     vaBank: 'Bank account', vaHolder: 'Account holder', vaDue: 'Due date', courier: 'Courier', trackNo: 'Tracking number', recv: 'Recipient', addr: 'Address', memo: 'Delivery note',
     reason: 'Reason', btnTrack: 'Track delivery', btnOrders: 'View my orders', btnReceipt: 'View receipt',
     contact: 'Contact', bizNo: 'Business registration no.', ceo: 'CEO', mailOrder: 'Mail-order business no.',
@@ -365,7 +412,7 @@ const M: Record<Lang, Record<string, string>> = {
     canceled_l_unpaid: '{name}様、ご注文がキャンセルされました。ご入金前のため、お支払いは発生していません。',
     canceled_l_expired: '{name}様、お振り込み期限を過ぎたため、ご注文は自動的にキャンセルされました。改めてサイトからご注文ください。',
     canceled_l_manual: '{name}様、ご注文がキャンセルされました。お振り込みいただいた金額は、確認のうえ別途ご連絡して返金いたします。',
-    orderId: '注文番号', date: '注文日時', items: '商品', shipFee: '送料', free: '無料', total: 'お支払い金額', method: 'お支払い方法',
+    orderId: '注文番号', date: '注文日時', items: '商品', shipFee: '送料', free: '無料', total: 'お支払い金額', method: 'お支払い方法', points: 'ポイント利用', pointsBack: '返還したポイント',
     vaBank: '振込口座', vaHolder: '口座名義', vaDue: '振込期限', courier: '配送業者', trackNo: '送り状番号', recv: 'お届け先', addr: '住所', memo: '配送メモ',
     reason: 'キャンセル理由', btnTrack: '配送状況を確認', btnOrders: '注文履歴を見る', btnReceipt: '領収書を見る',
     contact: 'お問い合わせ', bizNo: '事業者登録番号', ceo: '代表者', mailOrder: '通信販売業届出番号',
@@ -434,7 +481,9 @@ const mailCustomer = async (o: Record<string, any>, kind: MailKind,
     [L.date, when(o.created_at, lang)],
     [L.items, (o.items ?? []).map((i: any) => `${names.get(i.id) ?? i.name} × ${i.qty}   ${won(i.price * i.qty)}`).join('\n')],
     ...(o.shipping != null && o.subtotal != null ? [[L.shipFee, o.shipping ? won(o.shipping) : L.free] as [string, string]] : []),
+    ...(o.points_used ? [[L.points, `− ${won(o.points_used)}`] as [string, string]] : []),
     [L.total, won(o.amount)],
+    ...(kind === 'canceled' && o.points_used && !o.test ? [[L.pointsBack, won(o.points_used)] as [string, string]] : []),
     ...(o.method && kind !== 'waiting' ? [[L.method, o.method] as [string, string]] : []),
     ...(kind === 'waiting' && va ? [
       [L.vaBank, `${va.bank} ${va.accountNumber}`] as [string, string],
@@ -550,7 +599,7 @@ const handleNext = async (req: Request) => {
     const msg = await rr.text();
     const sold = /soldout:([a-z0-9-]+)/.exec(msg);
     await rpc('shop_order_release', { p_id: oid, p_status: 'failed', p_reason: sold ? `soldout ${sold[1]}` : msg.slice(0, 200) });
-    return fail(sold ? 'soldout' : 'server');
+    return fail(sold ? 'soldout' : /points_short/.test(msg) ? 'points' : 'server');   // points: 그 사이 적립금을 다른 곳에 씀
   }
 
   // 이니시스 승인 요청 (https://{P_IDCNAME}paypro.inicis.com/payment/v1/rest/payAppl.ini)
@@ -661,7 +710,7 @@ const inicisRefund = async (o: Record<string, any>, reason: string) => {
 
 /* 결제 취소(환불) → 재고 되돌림 → canceled. manual: 환불은 관리자가 이니시스에서 직접 (입금 끝난 가상계좌) */
 const cancelNow = async (o: Record<string, any>, reason: string, manual = false) => {
-  if (!manual) {
+  if (!manual && Number(o.amount) > 0) {   // 적립금으로만 낸 주문(0원)은 결제창 결제가 없음 → 적립금만 돌려줌 (shop_order_release)
     const r = await inicisRefund(o, reason);
     if (r.error) return r;
   }
@@ -714,7 +763,7 @@ const handleCancel = async (req: Request, b: Record<string, unknown>) => {
     return json(req, 502, r);
   }
   const [mailErr] = await Promise.all([
-    notify({ ...cur, status: 'canceled' }, '고객이 주문을 취소했습니다. 결제가 취소(환불)되고 재고가 되돌아갔습니다.', '주문 취소'),
+    notify({ ...cur, status: 'canceled' }, `고객이 주문을 취소했습니다. 결제가 취소(환불)되고 재고가 되돌아갔습니다.${cur.points_used ? ` 사용한 적립금 ${won(cur.points_used)}도 돌려주었습니다.` : ''}`, '주문 취소'),
     mailCustomer({ ...cur, status: 'canceled' }, 'canceled', { was: cur }),
   ]);
   if (mailErr) console.error(mailErr);

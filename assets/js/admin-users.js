@@ -294,7 +294,7 @@
     const { data, error } = await db().from('shop_points').select('kind,amount,note,order_id,created_at').eq('user_id', uid).order('created_at', { ascending: false }).limit(50);
     if (!list.isConnected) return;
     if (error) { list.innerHTML = `<li class="adu-hist__none">${esc(errText(error))}</li>`; return; }
-    const KIND = { earn: '배송 완료 적립', revoke: '적립 회수', adjust: '수동 조정' };
+    const KIND = { earn: '배송 완료 적립', revoke: '적립 회수', adjust: '수동 조정', use: '결제에 사용', refund: '사용 취소로 반환' };
     list.innerHTML = data.length ? data.map((r) => `<li><span class="adu-hist__d">${esc(when(r.created_at))}</span><span>${esc(KIND[r.kind] || r.kind)}${r.order_id ? ` · ${esc(r.order_id)}` : ''}${r.kind === 'adjust' && r.note ? ` · ${esc(r.note)}` : ''}</span><b class="${r.amount < 0 ? 'is-minus' : ''}">${r.amount > 0 ? '+' : '−'}${num(Math.abs(r.amount))}</b></li>`).join('') : '<li class="adu-hist__none">적립금 내역이 없습니다.</li>';
   };
   const loadMembers = async () => {

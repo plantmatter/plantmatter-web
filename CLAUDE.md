@@ -42,8 +42,12 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 
 ## 적립금 (사장님 지시 2026-12)
 
-- 회원 주문이 '배송 완료'가 되면 상품 금액(배송비 제외)의 **1%** 적립 (원 단위 버림) · '배송 완료'에서 되돌리면 자동 회수 — DB 트리거 (supabase/web26_points.sql · 표 `shop_points`)
-- 테스트 결제(test) · 비회원 주문은 적립 안 함 · 유효기간 없음 · 탈퇴 시 삭제 · **지금은 적립만** (결제할 때 쓰는 기능은 아직 없음)
+- 회원 주문이 '배송 완료'가 되면 상품 금액(배송비 · 적립금 사용분 제외)의 **1%** 적립 (원 단위 버림) · '배송 완료'에서 되돌리면 자동 회수 — DB 트리거 (supabase/web26_points.sql · 표 `shop_points`)
+- 테스트 결제(test) · 비회원 주문은 적립 안 함 · 유효기간 없음 · 탈퇴 시 삭제
+- **사용 (사장님 지시 2026-12: 바로바로 사용)**: 주문/결제 화면 '적립금' 칸 (회원만 · checkout.js) — 1원 단위 · 최소 사용 금액 없음 · 결제 금액(상품 + 배송비)까지 · [전액 사용]
+  남는 결제 금액은 0원이거나 1,000원 이상 (결제창 최소 금액 `MIN_PAY` — checkout.js · shop-payment 같게) · 0원이면 결제창 없이 바로 결제 완료(결제 수단 '적립금')
+  차감은 재고를 잡을 때 DB 가 잔액을 다시 확인하고 (shop_order_reserve · kind 'use') · 실패 · 취소면 자동 반환 (shop_order_release · kind 'refund') · 테스트 결제는 차감 없이 확인만
+  shop_orders.amount = 실제 결제 금액(상품 + 배송비 − 적립금) · points_used = 사용 적립금 · 배송 완료 적립은 (상품 금액 − 사용 적립금) × 1% — supabase/web30_points_use.sql · 이용약관 제16조의2 ③ ④
 - 마이페이지 › 적립금 (보유 · 적립 예정 · 내역) · 결제 화면 '적립 예정' 줄 (회원만) — account.js · checkout.js
 - 수동 조정: 관리자 페이지 › POINTS — 회원 찾기(아이디 · 이메일 · 휴대폰) → 지급(+) / 차감(−) · 금액 · 사유(회원 마이페이지에 그대로 보임) · 차감은 보유액까지 — supabase/web27_points_admin.sql (`admin_points_members` · `admin_adjust_points`, 조정한 관리자 `created_by`)
 - 적립률을 바꾸면 세 곳을 같게: SQL `shop_points_rate()` · account.js `POINT_RATE` · checkout.js `POINT_RATE` · 이용약관 제16조의2 · i18n `ptsNote` / `coPoints`

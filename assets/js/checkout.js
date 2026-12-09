@@ -3,6 +3,8 @@
    /checkout/?from=cart           → 장바구니(assets/js/cart.js)에 담긴 식물 전부 (품절·가격 미정은 빠짐)
    주문자 정보 · 배송지(주소 찾기: assets/js/postcode.js) · 결제 수단(KG이니시스 결제창) · 주문 금액
    로그인한 회원은 저장된 이름·휴대폰·배송지가 자동으로 채워집니다 (assets/js/auth.js). 비회원 주문도 됩니다.
+   회원은 보유 적립금을 1원부터 바로 사용 (사장님 지시 2026-12 · 결제 금액까지 · 남는 금액은 0원이거나 1,000원 이상)
+     → 0원이 되면 결제창 없이 바로 주문 완료 · 서버(shop-payment)와 DB(supabase/web30)가 잔액을 다시 확인하고 뺌
    결제 설정(키, 배송비)은 assets/js/shop.js 에 있습니다. */
 /* 제품 목록(products.js → Supabase)을 다 읽은 뒤 시작 */
 (window.PM_PRODUCTS_READY || Promise.resolve()).then(() => {
@@ -50,13 +52,20 @@
   let lines = [];
   let subtotal = 0;
   let shipping = 0;
-  let amount = 0;
+  let total = 0;     // 상품 + 배송비
+  let amount = 0;    // 실제 결제 금액 = total − 사용 적립금
+  let usePts = 0;    // 사용할 적립금 (회원만)
+  let balance = 0;   // 보유 적립금
+  let ptsCapped = 0; // '전액 사용'을 눌렀는데 결제창 최소 금액 때문에 줄여 쓴 경우 그 금액
+  const MIN_PAY = 1000;   // 결제창 최소 금액 (shop-payment MIN_PAY 와 같게)
   let orderName = '';
   const compute = () => {
     lines = getLines();
     subtotal = lines.reduce((sum, l) => sum + l.p.price * l.qty, 0);
     shipping = S.shippingFor(subtotal);
-    amount = subtotal + shipping;
+    total = subtotal + shipping;
+    usePts = Math.max(0, Math.min(usePts, balance, total));
+    amount = total - usePts;
     /* 결제창·영수증에 보이는 주문명 (서버가 다시 정함 · 이니시스 결제창은 80byte 까지) */
     const first = lines[0] ? S.nameOf(lines[0].p, 'ko') : '';
     orderName = (lines.length > 1 ? `${first} 외 ${lines.length - 1}건`
@@ -91,6 +100,8 @@
   /* 적립 예정 (회원만 · 배송 완료 후 상품 금액의 1% — supabase/web26 · account.js 와 같은 값) */
   const POINT_RATE = 0.01;
   let member = false;
+  const paySec = form.querySelector('[aria-labelledby="h-pay"]');   // 결제 수단 칸 (적립금 칸이 이 위에 들어감)
+  let ptsSec = null;   // 적립금 칸 (회원만 · setupPts)
   const renderSummary = () => {
     const lang = PM.getLang();
     document.title = `${t('checkout')} — PLANT MATTER`;
@@ -105,9 +116,74 @@
     sumEl.innerHTML = `
       <div><dt>${esc(t('subtotal'))}</dt><dd>${esc(won(subtotal))}</dd></div>
       ${S.shipRowHtml(shipping, t)}
+      ${usePts ? `<div class="co-sum__use"><dt>${esc(t('coPtsUsed'))}</dt><dd>− ${esc(won(usePts))}</dd></div>` : ''}
       <div class="co-sum__total"><dt>${esc(t('payTotal'))}</dt><dd>${esc(won(amount))}</dd></div>
-      ${member ? `<div class="co-sum__pts"><dt>${esc(t('coPoints'))}${S.isTest && S.isTest() ? `<small>${esc(t('coPointsTest'))}</small>` : ''}</dt><dd>${esc(won(Math.floor(subtotal * POINT_RATE)))}</dd></div>` : ''}`;
-    payBtn.textContent = t('payBtn', { amount: won(amount) });
+      ${member ? `<div class="co-sum__pts"><dt>${esc(t('coPoints'))}${S.isTest && S.isTest() ? `<small>${esc(t('coPointsTest'))}</small>` : ''}</dt><dd>${esc(won(Math.floor(Math.max(0, subtotal - usePts) * POINT_RATE)))}</dd></div>` : ''}`;
+    payBtn.textContent = amount === 0 && usePts ? t('payPointsBtn') : t('payBtn', { amount: won(amount) });
+    syncPts();
+  };
+
+  /* ---------- 적립금 사용 (회원만 · 결제 수단 위) ---------- */
+  const ptsBad = () => amount > 0 && amount < MIN_PAY;   // 1~999원이 남음 → 결제할 수 없음
+  /* 설명 줄 · 결제 수단 칸만 고침 (입력 칸은 그대로 — 쓰는 중에 커서가 튀지 않게) */
+  function syncPts() {
+    if (!ptsSec) return;
+    const note = ptsSec.querySelector('[data-pts-note]');
+    const bad = ptsBad();
+    const parts = [balance ? `${t('coPtsHave', { amount: won(balance) })} · ${t('coPtsHint')}` : t('coPtsNone')];
+    if (bad) parts.push(t('coPtsMin'));
+    else if (amount === 0 && usePts) parts.push(t('coPtsFull'));
+    else if (ptsCapped && ptsCapped === usePts) parts.push(t('coPtsCapped', { amount: won(usePts) }));
+    if (usePts && S.isTest && S.isTest()) parts.push(t('coPtsTest'));
+    note.innerHTML = parts.map((x, i) => `<span${i && bad && x === t('coPtsMin') ? ' class="is-warn"' : ''}>${esc(x)}</span>`).join('');
+    const input = ptsSec.querySelector('[name="usePoints"]');
+    input.disabled = ptsSec.querySelector('[data-pts-all]').disabled = !balance;
+    if (paySec) paySec.hidden = amount === 0 && usePts > 0;   // 적립금으로 전액 → 결제 수단 고를 필요 없음
+  }
+  const renderPts = () => {
+    if (!ptsSec) return;
+    ptsSec.innerHTML = `
+      <h2 class="co__h" id="h-pts">${esc(t('coPts'))}</h2>
+      <div class="co-pts__row">
+        <label class="co-pts__field"><input name="usePoints" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="0" value="${usePts || ''}" aria-label="${esc(t('coPtsUse'))}"><span>${esc(t('coPtsUnit'))}</span></label>
+        <button class="btn-line co-pts__all" type="button" data-pts-all>${esc(t('coPtsAll'))}</button>
+      </div>
+      <p class="co-pts__note" data-pts-note aria-live="polite"></p>`;
+    syncPts();
+  };
+  const setPts = (n, capped = 0) => {
+    usePts = Math.max(0, Math.min(Number(n) || 0, balance, total));
+    ptsCapped = capped;
+    payErr.textContent = ''; payErr.hidden = true;   // 금액을 고쳤으면 아래 오류 문구는 지움
+    compute();
+    const input = ptsSec && ptsSec.querySelector('[name="usePoints"]');
+    if (input && String(usePts || '') !== input.value) input.value = usePts ? String(usePts) : '';
+    renderSummary();
+  };
+  const setupPts = async () => {
+    try { const { data, error } = await A.client().rpc('my_points'); balance = error ? 0 : Math.max(0, Number(data) || 0); } catch (e) { balance = 0; }
+    if (!ptsSec) {
+      ptsSec = document.createElement('section');
+      ptsSec.className = 'co__sec co-pts';
+      ptsSec.setAttribute('aria-labelledby', 'h-pts');
+      if (paySec) paySec.before(ptsSec); else form.querySelector('.co__main').append(ptsSec);
+      ptsSec.addEventListener('input', (e) => {
+        if (e.target.name !== 'usePoints') return;
+        const d = e.target.value.replace(/[^\d]/g, '');
+        if (d !== e.target.value) e.target.value = d;
+        setPts(d);
+      });
+      ptsSec.addEventListener('click', (e) => {
+        if (!e.target.closest('[data-pts-all]')) return;
+        let n = Math.min(balance, total);
+        let capped = 0;
+        if (total - n > 0 && total - n < MIN_PAY) { n = Math.max(0, total - MIN_PAY); capped = n; }   // 1~999원이 남지 않게
+        setPts(n, capped);
+      });
+      PM.onLang(renderPts);
+    }
+    renderPts();
+    setPts(usePts);
   };
   PM.onLang(() => { if (form.hidden) showNone(); else renderSummary(); });
   renderSummary();
@@ -180,7 +256,7 @@
         return;
       }
       member = true;
-      if (!form.hidden) renderSummary();
+      if (!form.hidden) { renderSummary(); setupPts(); }
       const [c, extras] = await Promise.all([A.getCustomer().catch(() => null), A.listAddresses().catch(() => [])]);
       fillEmpty({ buyerEmail: u.email, buyerPhone: c && c.phone, zip: c && c.zip, addr: c && c.addr, addr2: c && c.addr2 });   // 주문자 이름은 직접 입력 (회원 정보에 실명을 받지 않음)
       /* 기본 배송지로 채워졌고 받는 분이 저장돼 있으면 받는 분 · 연락처도 (아직 아무것도 안 쓴 경우만) */
@@ -219,12 +295,14 @@
     showPayErr('');
     if (!check.validate() || !lines.length) return;
     if (agreeBox && !agreeBox.checked) { showPayErr(t('payAgreeErr')); agreeBox.focus(); return; }
-    if (!proReady()) { showPayErr(t('payLoadFail')); return; }
+    if (ptsBad()) { showPayErr(t('coPtsMin')); return; }
+    const byPoints = amount === 0 && usePts > 0;   // 적립금으로 전액 → 결제창 없음
+    if (!byPoints && !proReady()) { showPayErr(t('payLoadFail')); return; }
     const method = (form.querySelector('input[name="payMethod"]:checked') || {}).value || 'CARD';
     const same = sameBox.checked;
     const buyer = { name: F.buyerName.value.trim(), phone: F.buyerPhone.value, email: F.buyerEmail.value.trim() };
     const order = {
-      orderId: '', orderName, amount, subtotal, shipping, fromCart, method,
+      orderId: '', orderName, amount, subtotal, shipping, points: usePts, fromCart, method: byPoints ? 'POINTS' : method,
       buyNow: addOne && lines.some((l) => l.p.id === addOne.id) ? { id: addOne.id, qty: addQty } : null,   // 결제 실패 → '다시 시도'에서도 함께 (result.js) · 고른 수량만 (장바구니 몫은 다시 더해짐)
       items: lines.map(({ p, qty }) => ({ id: p.id, name: S.nameOf(p, 'ko'), price: p.price, qty })),
       buyer,
@@ -238,7 +316,7 @@
     let made;
     try {
       const token = A && A.accessToken ? await A.accessToken() : null;
-      made = await S.payCall({ action: 'create', items: order.items.map(({ id, qty }) => ({ id, qty })), buyer, ship: order.ship, lang: order.lang, method, site: PC ? 'pc' : 'm' }, token);
+      made = await S.payCall({ action: 'create', items: order.items.map(({ id, qty }) => ({ id, qty })), buyer, ship: order.ship, lang: order.lang, method, points: usePts, site: PC ? 'pc' : 'm' }, token);
     } catch (err) {
       console.error(err);
       payBtn.disabled = false;
@@ -254,6 +332,11 @@
       } else if (d.error === 'invalid') {
         (d.fields || []).forEach((n) => { if (F[n] && check.setErr) check.setErr(F[n], 'errRequired'); });
         showPayErr(t('payInvalid'));
+      } else if (d.error === 'points' || d.error === 'login') {   // 그 사이 적립금을 다른 곳에 씀 → 잔액을 다시 읽음
+        showPayErr(t('payPoints'));
+        if (member) setupPts();
+      } else if (d.error === 'points_min') {
+        showPayErr(t('coPtsMin'));
       } else showPayErr(d.error === 'rate' ? t('payRate') : d.error === 'setup' ? t('noServer') : t('payError', { msg: '' }));
       return;
     }
@@ -262,6 +345,10 @@
     order.orderName = made.data.orderName;
     order.viewKey = made.data.viewKey;   // 결과 화면에서 이 주문을 다시 읽는 열쇠 (이 탭에만)
     S.saveOrder(order);
+    if (made.data.paid) {   // 적립금으로 전액 결제 — 서버가 이미 결제 완료로 저장함
+      location.href = `/checkout/success/?orderId=${encodeURIComponent(order.orderId)}`;
+      return;
+    }
     /* 2) 이니시스 결제창 */
     const req = {
       ...made.data.pay,

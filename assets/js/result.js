@@ -31,6 +31,8 @@
     if (o) {
       rows.push([t('orderItems'), esc(o.orderName)]);
       rows.push([t('paidAmount'), esc(won(o.amount))]);
+      const used = (server && server.pointsUsed) || (mine && mine.points) || 0;   // 적립금 사용 (supabase/web30)
+      if (used) rows.push([t('coPtsUsed'), esc(won(used))]);
       if (server && server.method) rows.push([t('payMethod'), esc(server.method)]);
       const va = server && server.virtualAccount;
       if (state === 'waiting' && va) {
@@ -74,7 +76,7 @@
   if (kind === 'fail') {
     const code = q.get('code') || '';
     const msg = code === 'USER_CANCEL' ? t('canceled')
-      : code === 'soldout' ? t('soldoutNoCharge') : code === 'amount' ? t('amountMismatch') : code === 'state' ? t('orderState')
+      : code === 'soldout' ? t('soldoutNoCharge') : code === 'amount' ? t('amountMismatch') : code === 'state' ? t('orderState') : code === 'points' ? t('failPoints')
       : (q.get('message') || t('payError', { msg: code }));
     setState('fail', msg);
     return;

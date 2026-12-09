@@ -409,6 +409,19 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .co-sum__pts dt small { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
 .co-sum__pts dd { color: var(--mid); }
 .co-sum__total dd { font-size: 20px; letter-spacing: .01em; }
+/* 적립금 사용 (checkout.js · 회원만 · 결제 수단 위) — 입력 칸은 다른 입력 칸(.field input)과 같은 모양 */
+.co-pts__row { display: flex; gap: 8px; }
+.co-pts__field { position: relative; flex: 1; min-width: 0; }
+.co-pts__field input { width: 100%; height: 48px; padding: 0 52px 0 14px; border: 1px solid #d6d6d6; border-radius: 0; background: #fff; font: inherit; font-size: 15px; font-weight: 300; -webkit-appearance: none; appearance: none; color: var(--text); text-align: right; font-variant-numeric: tabular-nums; transition: border-color .2s; }
+.co-pts__field input::placeholder { color: #b5b5b5; }
+.co-pts__field input:focus { outline: none; border-color: var(--text); }
+.co-pts__field input:disabled { background: #f6f6f4; border-color: #e6e6e3; color: var(--muted); }
+.co-pts__field span { position: absolute; top: 50%; right: 14px; transform: translateY(-50%); font-size: 13px; color: var(--mid); pointer-events: none; }
+.co-pts__all { flex: none; width: auto; height: 48px; padding: 0 18px; font-size: 13px; white-space: nowrap; }
+.co-pts__all:disabled { opacity: .4; cursor: default; }
+.co-pts__note { display: grid; gap: 2px; margin: 10px 0 0; font-size: 12px; line-height: 1.7; color: var(--muted); }
+.co-pts__note .is-warn { color: #b3261e; }
+.co-sum .co-sum__use dd { color: var(--text); font-variant-numeric: tabular-nums; }
 .co__agree { margin: 4px 0 14px; }
 .co__err { margin: 0 0 12px; font-size: 13px; line-height: 1.6; color: #b3261e; }
 
@@ -578,6 +591,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .ord-table__item .ord__name { display: inline-block; max-width: calc(100% - 66px); font-size: 13px; vertical-align: middle; }
 .ord-table__st .ord__st { display: block; font-size: 13px; }
 .ord-table__sum { display: block; margin-top: 4px; font-size: 11px; color: var(--mid); }
+.ord-table__sum small { display: block; font-size: 11px; color: var(--muted); }   /* 적립금 사용 (account.js · supabase/web30) */
 .ord-table__st .ord__receipt { display: inline-block; margin-top: 6px; font-size: 11px; }
 .ord-table__bank td { padding: 0 12px 16px; border-bottom-color: #c9c9c7; text-align: left; font-size: 11px; color: var(--mid); }
 .ord-table__order.has-bank tr:nth-last-child(2) td, .ord-table__order.has-bank td[rowspan] { border-bottom: 0; }   /* 입금 계좌 줄 위에는 구분선 없음 (주문 아래 선 하나만) */

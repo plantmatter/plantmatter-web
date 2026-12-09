@@ -469,7 +469,7 @@
             <td class="ord-table__item">${thumb(x)}${nameHtml(x)}</td>
             <td class="ord-table__qty">${x.qty}</td>
             <td class="ord-table__price">${esc(won(x.sum))}</td>
-            ${i ? '' : `<td class="ord-table__st" rowspan="${n}">${stHtml(o)}${note(o)}<span class="ord-table__sum">${esc(t('ordTotal'))} ${esc(won(o.amount))}</span>${receipt(o)}${cancelBtn(o)}</td>`}
+            ${i ? '' : `<td class="ord-table__st" rowspan="${n}">${stHtml(o)}${note(o)}<span class="ord-table__sum">${esc(t('ordTotal'))} ${esc(won(o.amount))}${o.points_used ? `<small>${esc(t('ordPts', { amount: won(o.points_used) }))}</small>` : ''}</span>${receipt(o)}${cancelBtn(o)}</td>`}
           </tr>`).join('')}${b ? `<tr class="ord-table__bank"><td colspan="5">${b}</td></tr>` : ''}</tbody>`;   // 입금 계좌 · 배송 정보: 맨 앞 칸부터 · 위 상품 줄과 구분선 없이
         }).join('')}
       </table></div>`;
@@ -481,7 +481,7 @@
           <div class="ord__head"><span class="ord__date">${esc(ymd(o.created_at))}</span><span class="ord__no">${esc(o.id)}</span>${test(o)}${stHtml(o)}${note(o)}</div>
           ${prog(o)}
           <ul class="ord__items">${itemsOf(o).map((x) => `<li class="ord__item">${thumb(x)}<span class="ord__text">${nameHtml(x)}<span class="ord__meta">${esc(t('qty'))} ${x.qty} · ${esc(won(x.sum))}</span></span></li>`).join('')}</ul>
-          <div class="ord__foot"><span class="ord__sum">${esc(t('ordTotal'))} <b>${esc(won(o.amount))}</b>${o.shipping ? ` <span class="ord__ship">(${esc(t('shipFee'))} ${esc(won(o.shipping))})</span>` : ''}</span>${receipt(o)}</div>
+          <div class="ord__foot"><span class="ord__sum">${esc(t('ordTotal'))} <b>${esc(won(o.amount))}</b>${o.shipping ? ` <span class="ord__ship">(${esc(t('shipFee'))} ${esc(won(o.shipping))})</span>` : ''}${o.points_used ? ` <span class="ord__ship">· ${esc(t('ordPts', { amount: won(o.points_used) }))}</span>` : ''}</span>${receipt(o)}</div>
           ${b ? `<p class="ord__bank">${b}</p>` : ''}
           ${cancelBtn(o)}
         </li>`;
@@ -604,7 +604,7 @@
         if (!c || !u) { ordMsg.textContent = t('ordLoadFail'); return; }
         try {
           const { data, error } = await c.from('shop_orders')
-            .select('id,status,test,amount,shipping,items,receipt_url,pay_info,created_at,confirmed_at,cancel_requested_at,cancel_rejected_at,courier,tracking_no')
+            .select('id,status,test,amount,shipping,points_used,items,receipt_url,pay_info,created_at,confirmed_at,cancel_requested_at,cancel_rejected_at,courier,tracking_no')
             .eq('user_id', u.id).in('status', SHOWN)
             .order('created_at', { ascending: false }).limit(100);
           if (error) throw error;
@@ -639,7 +639,7 @@
         penEl.textContent = won(data.pending);
         listEl.innerHTML = data.rows.length ? data.rows.map((r) => `<li class="pts__row">
             <span class="pts__date">${esc(ymd(r.created_at))}</span>
-            <span class="pts__what">${esc(t(r.kind === 'earn' ? 'ptsEarn' : r.kind === 'revoke' ? 'ptsRevoke' : 'ptsAdjust'))}${r.order_id ? `<small>${esc(r.order_id)}</small>` : r.note ? `<small>${esc(r.note)}</small>` : ''}</span>
+            <span class="pts__what">${esc(t({ earn: 'ptsEarn', revoke: 'ptsRevoke', use: 'ptsUse', refund: 'ptsRefund' }[r.kind] || 'ptsAdjust'))}${r.order_id ? `<small>${esc(r.order_id)}</small>` : r.note ? `<small>${esc(r.note)}</small>` : ''}</span>
             <b class="pts__amt${r.amount < 0 ? ' is-minus' : ''}">${r.amount > 0 ? '+' : '−'}${esc(won(Math.abs(r.amount)).replace(/^₩\s*/, ''))}</b>
           </li>`).join('') : `<li class="pts__none">${esc(t('ptsEmpty'))}</li>`;
       };
@@ -654,10 +654,10 @@
           const [rows, bal, pend] = await Promise.all([
             c.from('shop_points').select('id,order_id,kind,amount,note,created_at').eq('user_id', u.id).order('created_at', { ascending: false }).limit(100),
             c.rpc('my_points'),
-            c.from('shop_orders').select('subtotal,amount,shipping').eq('user_id', u.id).eq('test', false).in('status', ['waiting', 'paid', 'shipped']).limit(100),
+            c.from('shop_orders').select('subtotal,amount,shipping,points_used').eq('user_id', u.id).eq('test', false).in('status', ['waiting', 'paid', 'shipped']).limit(100),
           ]);
           if (rows.error || bal.error || pend.error) throw rows.error || bal.error || pend.error;
-          const base = (o) => Math.max(0, o.subtotal != null ? o.subtotal : (o.amount || 0) - (o.shipping || 0));
+          const base = (o) => Math.max(0, (o.subtotal != null ? o.subtotal : (o.amount || 0) - (o.shipping || 0)) - (o.points_used || 0));   // 적립금으로 낸 부분은 적립 제외 (supabase/web30)
           data = { balance: Number(bal.data) || 0, pending: (pend.data || []).reduce((sum, o) => sum + Math.floor(base(o) * POINT_RATE), 0), rows: rows.data || [] };
         } catch (err) {
           console.error(err);
