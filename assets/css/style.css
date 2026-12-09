@@ -44,7 +44,8 @@ button, input, select { font: inherit; color: inherit; }
   height: var(--gnb-h); padding: 0 var(--side);
   display: flex; align-items: center;
 }
-.gnb__logo img { width: var(--logo-w); height: auto; }
+.gnb__logo { color: inherit; }
+.gnb__mark { display: block; width: var(--logo-w); height: auto; aspect-ratio: 2084 / 164; fill: currentColor; fill-opacity: .86; }   /* 로고 SVG (layout.js WORDMARK) — 원래 PNG 와 같은 86% 진하기 */
 .gnb__menu { display: flex; gap: 48px; margin-left: 80px; }
 .gnb__menu a {
   position: relative; padding: 8px 0; line-height: 1;
@@ -77,9 +78,7 @@ button, input, select { font: inherit; color: inherit; }
 /* 홈: 어두운 사진(index.html 의 data-tone="dark")이 보이는 동안 위쪽 메뉴 · 로고 · 아이콘을 흰색으로 — main.js 가 body 에 .is-hero-dark
    (메뉴가 열려 흰 바탕이 되면 원래 색) */
 .gnb .icon-btn { color: inherit; }
-.gnb__logo img { transition: filter .6s var(--ease); }
 .is-hero-dark .gnb:not(.is-menu-open) { color: #fff; }
-.is-hero-dark .gnb:not(.is-menu-open) .gnb__logo img { filter: brightness(0) invert(1); }
 .is-hero-dark .gnb:not(.is-menu-open) .icon-cart.has-items .bag__body { fill: currentColor; }
 .gnb.is-menu-open { background: #fff; }
 .mega { position: fixed; inset: var(--gnb-h) 0 0 0; z-index: 19; visibility: hidden; transition: visibility 0s .38s; }
