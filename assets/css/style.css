@@ -4,6 +4,14 @@
    서체: Figtree (영문·숫자 300/700, 큰 숫자 800) + Noto Sans KR (한글 300/700)
    ========================================================================== */
 
+/* 브라우저 다크 모드(삼성 인터넷 · 크롬 자동 다크 등)가 사이트 색을 바꾸지 않게 — 항상 지금의 밝은 화면 그대로 (사장님 지시 2026-12)
+   HTML 마다 <meta name="color-scheme" content="only light"> 도 있음 · 아래 다크 모드 규칙은 '이 사이트가 다크 모드를 직접 처리함'을 브라우저에 알리는 용도 (색은 그대로) */
+:root { color-scheme: only light; }
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: only light; }
+  html { background: #fff; }
+}
+
 :root {
   --text: #171717;
   --accent: #222;
