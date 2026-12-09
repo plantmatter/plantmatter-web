@@ -5,7 +5,7 @@
    - 분류 탭: ALL · 각 묶음(layout.js 의 MATTERS, 예: THE BOTANICAL) — 주소 /matter/?c=the-botanical
      행사 이름이 묶음의 match 로 시작하면 그 묶음 (예: 'THE BOTANICAL VOL.03'). 목록은 예정 · 진행 중(가까운 순) 다음에 지난 행사(최근 순)
    - 포스터는 자르지 않고 전체가 보이게 (세로 포스터 그대로)
-   - [지도] 버튼: 관리자가 넣은 지도 링크(사이트 전용 표 matter_event_extras · supabase/web11_event_map.sql)가 있으면 그 주소,
+   - [지도] 버튼 (PC · 모바일은 장소 글자 자체가 링크 — layout.js PM_VENUE_LINK): 관리자가 넣은 지도 링크(사이트 전용 표 matter_event_extras · supabase/web11_event_map.sql)가 있으면 그 주소,
      없으면 장소의 주소 부분('·' 뒤)으로 네이버 지도 검색
    PC(plantmatter-web)와 모바일(plantmatter-mobile) 저장소에 같은 파일이 있으니 둘 다 고쳐 주세요. */
 (() => {
@@ -243,6 +243,12 @@
       document.title = `${ev.title} — PLANT MATTER`;
       const posters = ev.poster_paths || [];
       const map = ev.venue ? mapUrl(ev) : '';
+      /* 장소: PC 는 '장소 [지도 보기]' · 모바일은 장소 글자 자체가 지도 링크 (사장님 지시 2026-12 · layout.js PM_VENUE_LINK) */
+      const venueHtml = (venue, url) => {
+        if (!url) return esc(venue);
+        if (window.PM_VENUE_LINK === true) return `<a class="ev__venue" href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(`${venue} — ${t('evMap')}`)}">${esc(venue)}</a>`;
+        return `${esc(venue)} <a class="ev__map" href="${esc(url)}" target="_blank" rel="noopener">${esc(t('evMap'))}</a>`;
+      };
       const link = /^https?:\/\//i.test(ev.link_url || '') ? ev.link_url : '';
       const n = posters.length;
       const X = extrasOf(ev);
@@ -266,7 +272,7 @@
             ${ev.subtitle ? `<p class="pd__sci ev__sub">${esc(ev.subtitle)}</p>` : ''}
             <dl class="ev__dl">
               <div><dt>${esc(t('evWhen'))}</dt><dd>${esc(dateRange(ev, lang))}</dd></div>
-              ${ev.venue ? `<div><dt>${esc(t('evWhere'))}</dt><dd>${esc(ev.venue)}${map ? ` <a class="ev__map" href="${esc(map)}" target="_blank" rel="noopener">${esc(t('evMap'))}</a>` : ''}</dd></div>` : ''}
+              ${ev.venue ? `<div><dt>${esc(t('evWhere'))}</dt><dd>${venueHtml(ev.venue, map)}</dd></div>` : ''}
               ${vendors ? `<div><dt>${esc(t('evVendors'))}</dt><dd class="ev__people">${vendors}</dd></div>` : ''}
               ${sponsors ? `<div><dt>${esc(t('evSponsors'))}</dt><dd class="ev__people">${sponsors}</dd></div>` : ''}
             </dl>
