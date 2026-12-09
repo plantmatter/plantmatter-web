@@ -267,7 +267,7 @@
           <ul class="pd-sib__list">${list.map((e) => {
             const here = e.id === ev.id;
             const img = (e.poster_paths || [])[0];
-            return `<li><a class="pd-sib__item${here ? ' is-here' : ''}" href="/event/?id=${encodeURIComponent(e.id)}" data-ev-id="${esc(e.id)}"${here ? ' aria-current="true"' : ''} title="${esc(e.title)}">
+            return `<li><a class="pd-sib__item${here ? ' is-here' : ''}${stateOf(e) === 'past' ? ' is-past' : ''}" href="/event/?id=${encodeURIComponent(e.id)}" data-ev-id="${esc(e.id)}"${here ? ' aria-current="true"' : ''} title="${esc(e.title)}">
               <span class="pd-sib__img">${img ? `<img src="${esc(posterUrl(img))}" alt="" loading="lazy">` : ''}</span>
               <span class="pd-sib__name">${esc(editionOf(e))}</span>
             </a></li>`;
