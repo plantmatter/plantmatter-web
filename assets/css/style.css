@@ -1141,6 +1141,22 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .ev__fold[open] .ev__fold-chev { transform: rotate(180deg); }
 .ev__fold[open] .ev__fold-v { visibility: hidden; }
 .ev__fold-body { position: relative; margin: calc(-1.9em - 14px) calc(12px + 16px) 0 96px; padding-bottom: 14px; }   /* 펼치면 목록이 미리 보기 자리(같은 줄)부터 */
+/* 행사 회차 줄로 넘어갈 때 (events.js swapTo) — 식물(.page-pd)과 같은 옆으로 밀리는 효과 · --pd-dir: 1(다음 회차) / -1(지난 회차) */
+.page-ev :is(.pd__media, .ev__meta, .pd__name, .ev__sub, .ev__dl, .ev__fold, .ev__desc) { transition: opacity .34s var(--ease), transform .48s var(--ease); }
+.page-ev .pd__name { transition-delay: .03s; }
+.page-ev .ev__sub { transition-delay: .06s; }
+.page-ev :is(.ev__dl, .ev__fold) { transition-delay: .09s; }
+.page-ev .ev__desc { transition-delay: .12s; }
+.page-ev .is-leaving :is(.pd__media, .ev__meta, .pd__name, .ev__sub, .ev__dl, .ev__fold, .ev__desc) {
+  opacity: 0; transform: translateX(calc(var(--pd-dir, 1) * -28px)); transition-duration: .2s; transition-timing-function: ease-in; transition-delay: 0s;
+}
+.page-ev .is-entering :is(.pd__media, .ev__meta, .pd__name, .ev__sub, .ev__dl, .ev__fold, .ev__desc) { opacity: 0; transform: translateX(calc(var(--pd-dir, 1) * 28px)); transition: none; }
+.page-ev .is-leaving .pd__media { transform: translateX(calc(var(--pd-dir, 1) * -40px)); }
+.page-ev .is-entering .pd__media { transform: translateX(calc(var(--pd-dir, 1) * 40px)); }
+@media (prefers-reduced-motion: reduce) {
+  .page-ev :is(.pd__media, .ev__meta, .pd__name, .ev__sub, .ev__dl, .ev__fold, .ev__desc) { transition: none; }
+}
+.ev-sib + .ev__actions { margin-top: 32px; }
 .ev__map { margin-left: 8px; white-space: nowrap; font-size: 13px; color: var(--mid); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 .ev__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 32px; }
 .ev__actions .btn-buy, .ev__actions .btn-line { flex: 1 1 200px; width: auto; height: 52px; }
