@@ -15,7 +15,7 @@
   const OUT_W = 750;
   const OUT_H = 1000;
   const STATUS = { available: '판매 중', soldout: '품절', hidden: '숨김' };
-  const TABS = { plants: 'PLANTS', products: 'PRODUCTS', orders: 'ORDERS', events: 'EVENTS', b2b: 'B2B', collab: 'COLLAB' };   // 회원 · 적립금 · 방문 통계는 마이페이지 › 관리자 › 이용자 관리 (admin-users.js)   // 식물 · 제품은 탭을 따로 (사장님 지시 2026-12)
+  const TABS = { plants: 'PLANTS', products: 'PRODUCTS', orders: 'ORDERS', events: 'EVENTS', notices: 'NOTICES', b2b: 'B2B', collab: 'COLLAB' };   // 회원 · 적립금 · 방문 통계는 마이페이지 › 관리자 › 이용자 관리 (admin-users.js)   // 식물 · 제품은 탭을 따로 (사장님 지시 2026-12)
   const B2B_TYPES = { shop: '식물 매장·꽃집', space: '카페·쇼룸 등 공간', landscape: '조경·인테리어', online: '온라인 판매', other: '기타' };
 
   const $ = (sel, el = document) => el.querySelector(sel);
@@ -69,6 +69,7 @@
     if ((tab === 'plants' || tab === 'products') && productsLoaded) renderProducts();
     if (tab === 'orders') loadOrders();
     if (tab === 'events') loadEvents();
+    if (tab === 'notices') loadNotices();
     if (tab === 'b2b') loadB2B();
     if (tab === 'collab') loadCollab();
   };
@@ -1037,6 +1038,110 @@
     setEvEditor(false);
     PM.toast('행사를 삭제했습니다.');
     loadEvents();
+  });
+
+  /* ---------- 공지사항 (/notice/ · 표 site_notices · supabase/web31_notices.sql · 사장님 지시 2026-12-10) ----------
+     제목 · 게시일 · 공개 · 본문 (영어 · 일본어는 선택 — 비우면 한국어로 보임) · 삭제는 두 번 눌러 */
+  const ntList = $('[data-adm-notices]');
+  const ntCount = $('[data-adm-nt-count]');
+  const ntEditor = $('[data-adm-nt-editor]');
+  const ntForm = $('[data-adm-nt-form]');
+  const NF = ntForm.elements;
+  const ntErr = $('[data-adm-nt-err]');
+  const ntDel = $('[data-adm-nt-delete]');
+  const ntSave = $('[data-adm-nt-save]');
+  let ntRows = [];
+  let ntEditing = null;
+  const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const ntText = (v, max) => String(v || '').replace(/\r\n?/g, '\n').trim().slice(0, max);
+
+  const loadNotices = async () => {
+    ntList.innerHTML = '<p class="adm__empty">불러오는 중…</p>';
+    const { data, error } = await db.from('site_notices').select('*').order('posted_on', { ascending: false }).order('created_at', { ascending: false });
+    if (error) { ntList.innerHTML = `<p class="adm__err">불러오지 못했습니다. ${esc(errText(error))}</p>`; return; }
+    ntRows = data || [];
+    const hidden = ntRows.filter((n) => !n.visible).length;
+    ntCount.textContent = `${ntRows.length}개의 공지${hidden ? ` (숨김 ${hidden})` : ''}`;
+    ntList.innerHTML = ntRows.length ? `<ul class="adm-nts">${ntRows.map((n) => {
+      const missing = [!n.title_en && 'English', !n.title_ja && '日本語'].filter(Boolean);
+      return `<li class="adm-nt${n.visible ? '' : ' is-off'}" data-id="${esc(n.id)}">
+        <span class="adm-nt__text">
+          <span class="adm-nt__meta">${esc(String(n.posted_on).replace(/-/g, '.'))} · ${n.visible ? '공개' : '숨김'}${missing.length ? ` · ${esc(missing.join(' · '))} 없음 (한국어로 보임)` : ''}</span>
+          <span class="adm-nt__title">${esc(n.title)}</span>
+        </span>
+        <span class="adm-ev__btns">${n.visible ? `<a class="btn-line" href="/notice/?id=${encodeURIComponent(n.id)}" target="_blank" rel="noopener">보기</a>` : ''}<button class="btn-line" type="button" data-nt-edit>편집</button></span>
+      </li>`;
+    }).join('')}</ul>` : '<p class="adm__empty">아직 공지가 없습니다. [+ 새 공지]로 첫 공지를 올려 보세요.</p>';
+  };
+
+  const setNtEditor = (open) => {
+    ntEditor.classList.toggle('is-open', open);
+    ntEditor.setAttribute('aria-hidden', String(!open));
+    if (PM.lockScroll) PM.lockScroll();
+    if (open) setTimeout(() => NF.title.focus({ preventScroll: true }), 300);
+  };
+  ntEditor.querySelectorAll('[data-adm-nt-close]').forEach((el) => el.addEventListener('click', () => setNtEditor(false)));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ntEditor.classList.contains('is-open')) setNtEditor(false); });
+  const showNtErr = (text) => { ntErr.textContent = text; ntErr.hidden = !text; };
+  const openNt = (n) => {
+    ntEditing = n || null;
+    $('[data-adm-nt-title]').textContent = n ? '공지 편집' : '새 공지';
+    NF.title.value = (n && n.title) || '';
+    NF.posted_on.value = (n && n.posted_on) || kstToday();
+    NF.visible.checked = n ? Boolean(n.visible) : true;
+    NF.body.value = (n && n.body) || '';
+    ['title_en', 'body_en', 'title_ja', 'body_ja'].forEach((k) => { NF[k].value = (n && n[k]) || ''; });
+    ntForm.querySelector('.adm-more').open = Boolean(n && (n.title_en || n.title_ja));
+    ntDel.hidden = !n;
+    ntDel.dataset.armed = '';
+    ntDel.textContent = '공지 삭제';
+    showNtErr('');
+    setNtEditor(true);
+  };
+  $('[data-adm-nt-new]').addEventListener('click', () => openNt(null));
+  ntList.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-nt-edit]')) return;
+    const li = e.target.closest('.adm-nt');
+    openNt(ntRows.find((x) => x.id === li.dataset.id));
+  });
+  ntForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    showNtErr('');
+    const title = NF.title.value.replace(/\s+/g, ' ').trim();
+    const date = NF.posted_on.value;
+    const body = ntText(NF.body.value, 10000);
+    if (!title) { showNtErr('제목을 써 주세요.'); NF.title.focus(); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { showNtErr('게시일을 골라 주세요.'); NF.posted_on.focus(); return; }
+    if (!body) { showNtErr('본문을 써 주세요.'); NF.body.focus(); return; }
+    const row = {
+      title: title.slice(0, 120), posted_on: date, visible: NF.visible.checked, body,
+      title_en: NF.title_en.value.replace(/\s+/g, ' ').trim().slice(0, 160), body_en: ntText(NF.body_en.value, 12000),
+      title_ja: NF.title_ja.value.replace(/\s+/g, ' ').trim().slice(0, 160), body_ja: ntText(NF.body_ja.value, 12000),
+      updated_at: new Date().toISOString(),
+    };
+    ntSave.disabled = true;
+    ntSave.textContent = '저장하는 중…';
+    try {
+      const { error } = ntEditing ? await db.from('site_notices').update(row).eq('id', ntEditing.id) : await db.from('site_notices').insert(row);
+      if (error) throw error;
+      setNtEditor(false);
+      PM.toast(ntEditing ? '공지를 저장했습니다.' : '공지를 올렸습니다.');
+      loadNotices();
+    } catch (err) {
+      showNtErr(`저장하지 못했습니다. ${errText(err)}`);
+    } finally {
+      ntSave.disabled = false;
+      ntSave.textContent = '저장';
+    }
+  });
+  ntDel.addEventListener('click', async () => {
+    if (!ntEditing) return;
+    if (!ntDel.dataset.armed) { ntDel.dataset.armed = '1'; ntDel.textContent = '한 번 더 누르면 삭제 (되돌릴 수 없음 · 잠시 내리려면 공개를 끄세요)'; setTimeout(() => { ntDel.dataset.armed = ''; ntDel.textContent = '공지 삭제'; }, 4000); return; }
+    const { error } = await db.from('site_notices').delete().eq('id', ntEditing.id);
+    if (error) { showNtErr(`삭제하지 못했습니다. ${errText(error)}`); return; }
+    setNtEditor(false);
+    PM.toast('공지를 삭제했습니다.');
+    loadNotices();
   });
 
   /* ---------- B2B 도매 문의 ---------- */

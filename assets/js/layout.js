@@ -264,6 +264,7 @@ ${collabItems}
       footLink('footCollab', '협업 제안', '/contact/?c=collab')
     ])
     + footCol('footColLegal', '법적 고지', [
+      footLink('footNotice', '공지사항', '/notice/'),   // 공지사항 (notice.js · 사장님 지시 2026-12-10)
       footLink('footTerms', '이용약관', '/terms/'),
       footLink('footPrivacy', '개인정보처리방침', '/privacy/', ' class="is-strong"')
     ])
