@@ -1279,11 +1279,10 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .adm-cx .adm-ship__note, .adm-cx .adm-ship__err, .adm-cx .adm-ship__btns { grid-column: 1 / -1; }
 @media (max-width: 640px) { .adm-cx { grid-template-columns: minmax(0, 1fr); } }
 
-/* 주문 조회: 탬버린즈 비회원 주문조회 형식 (사장님 지시 2026-12-10) — [로그인 | 비회원 주문 조회] 탭 · 설명 없이 · 칸 폭 360 · 입력 44 · 버튼 48 */
+/* 주문 조회: 탬버린즈 비회원 주문조회 형식 (사장님 지시 2026-12-10) — 위에 '비회원 주문 조회' 제목만(로그인 탭 없음) · 설명 없이 · 칸 폭 360 · 입력 44 · 버튼 48 */
 .legal.olk { padding-top: calc(var(--gnb-h) + 64px); }
-.olk-tabs { display: grid; grid-template-columns: 1fr 1fr; max-width: 392px; margin: 0 auto 48px; }
+.olk-tabs { display: grid; grid-template-columns: 1fr; max-width: 392px; margin: 0 auto 48px; }
 .olk-tabs__tab { display: flex; align-items: center; justify-content: center; height: 48px; margin: 0; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 300; line-height: 1.3; letter-spacing: .02em; color: var(--muted); text-align: center; transition: color .2s; }
-a.olk-tabs__tab:hover { color: var(--text); }
 .olk-tabs__tab.is-on { border-bottom-color: var(--text); font-weight: 500; color: var(--text); }
 .olk .olk__form { max-width: 360px; margin: 0 auto; gap: 0; }
 .olk__form .field { margin-bottom: 24px; }
