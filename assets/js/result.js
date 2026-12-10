@@ -59,8 +59,10 @@
       : mine.items && mine.items[0] ? `/checkout/?id=${encodeURIComponent(mine.items[0].id)}&qty=${mine.items[0].qty}` : '';
     const actions = state === 'confirming' ? '' : `<div class="res__actions">
         ${(state === 'fail' || state === 'error') && retry ? `<a class="btn-buy" href="${retry}">${esc(t('retry'))}</a>` : ''}
+        ${(state === 'done' || state === 'test' || state === 'waiting') && orderId ? `<a class="btn-line" href="/order/?id=${encodeURIComponent(orderId)}">${esc(t('resLookup'))}</a>` : ''}
         <a class="btn-line" href="/plant/">${esc(t('continueShopping'))}</a>
-      </div>`;
+      </div>
+      ${(state === 'done' || state === 'test' || state === 'waiting') && orderId ? `<p class="res__lookup">${esc(t('resLookupNote'))}</p>` : ''}`;
     root.innerHTML = `
       <p class="res__eyebrow">${state === 'done' || state === 'test' || state === 'waiting' ? 'THANK YOU' : 'ORDER'}</p>
       <h1 class="res__title">${esc(title)}</h1>

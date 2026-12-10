@@ -12,11 +12,15 @@
 //                    → 실패: 재고 되돌림(shop_order_release) → /checkout/fail/ 로 보냄 · 승인 뒤 저장 실패면 망취소
 //   ?hook=noti     : 가상계좌 입금통보 (P_NOTI_URL · 이니시스 서버 IP 에서만 받음) → paid · 운영자에게 메일 · "OK" 응답
 //   action=status  : 결과 화면이 주문 요약을 다시 읽음 (주문할 때 받은 viewKey 가 맞을 때만)
+//   action=lookup  : 비회원 주문 조회 (사이트 /order/) — 주문번호 + 주문할 때 쓴 이메일 또는 휴대폰 번호가 맞으면 주문 내용 (사장님 지시 2026-12)
 //   action=cancel  : 회원이 마이페이지에서 주문 취소 (네이버 주문처럼 · supabase/web22_order_cancel.sql)
+//                    비회원 주문은 로그인 대신 주문번호 + 주문 이메일 또는 휴대폰 번호로 (주문 조회 /order/)
 //                    관리자 결제 확인 전 → 바로 취소 (이니시스 결제 취소 = 환불 → 재고 되돌림 → canceled)
 //                    관리자 결제 확인 후 · 입금 끝난 가상계좌(환불 계좌 필요) → '취소 요청'만 저장 → 관리자가 수락해야 취소
 //                    배송 중 · 배송 완료 → 취소할 수 없음
 //   action=cancel_accept : 관리자가 취소 요청 수락 → 위와 같이 취소 (거부 · 결제 확인은 관리자 화면이 표에 바로 저장)
+//   action=admin_cancel  : 관리자가 주문 내역에서 직접 취소 (사장님 지시 2026-12) — 입금 대기 · 결제 완료(발송 전)만
+//                          결제 취소(환불) → 재고 · 적립금 되돌림 → canceled → 고객 메일 · 입금된 가상계좌는 환불을 이니시스에서 직접
 //   action=ship    : 관리자 '발송 처리' — 택배사 · 송장번호 저장 → 배송 중(shipped) → 고객에게 발송 안내 메일 (supabase/web23_order_tracking.sql)
 //                    이미 발송한 주문이면 송장만 고침 (notify 면 고객에게 다시 알림)
 //
@@ -376,7 +380,7 @@ const M: Record<Lang, Record<string, string>> = {
     canceled_l_manual: '{name}님, 주문이 취소되었습니다. 입금하신 금액은 확인 후 따로 연락드려 환불해 드리겠습니다.',
     orderId: '주문번호', date: '주문 일시', items: '상품', shipFee: '배송비', free: '무료', total: '결제 금액', method: '결제 수단', points: '적립금 사용', pointsBack: '돌려드린 적립금',
     vaBank: '입금 계좌', vaHolder: '예금주', vaDue: '입금 기한', courier: '택배사', trackNo: '송장번호', recv: '받는 분', addr: '배송지', memo: '배송 메모',
-    reason: '취소 사유', btnTrack: '배송 조회', btnOrders: '주문 내역 보기', btnReceipt: '영수증 보기',
+    reason: '취소 사유', btnTrack: '배송 조회', btnOrders: '주문 내역 보기', btnLookup: '주문 조회', btnReceipt: '영수증 보기',
     contact: '문의', bizNo: '사업자등록번호', ceo: '대표자', mailOrder: '통신판매업신고',
     auto: '이 메일은 주문 안내를 위해 보내 드렸습니다. 답장하시면 PLANT MATTER로 전달됩니다.',
   },
@@ -395,7 +399,7 @@ const M: Record<Lang, Record<string, string>> = {
     canceled_l_manual: 'Dear {name}, your order has been canceled. We will contact you to refund your transfer.',
     orderId: 'Order number', date: 'Order date', items: 'Items', shipFee: 'Shipping', free: 'Free', total: 'Total', method: 'Payment method', points: 'Points used', pointsBack: 'Points returned',
     vaBank: 'Bank account', vaHolder: 'Account holder', vaDue: 'Due date', courier: 'Courier', trackNo: 'Tracking number', recv: 'Recipient', addr: 'Address', memo: 'Delivery note',
-    reason: 'Reason', btnTrack: 'Track delivery', btnOrders: 'View my orders', btnReceipt: 'View receipt',
+    reason: 'Reason', btnTrack: 'Track delivery', btnOrders: 'View my orders', btnLookup: 'Look up your order', btnReceipt: 'View receipt',
     contact: 'Contact', bizNo: 'Business registration no.', ceo: 'CEO', mailOrder: 'Mail-order business no.',
     auto: 'This email was sent about your order. Replies go to PLANT MATTER.',
   },
@@ -414,7 +418,7 @@ const M: Record<Lang, Record<string, string>> = {
     canceled_l_manual: '{name}様、ご注文がキャンセルされました。お振り込みいただいた金額は、確認のうえ別途ご連絡して返金いたします。',
     orderId: '注文番号', date: '注文日時', items: '商品', shipFee: '送料', free: '無料', total: 'お支払い金額', method: 'お支払い方法', points: 'ポイント利用', pointsBack: '返還したポイント',
     vaBank: '振込口座', vaHolder: '口座名義', vaDue: '振込期限', courier: '配送業者', trackNo: '送り状番号', recv: 'お届け先', addr: '住所', memo: '配送メモ',
-    reason: 'キャンセル理由', btnTrack: '配送状況を確認', btnOrders: '注文履歴を見る', btnReceipt: '領収書を見る',
+    reason: 'キャンセル理由', btnTrack: '配送状況を確認', btnOrders: '注文履歴を見る', btnLookup: 'ご注文を照会', btnReceipt: '領収書を見る',
     contact: 'お問い合わせ', bizNo: '事業者登録番号', ceo: '代表者', mailOrder: '通信販売業届出番号',
     auto: 'このメールはご注文のご案内としてお送りしています。ご返信はPLANT MATTERに届きます。',
   },
@@ -501,6 +505,7 @@ const mailCustomer = async (o: Record<string, any>, kind: MailKind,
   const buttons: [string, string][] = [
     ...(track ? [[L.btnTrack, track] as [string, string]] : []),
     ...(o.user_id && kind !== 'canceled' ? [[L.btnOrders, `${SITES.pc}${prefix}/account/#orders`] as [string, string]] : []),
+    ...(!o.user_id && kind !== 'canceled' ? [[L.btnLookup, `${SITES.pc}${prefix}/order/?id=${encodeURIComponent(o.id)}`] as [string, string]] : []),   // 비회원: 주문번호 + 이메일로 주문 조회
     ...(o.receipt_url && ['paid', 'deposit'].includes(kind) ? [[L.btnReceipt, String(o.receipt_url)] as [string, string]] : []),
   ];
   const font = "-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Hiragino Sans',sans-serif";
@@ -675,6 +680,35 @@ const handleStatus = async (req: Request, b: Record<string, unknown>) => {
   return json(req, 200, summary(o));
 };
 
+/* ---------- 비회원 주문 조회: 주문번호 + 주문 이메일 ---------- */
+const LOOKUP_SHOWN = ['waiting', 'paid', 'shipped', 'delivered', 'canceled'];   // 결제를 시작만 한 주문(pending · reserved · failed)은 없는 것처럼
+const normOrderId = (v: unknown) => String(v ?? '').trim().toUpperCase();
+/* 주문번호와 함께 넣는 확인 값: 주문할 때 쓴 이메일 또는 주문자 휴대폰 번호 (주소 · 연락처가 보이고 취소도 되므로 번호만으로는 열지 않음) */
+const contactMatches = (o: Record<string, any>, v: string) => {
+  const s = String(v ?? '').trim();
+  if (s.includes('@')) return EMAIL_RE.test(s) && String(o.buyer?.email ?? '').trim().toLowerCase() === s.toLowerCase();
+  const d = digits(s);
+  return /^01\d{8,9}$/.test(d) && digits(o.buyer?.phone) === d;
+};
+const lookupView = (o: Record<string, any>) => ({
+  id: o.id, status: o.status, test: o.test, created_at: o.created_at, member: !!o.user_id,
+  items: (o.items ?? []).map((i: any) => ({ id: i.id, name: i.name, qty: i.qty, price: i.price })),
+  amount: o.amount, subtotal: o.subtotal, shipping: o.shipping, points_used: o.points_used ?? 0,
+  method: o.method, receipt_url: o.receipt_url, pay_info: o.pay_info ? { type: o.pay_info.type ?? null, virtualAccount: o.status === 'waiting' ? o.pay_info.virtualAccount ?? null : null } : null,
+  ship: o.ship ? { name: o.ship.name, phone: o.ship.phone, zip: o.ship.zip, addr: o.ship.addr, addr2: o.ship.addr2, memo: o.ship.memo } : null,
+  courier: o.courier, tracking_no: o.tracking_no, confirmed_at: o.confirmed_at,
+  cancel_requested_at: o.cancel_requested_at, cancel_rejected_at: o.cancel_rejected_at, canceled_at: o.canceled_at,
+  vbank_paid: o.status === 'paid' && !!o.pay_info?.virtualAccount,
+});
+const handleLookup = async (req: Request, b: Record<string, unknown>) => {
+  const orderId = normOrderId(b.orderId);
+  const contact = text(b.contact ?? b.email, 120);
+  if (!ORDER_RE.test(orderId) || !contact) return json(req, 400, { error: 'invalid' });
+  const o = await getOrder(orderId);
+  if (!o || !LOOKUP_SHOWN.includes(o.status) || !contactMatches(o, contact)) return json(req, 404, { error: 'not_found' });   // 번호 · 이메일 중 무엇이 틀렸는지 알려 주지 않음
+  return json(req, 200, { ok: true, order: lookupView(o) });
+};
+
 /* ---------- 주문 취소 ---------- */
 const isAdmin = async (uid: string) => {
   const r = await api(`/rest/v1/app_admins?select=user_id&user_id=eq.${encodeURIComponent(uid)}&limit=1`);
@@ -722,12 +756,18 @@ const cancelNow = async (o: Record<string, any>, reason: string, manual = false)
 
 /* 회원: 마이페이지 '주문 취소' / '취소 요청' */
 const handleCancel = async (req: Request, b: Record<string, unknown>) => {
-  const orderId = String(b.orderId ?? '');
+  const orderId = normOrderId(b.orderId);
   if (!ORDER_RE.test(orderId)) return json(req, 400, { error: 'invalid' });
   const uid = await userIdOf(req);
-  if (!uid) return json(req, 401, { error: 'login' });
   const o = await getOrder(orderId);
-  if (!o || o.user_id !== uid) return json(req, 404, { error: 'not_found' });   // 남의 주문은 없는 것처럼
+  if (uid) {
+    if (!o || o.user_id !== uid) return json(req, 404, { error: 'not_found' });   // 남의 주문은 없는 것처럼
+  } else {
+    // 비회원: 주문번호 + 주문 이메일 또는 휴대폰 번호 (회원 주문은 로그인해서 취소)
+    const contact = text(b.contact ?? b.email, 120);
+    if (!o || !contactMatches(o, contact)) return json(req, contact ? 404 : 401, { error: contact ? 'not_found' : 'login' });
+    if (o.user_id) return json(req, 401, { error: 'login' });
+  }
   if (o.status === 'canceled') return json(req, 200, { ok: true, result: 'canceled' });
   if (['shipped', 'delivered'].includes(o.status)) return json(req, 409, { error: 'shipped' });
   if (!['paid', 'waiting'].includes(o.status)) return json(req, 409, { error: 'state' });
@@ -785,6 +825,36 @@ const handleCancelAccept = async (req: Request, b: Record<string, unknown>) => {
   const r = await cancelNow(o, o.cancel_reason || '고객 요청', manual);
   if (r.error) { console.error('cancel_accept', orderId, JSON.stringify(r)); return json(req, 502, r); }
   await mailCustomer({ ...o, status: 'canceled' }, 'canceled', { was: o });
+  return json(req, 200, { ok: true, result: 'canceled', manualRefund: manual });
+};
+
+/* 관리자: 주문 내역에서 직접 취소 (발송 전 주문 · 고객 요청이 없어도) */
+const ADMIN_CANCEL_REASONS: Record<string, string> = { soldout: '품절 · 재고 부족', customer: '고객 요청 (전화 · 메일 등)', payment: '결제 · 입금 문제', other: '기타' };
+const handleAdminCancel = async (req: Request, b: Record<string, unknown>) => {
+  const orderId = normOrderId(b.orderId);
+  if (!ORDER_RE.test(orderId)) return json(req, 400, { error: 'invalid' });
+  const uid = await userIdOf(req);
+  if (!uid || !(await isAdmin(uid))) return json(req, 403, { error: 'forbidden' });
+  const o = await getOrder(orderId);
+  if (!o) return json(req, 404, { error: 'not_found' });
+  if (o.status === 'canceled') return json(req, 200, { ok: true, result: 'canceled' });
+  if (!['paid', 'waiting'].includes(o.status)) return json(req, 409, { error: o.status === 'shipped' || o.status === 'delivered' ? 'shipped' : 'state' });
+  const note = text(b.note, 200);
+  const reason = `판매자 취소 · ${ADMIN_CANCEL_REASONS[String(b.reason ?? '')] ?? ADMIN_CANCEL_REASONS.other}${note ? ` — ${note}` : ''}`;
+  const now = new Date().toISOString();
+  // 그 사이 발송 · 고객 취소가 있었으면 아무것도 바꾸지 않음 (상태가 같을 때만)
+  const claim = await api(`/rest/v1/shop_orders?id=eq.${encodeURIComponent(orderId)}&status=eq.${o.status}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
+    body: JSON.stringify({ cancel_reason: reason, updated_at: now }),
+  });
+  const claimed = claim.ok ? await claim.json() : [];
+  if (!claimed.length) return json(req, 409, { error: 'state' });
+  const cur = { ...claimed[0] };
+  const manual = vaPaid(cur);
+  const r = await cancelNow(cur, reason, manual);
+  if (r.error) { console.error('admin_cancel', orderId, JSON.stringify(r)); return json(req, 502, r); }
+  await mailCustomer({ ...cur, status: 'canceled' }, 'canceled', { was: cur });
   return json(req, 200, { ok: true, result: 'canceled', manualRefund: manual });
 };
 
@@ -854,8 +924,10 @@ Deno.serve(async (req) => {
   try {
     if (b.action === 'create') return await handleCreate(req, b);
     if (b.action === 'status') return await handleStatus(req, b);
+    if (b.action === 'lookup') return await handleLookup(req, b);
     if (b.action === 'cancel') return await handleCancel(req, b);
     if (b.action === 'cancel_accept') return await handleCancelAccept(req, b);
+    if (b.action === 'admin_cancel') return await handleAdminCancel(req, b);
     if (b.action === 'ship') return await handleShip(req, b);
     return json(req, 400, { error: 'invalid' });
   } catch (e) {

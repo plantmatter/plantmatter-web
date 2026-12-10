@@ -277,6 +277,16 @@
      3) 서버가 재고 확인 후 승인 → /checkout/success/ (실패 · 닫기는 /checkout/fail/) */
   const showPayErr = (text) => { payErr.textContent = text; payErr.hidden = !text; };
   const agreeBox = F.payAgree;
+  /* 결제 동의 위: 발송 기간 · 취소 규정 + 배송 · 교환 · 환불 안내 링크 (사장님 지시 2026-12 · /guide/) */
+  const agreeLabel = form.querySelector('.co__agree');
+  if (agreeLabel) {
+    const pol = document.createElement('p');
+    pol.className = 'co__policy';
+    const fill = () => { pol.innerHTML = `${esc(t('coPolicy'))} <a href="/guide/" target="_blank" rel="noopener">${esc(t('olkGuideLink'))}</a>`; };
+    fill();
+    PM.onLang(fill);
+    agreeLabel.before(pol);
+  }
   const PC = window.PM_GALLERY === 'stack';   // PC 사이트 (layout.js) — 결제창 P_DEVICE_TYPE
   const proReady = () => Boolean(window.INIPayPro && typeof window.INIPayPro.requestPayment === 'function');
   if (agreeBox) agreeBox.addEventListener('change', () => { if (agreeBox.checked) showPayErr(''); });

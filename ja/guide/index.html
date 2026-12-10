@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="only light">   <!-- 브라우저 다크 모드가 사이트 색을 바꾸지 않게 (style.css 맨 위와 같이) -->
+  <script>
+    /* 휴대폰으로 접속하면 모바일 사이트로 이동 (실제 도메인에서만 동작) */
+    (function () {
+      var MOBILE_URL = 'https://m.plantmatter.kr';
+      var LIVE_HOSTS = ['plantmatter.kr', 'www.plantmatter.kr'];
+      var LANGS = ['ko', 'en', 'ja'];
+      var q = new URLSearchParams(location.search);
+      /* /ja/… 주소(일본어로 공유한 링크)로 들어오면 일본어 */
+      var saved = LANGS.indexOf(q.get('lang')) > -1 ? q.get('lang') : /^\/ja(\/|$)/.test(location.pathname) ? 'ja' : null;
+      try {
+        if (saved) localStorage.setItem('pm-lang', saved);
+        saved = localStorage.getItem('pm-lang') || saved;
+        localStorage.removeItem('pm-view');   /* 예전 'PC 버전 보기' 설정 정리 */
+      } catch (e) {}
+      /* 언어: 직접 고른 언어 → 브라우저 언어(한국어·일본어) → 영어 */
+      var nav = (navigator.language || '').toLowerCase();
+      var hasSaved = LANGS.indexOf(saved) > -1;
+      document.documentElement.lang = hasSaved ? saved : nav.indexOf('ko') === 0 ? 'ko' : nav.indexOf('ja') === 0 ? 'ja' : 'en';
+      var phone = /iPhone|iPod|Android.+Mobile|Windows Phone|Mobile.+Firefox|Opera Mini/i.test(navigator.userAgent);
+      if (phone && LIVE_HOSTS.indexOf(location.hostname) > -1) {
+        q.delete('view');
+        if (hasSaved) q.set('lang', saved);
+        var qs = q.toString();
+        location.replace(MOBILE_URL + location.pathname + (qs ? '?' + qs : '') + location.hash);
+      }
+    })();
+  </script>
+  <title>배송 · 교환 · 환불 안내 — PLANT MATTER</title>
+  <meta name="description" content="PLANT MATTER プラントマター — 他にはない希少な植物と、他にはない多彩な素材">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="canonical" href="https://plantmatter.kr/ja/guide/">
+  <link rel="alternate" hreflang="ko" href="https://plantmatter.kr/guide/">
+  <link rel="alternate" hreflang="en" href="https://plantmatter.kr/guide/">
+  <link rel="alternate" hreflang="ja" href="https://plantmatter.kr/ja/guide/">
+  <link rel="alternate" hreflang="x-default" href="https://plantmatter.kr/guide/">
+  <link rel="alternate" media="only screen and (max-width: 640px)" href="https://m.plantmatter.kr/ja/guide/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="PLANT MATTER">
+  <meta property="og:title" content="배송 · 교환 · 환불 안내 — PLANT MATTER">
+  <meta property="og:description" content="他にはない希少な植物と、他にはない多彩な素材">
+  <meta property="og:url" content="https://plantmatter.kr/ja/guide/">
+  <meta property="og:image" content="https://plantmatter.kr/assets/img/og-logo.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:locale:alternate" content="ko_KR">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="/assets/img/favicon-48.png">
+  <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://qssrtzvipwvxcfszxomo.supabase.co" crossorigin>   <!-- 제품 목록(Supabase)을 빨리 읽도록 미리 연결 -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;0,700;0,800;1,300;1,700&family=Noto+Sans+KR:wght@300;700&family=Noto+Sans+JP:wght@300;700&display=swap">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261210a">
+</head>
+<body class="page-sub page-legal">
+  <!-- 상단 바 · PLANT 메뉴 (공통: assets/js/layout.js) -->
+  <script src="/assets/js/layout.js?v=20261210a"></script>
+  <script>PM_LAYOUT.top()</script>
+
+  <!-- ───────── 배송 · 교환 · 환불 안내 (/guide/) — 상품 화면 '배송 · 교환 · 환불' · 결제 화면 · 하단 링크가 여기로 (사장님 지시 2026-12)
+       발송: 결제 확인 후 1~3영업일 · 식물은 월~목요일만 (이용약관 제13조) · 취소 제12조 · 청약철회 제15조 · 환급 제14조 · 제16조
+       고객센터 연락처(data-biz)는 assets/js/layout.js 의 BIZ 로 채움 ───────── -->
+  <main class="legal" id="main">
+    <h1 class="legal__title" data-i18n="guideTitle" data-page-title>배송 · 교환 · 환불 안내</h1>
+    <p class="legal__note" data-i18n="legalNote"></p>
+    <p class="legal__meta">2026년 12월 10일 기준 · 자세한 내용은 <a href="/terms/">이용약관</a> 제12조 ~ 제16조</p>
+    <article class="legal__body">
+      <h2 id="shipping">배송</h2>
+      <ul>
+        <li>배송 방법: 택배</li>
+        <li>배송비: 4,500원 · 상품 금액 합계 50,000원 이상이면 무료</li>
+        <li><b>발송 기간: 결제 확인 후 영업일 기준 1~3일 이내에 발송</b>합니다. 무통장입금(가상계좌)은 입금이 확인된 날부터 셉니다.</li>
+        <li><b>살아 있는 식물은 월~목요일에만 발송</b>합니다. 주말 동안 택배 상자 안에 머물지 않도록 하기 위해서이며, 금요일부터 일요일 사이에 결제된 식물은 다음 주 월요일부터 순서대로 발송합니다.</li>
+        <li>보통 발송 다음 날 도착하며, 제주 · 도서산간 지역은 1~2일 더 걸릴 수 있습니다.</li>
+        <li>혹서기 · 혹한기 등 기상 상황이나 택배사 사정에 따라 식물을 보호하기 위해 발송일을 조정할 수 있으며, 이 경우 미리 알려 드립니다.</li>
+        <li>발송하면 택배사와 송장번호를 이메일로 알려 드립니다. 회원은 마이페이지 › 주문 내역, 비회원은 <a href="/order/">주문 조회</a>에서 배송을 확인할 수 있습니다.</li>
+      </ul>
+
+      <h2 id="cancel">주문 취소</h2>
+      <ul>
+        <li>상품이 발송되기 전까지 주문을 취소할 수 있습니다. 회원은 마이페이지 › 주문 내역, 비회원은 <a href="/order/">주문 조회</a>(주문번호 + 주문할 때 입력한 이메일 또는 휴대폰 번호)에서 신청합니다.</li>
+        <li>판매자가 주문을 확인하기 전에는 바로 취소되며, 결제하신 수단으로 전액 환불됩니다.</li>
+        <li>판매자가 주문을 확인하고 발송을 준비하는 중에는 '취소 요청'으로 접수되며, 판매자가 확인한 뒤 결제를 취소합니다. 그 사이 상품이 발송되면 취소할 수 없고 아래 반품 절차를 따릅니다.</li>
+        <li>무통장입금(가상계좌)은 입금 기한(주문 후 3일) 안에 입금하지 않으면 주문이 자동으로 취소됩니다. 이미 입금하신 주문을 취소하면 환불 받으실 계좌를 확인한 뒤 환불해 드립니다.</li>
+        <li>주문에 사용하신 적립금은 취소와 함께 바로 돌려드립니다.</li>
+      </ul>
+
+      <h2 id="refund">교환 · 반품</h2>
+      <p><b>살아 있는 식물</b></p>
+      <ul>
+        <li>식물은 받은 뒤 환경 변화에 따라 상태가 달라져 다시 판매하기 어려우므로, 단순 변심에 의한 교환 · 반품은 할 수 없습니다(「전자상거래 등에서의 소비자보호에 관한 법률」 제17조 제2항 · 이용약관 제15조).</li>
+        <li>개체마다 크기 · 형태 · 색상에 차이가 있을 수 있고, 자연물 특성상 잎의 작은 손상이나 수형의 차이가 있을 수 있습니다. '동일 개체 배송' 상품은 사진 속 개체를 그대로 보내 드립니다.</li>
+        <li>다만 상품이 설명과 다르거나 배송 중 파손되거나 시들어 도착한 경우에는 받은 날부터 3개월 이내(그 사실을 안 날부터 30일 이내)에 교환 또는 환불해 드리며, 이때 드는 비용은 플랜트매터가 부담합니다. 받으신 직후의 상태를 사진으로 함께 보내 주세요.</li>
+      </ul>
+      <p><b>화분 등 일반 제품</b></p>
+      <ul>
+        <li>받은 날부터 7일 이내에 반품(청약철회)할 수 있습니다.</li>
+        <li>단순 변심으로 반품하는 경우 반품 배송비는 고객님이 부담합니다(편도 4,500원 · 무료 배송으로 받으신 주문은 왕복 9,000원).</li>
+        <li>사용하거나 훼손되어 가치가 크게 줄어든 제품, 고객님 책임으로 멸실 · 훼손된 제품은 반품할 수 없습니다.</li>
+        <li>불량 · 오배송 · 설명과 다른 제품은 받은 날부터 3개월 이내(그 사실을 안 날부터 30일 이내)에 교환 · 반품할 수 있으며, 비용은 플랜트매터가 부담합니다.</li>
+      </ul>
+      <p>한 점뿐인 개체나 작가 작품은 같은 상품으로 교환하기 어려울 수 있으며, 이 경우 환불해 드립니다.</p>
+
+      <h2 id="money">환불</h2>
+      <ul>
+        <li>반품된 상품을 받은 날부터 3영업일 이내에 환불합니다.</li>
+        <li>카드 결제는 결제를 취소하며, 카드사에 따라 실제 반영까지 3~7영업일이 걸릴 수 있습니다. 계좌이체 · 무통장입금은 결제 취소 또는 알려 주신 계좌로 환불합니다.</li>
+        <li>재고 부족 등으로 상품을 보낼 수 없을 때는 바로 알려 드리고 3영업일 이내에 환불합니다.</li>
+        <li>적립금으로 결제한 금액은 적립금으로 돌려드립니다.</li>
+      </ul>
+
+      <h2 id="apply">교환 · 반품 · 환불 신청</h2>
+      <p>주문번호와 사유(필요하면 사진)를 적어 고객센터 이메일 <span data-biz="email">plantmatter.biz@gmail.com</span> 또는 전화 <span data-biz="phone">010-8746-3917</span>(평일 10:00 - 18:00)로 연락해 주세요. 반품 보내실 주소는 연락을 받은 뒤 안내해 드립니다.</p>
+    </article>
+  </main>
+
+  <!-- 하단 · 검색 · 언어 창 (공통: assets/js/layout.js) -->
+  <script>PM_LAYOUT.bottom()</script>
+
+  <script src="/assets/js/i18n.js?v=20261210a" defer></script>
+  <script src="/assets/js/main.js?v=20261210a" defer></script>
+  <script src="/assets/js/products.js?v=20261210a" defer></script>
+  <script src="/assets/js/shop.js?v=20261210a" defer></script>
+  <script src="/assets/js/cart.js?v=20261210a" defer></script>
+</body>
+</html>

@@ -437,6 +437,15 @@
             <summary>${esc(t('buyNoteTitle'))}${CHEV}</summary>
             <p class="acc__text">${esc(t('buyNote'))}</p>
           </details>`}
+          <details class="acc__item">
+            <summary>${esc(t('polTitle'))}${CHEV}</summary>
+            <dl class="acc__body acc__pol">
+              <dt>${esc(t('polShip'))}</dt><dd>${esc(t(p.sub || col ? 'polShipGoods' : 'polShipPlant'))}</dd>
+              <dt>${esc(t('polCancel'))}</dt><dd>${esc(t('polCancelText'))}</dd>
+              <dt>${esc(t('polReturn'))}</dt><dd>${esc(t(p.sub || col ? 'polReturnGoods' : 'polReturnPlant'))}</dd>
+              <dt>${esc(t('polRefund'))}</dt><dd>${esc(t('polRefundText'))} <a class="acc__more" href="/guide/">${esc(t('polMore'))}</a></dd>
+            </dl>
+          </details>
         </div>
       </div></div>`;
 

@@ -635,6 +635,15 @@
       <div class="adm-ship__btns"><button class="btn-line" type="submit">${edit ? '송장 저장' : '발송 완료 · 고객에게 알림'}</button><button class="btn-line" type="button" data-ship-close>닫기</button></div>
     </form>`;
   };
+  /* 관리자 주문 취소 칸 (사장님 지시 2026-12 · 결제 서버 action=admin_cancel) — 발송 전 주문만 · 사유는 고객 취소 메일에 들어감 */
+  const ADMCX = { soldout: '품절 · 재고 부족', customer: '고객 요청 (전화 · 메일 등)', payment: '결제 · 입금 문제', other: '기타' };
+  const adminCancelHtml = (o, vaPaid) => `<form class="adm-ship adm-cx" data-admcx-form hidden novalidate>
+      <label class="adm-row__field"><span>취소 사유</span><span class="select"><select name="reason"><option value="">선택해 주세요</option>${Object.entries(ADMCX).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select><svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></span></label>
+      <label class="adm-row__field"><span>덧붙일 말 (선택 · 고객 메일에 들어감)</span><input name="note" maxlength="200" autocomplete="off" placeholder="예: 촬영 개체가 상해 판매할 수 없게 되었습니다"></label>
+      <p class="adm-ship__note">${o.status === 'waiting' ? '입금 전 주문이라 발급된 입금 계좌가 닫히고 바로 취소됩니다.' : vaPaid ? '가상계좌로 입금된 주문 — 자동 환불이 되지 않습니다. 고객에게 환불 계좌를 받아 이니시스 가맹점관리자에서 환불해 주세요.' : Number(o.amount) > 0 ? '결제가 취소되어 전액 환불됩니다.' : '적립금으로만 결제한 주문이라 적립금만 돌려줍니다.'} 재고 · 사용한 적립금은 되돌아가고, 고객에게 취소 메일이 갑니다. 되돌릴 수 없습니다.</p>
+      <p class="adm-ship__err" data-admcx-err hidden></p>
+      <div class="adm-ship__btns"><button class="btn-line adm-cx__go" type="submit" data-label="주문 취소하기">주문 취소하기</button><button class="btn-line" type="button" data-admcx-close>닫기</button></div>
+    </form>`;
   const ORDER_STATUS = { paid: '결제 완료', waiting: '입금 대기', shipped: '배송 중', delivered: '배송 완료', canceled: '취소' };   // 배송 완료(delivered): supabase/web19
   const loadOrders = async () => {
     ordersEl.innerHTML = '<p class="adm__empty">불러오는 중…</p>';
@@ -679,7 +688,9 @@
           ${o.status === 'paid' && !req && o.confirmed_at ? '<button class="btn-line" type="button" data-confirm="0">결제 확인 되돌리기</button>' : ''}
           ${o.status === 'shipped' ? '<button class="btn-line" type="button" data-ship="delivered">배송 완료로 표시</button><button class="btn-line" type="button" data-ship-open>송장 수정</button><button class="btn-line" type="button" data-ship="paid">발송 전으로 되돌리기</button>' : ''}
           ${o.status === 'delivered' ? '<button class="btn-line" type="button" data-ship-open>송장 수정</button><button class="btn-line" type="button" data-ship="shipped">배송 중으로 되돌리기</button>' : ''}
+          ${(o.status === 'waiting' || o.status === 'paid') && !req ? '<button class="btn-line adm-cx__open" type="button" data-admcx-open>주문 취소</button>' : ''}
         </div>
+        ${(o.status === 'waiting' || o.status === 'paid') && !req ? adminCancelHtml(o, vaPaid) : ''}
         ${(o.status === 'paid' && !req) || o.status === 'shipped' || o.status === 'delivered' ? shipFormHtml(o, o.status !== 'paid') : ''}
       </li>`;
     }).join('')}</ul>` : '<p class="adm__empty">아직 주문이 없습니다.</p>';
@@ -702,6 +713,11 @@
       f.hidden = !!closeShip;
       li.querySelector('.adm-card__btns').hidden = !f.hidden;
       if (!f.hidden) f.elements.trackingNo.focus();
+      return;
+    }
+    if (li && (e.target.closest('[data-admcx-open]') || e.target.closest('[data-admcx-close]'))) {
+      const f = li.querySelector('[data-admcx-form]');
+      if (f) { f.hidden = !!e.target.closest('[data-admcx-close]'); if (!f.hidden) f.elements.reason.focus(); }
       return;
     }
     const ship = e.target.closest('[data-ship]');
@@ -750,6 +766,36 @@
   });
 
   /* 발송 처리 · 송장 수정 저장 → 결제 서버 (action=ship · 관리자 확인 · 고객 메일) */
+  ordersEl.addEventListener('change', (e) => {   // 사유를 고르면 '사유를 골라 주세요' 문구는 지움
+    const f = e.target.closest('[data-admcx-form]');
+    if (f && e.target.name === 'reason' && e.target.value) f.querySelector('[data-admcx-err]').hidden = true;
+  });
+  /* 관리자 주문 취소 제출 — 한 번 더 눌러야 실행 */
+  ordersEl.addEventListener('submit', async (e) => {
+    const f = e.target.closest('[data-admcx-form]');
+    if (!f) return;
+    e.preventDefault();
+    const li = f.closest('.adm-card');
+    const errEl = f.querySelector('[data-admcx-err]');
+    const showErr = (m) => { errEl.textContent = m; errEl.hidden = !m; };
+    const reason = f.elements.reason.value;
+    if (!reason) { showErr('취소 사유를 골라 주세요.'); f.elements.reason.focus(); return; }
+    showErr('');
+    const btn = f.querySelector('.adm-cx__go');
+    if (!armed(btn, '한 번 더 누르면 취소됩니다 (되돌릴 수 없음)')) return;
+    btn.disabled = true;
+    let r = { ok: false, data: {} };
+    try { r = await window.PM_SHOP.payCall({ action: 'admin_cancel', orderId: li.dataset.id, reason, note: f.elements.note.value.trim() }, await A.accessToken()); } catch (x) { console.error(x); }
+    btn.disabled = false;
+    if (!r.ok) {
+      const d = r.data || {};
+      showErr(d.error === 'pg' ? `이니시스 결제 취소 실패: ${d.message || d.code || ''}` : d.error === 'setup' ? '이니시스 INIAPI 키(Supabase › Edge Functions › Secrets 의 INICIS_API_KEY)를 넣어야 결제를 취소할 수 있습니다.' : d.error === 'shipped' ? '이미 발송된 주문입니다.' : d.error === 'state' ? '그 사이 주문 상태가 바뀌었습니다. 목록을 새로 불러옵니다.' : d.error === 'forbidden' ? '관리자만 할 수 있습니다.' : `취소하지 못했습니다 (${d.error || r.status}).`);
+      if (d.error === 'state' || d.error === 'shipped') loadOrders();
+      return;
+    }
+    PM.toast(r.data.manualRefund ? '주문을 취소했습니다. 환불은 이니시스 가맹점관리자에서 해 주세요.' : '주문을 취소했습니다. 고객에게 취소 메일이 갑니다.');
+    loadOrders();
+  });
   ordersEl.addEventListener('submit', async (e) => {
     const f = e.target.closest('[data-ship-form]');
     if (!f) return;
