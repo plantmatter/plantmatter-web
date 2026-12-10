@@ -28,6 +28,35 @@
   window.PM_SYNC_URL();
 })();
 
+/* 관리자 화면 안의 작은 탭(이용자 관리 · 주문 관리 · 관리자 페이지 CONTACT)도 큰 탭처럼 옆으로 넘김 (사장님 지시 2026-12-10)
+   PM_SLIDE(나가는 칸들, 들어오는 칸들(또는 바꾼 뒤 찾는 함수), 방향 1 | -1, 바꾸기 함수) — admin.js slideTab · MATTER 목록과 같은 거리 · 시간 · 곡선
+   '동작 줄이기' 설정 · 방향 0 이면 바로 바꿈 */
+window.PM_SLIDE = (function () {
+  var running = [];
+  return function (outs, ins, dir, swap) {
+    running.forEach(function (a) { a.cancel(); });
+    running = [];
+    outs = (outs || []).filter(Boolean);
+    var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!dir || calm || !outs.length || !Element.prototype.animate) { swap(); return; }
+    var dist = Math.round(Math.min(72, window.innerWidth * 0.08));
+    var o = outs.map(function (el) {
+      return el.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateX(' + (-dir * dist) + 'px)', opacity: 0 }],
+        { duration: 220, easing: 'cubic-bezier(.55, 0, .75, .3)', fill: 'forwards' });
+    });
+    running = o;
+    Promise.all(o.map(function (a) { return a.finished; })).then(function () {
+      swap();
+      o.forEach(function (a) { a.cancel(); });
+      var targets = (typeof ins === 'function' ? ins() : ins || []).filter(Boolean);
+      running = targets.map(function (el, i) {
+        return el.animate([{ transform: 'translateX(' + (dir * dist) + 'px)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+          { duration: 560, delay: i ? 40 : 0, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'backwards' });
+      });
+    }, function () {});
+  };
+})();
+
 /* PC: 분류 탭은 제목 바로 오른쪽 — 제목이 바뀌어 길이가 달라지면(ALL ↔ Tropical Plant) 탭이 새 자리로 부드럽게 미끄러짐
    (제목 옆으로 넘어오는 애니메이션과 같은 시간 · 곡선). 모바일은 탭이 제목 아래라 움직일 일이 없음
    PM_TITLE_FOLLOW(제목 칸, 탭 묶음) — plant.js · group.js · contact.js 가 부름 */
@@ -291,6 +320,7 @@ ${collabItems}
     + footCol('footColCs', '고객서비스', [
       footLink('footOrders', '주문 조회', ordersHref(), ' data-orders-link'),   // 로그인 → 마이페이지 › 주문 내역 · 아니면 비회원 주문 조회 /order/ (사장님 지시 2026-12-10)
       footLink('footReturns', '배송 · 교환 · 환불', '/guide/'),
+      footLink('footInquiry', '1:1 문의하기', '/inquiry/'),   // 1:1 문의 (inquiry.js · 답변은 이용자 관리 · 사장님 지시 2026-12-10)
       footLink('footB2B', '도매 문의', '/contact/?c=b2b'),
       footLink('footCollab', '협업 제안', '/contact/?c=collab')
     ])

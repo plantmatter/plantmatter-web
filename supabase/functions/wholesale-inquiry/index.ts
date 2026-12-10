@@ -2,15 +2,19 @@
 // /contact/ 의 두 양식을 받습니다 (보내는 값 kind 로 구분):
 //   kind=b2b (기본) : 도매(B2B) 문의 → wholesale_inquiries 표 · 사업자등록증은 wholesale-docs 비공개 버킷
 //   kind=collab     : 협업 제안      → collab_proposals 표
+//   kind=support    : 1:1 문의 (하단 '1:1 문의하기' · /inquiry/) → support_inquiries 표 (supabase/web34) · 로그인한 회원이면 회원과 연결
+//   kind=support_answer : 관리자 답변 저장 + 고객에게 답변 메일 (마이페이지 › 관리자 › 이용자 관리 › 1:1 문의 · 관리자만)
 // 내용 확인 → 저장 → 운영자에게 메일
 //
 // ▸ 비밀값은 코드에 넣지 않습니다. Supabase 대시보드 > Edge Functions > Secrets 에서 넣습니다.
 //     RESEND_API_KEY : Resend 의 'Sending access' API 키 (plantmatter.kr 도메인)
 //     WHOLESALE_TO   : 문의를 받을 이메일 주소 (여러 개면 쉼표로 구분)
 //     COLLAB_TO      : (선택) 협업 제안만 다른 주소로 받을 때. 없으면 WHOLESALE_TO 로
+//     SUPPORT_TO     : (선택) 1:1 문의만 다른 주소로 받을 때. 없으면 WHOLESALE_TO 로
 //   SUPABASE_URL 과 서버 키는 Supabase 가 자동으로 넣어 줍니다.
 // ▸ 메일은 noreply@plantmatter.kr 에서 보내고, '답장'을 누르면 문의한 분에게 바로 갑니다. 사업자등록증은 첨부됩니다.
-// ▸ 같은 곳(IP)에서 양식마다 1시간에 5건까지. 1년 지난 문의·제안과 파일은 새 문의가 들어올 때 지웁니다.
+// ▸ 같은 곳(IP)에서 양식마다 1시간에 5건까지. 1년 지난 문의·제안과 파일은 새 문의가 들어올 때 지웁니다 (1:1 문의는 3년 — 소비자 불만 · 분쟁 처리 기록).
+// ▸ 1:1 문의 답변 메일은 고객에게 noreply@plantmatter.kr 에서 가고, '답장'은 사이트에 공개된 고객 문의 이메일(SHOP_EMAIL)로 갑니다.
 // ▸ 배포: verify_jwt = false (누구나 보내는 양식이라 로그인 없이 부름)
 
 const ORIGINS = ['https://plantmatter.kr', 'https://www.plantmatter.kr', 'https://m.plantmatter.kr'];
@@ -19,6 +23,12 @@ const BUCKET = 'wholesale-docs';
 const MAX_FILE = 10 * 1024 * 1024;
 const PER_HOUR = 5;
 const KEEP_DAYS = 365;
+const SUPPORT_KEEP_DAYS = 365 * 3;
+const SHOP_EMAIL = 'plantmatter.biz@gmail.com';   // 사이트 하단에 공개된 고객 문의 이메일 (layout.js BIZ.email) — 답변 메일의 '답장' 주소
+const SUPPORT_TOPICS: Record<string, string> = {
+  order: '주문 · 결제', shipping: '배송', return: '교환 · 반품 · 환불', product: '상품', member: '회원 · 적립금', etc: '기타',
+};
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TYPES: Record<string, string> = {
   shop: '식물 매장·꽃집', space: '카페·쇼룸 등 공간', landscape: '조경·인테리어', online: '온라인 판매', other: '기타',
 };
@@ -189,6 +199,146 @@ const handleCollab = async (req: Request, f: FormData, resend: string, to: strin
   return json(req, 200, { ok: true, id });
 };
 
+/* ---------- 1:1 문의 (kind=support · 사장님 지시 2026-12-10) ---------- */
+/* 로그인한 회원이면 { id, email } (토큰이 없거나 맞지 않으면 비회원) */
+const userOf = async (req: Request) => {
+  const tok = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
+  if (!tok || tok.split('.').length !== 3) return null;
+  try {
+    const r = await fetch(`${URL_BASE}/auth/v1/user`, { headers: { apikey: SERVER_KEY, Authorization: `Bearer ${tok}` } });
+    if (!r.ok) return null;
+    const u = await r.json();
+    return typeof u?.id === 'string' ? { id: u.id as string, email: String(u.email ?? '') } : null;
+  } catch { return null; }
+};
+const isAdmin = async (uid: string) => {
+  const r = await api(`/rest/v1/app_admins?select=user_id&user_id=eq.${encodeURIComponent(uid)}&limit=1`);
+  return r.ok && (await r.json()).length > 0;
+};
+const cleanupSupport = async () => {
+  const before = new Date(Date.now() - SUPPORT_KEEP_DAYS * 864e5).toISOString();
+  await api(`/rest/v1/support_inquiries?created_at=lt.${before}`, { method: 'DELETE' });
+};
+const handleSupport = async (req: Request, f: FormData, resend: string, to: string[]) => {
+  const user = await userOf(req);
+  const d = {
+    topic: str(f, 'topic'),
+    orderId: str(f, 'orderId').toUpperCase().replace(/[^A-Z0-9]/g, ''),
+    title: str(f, 'title').replace(/\s+/g, ' '),
+    message: str(f, 'message'),
+    name: str(f, 'name').replace(/\s+/g, ' '),
+    email: str(f, 'email'),
+    phone: str(f, 'phone').replace(/\D/g, ''),
+    lang: ['ko', 'en', 'ja'].includes(str(f, 'lang')) ? str(f, 'lang') : 'ko',
+  };
+  const bad: string[] = [];
+  if (!SUPPORT_TOPICS[d.topic]) bad.push('topic');
+  if (d.orderId && (d.orderId.length < 6 || d.orderId.length > 40)) bad.push('orderId');
+  if (!d.title || d.title.length > 100) bad.push('title');
+  if (!d.message || d.message.length > 3000) bad.push('message');
+  if (!d.name || d.name.length > 40) bad.push('name');
+  if (!EMAIL_RE.test(d.email) || d.email.length > 120) bad.push('email');
+  if (d.phone && !/^0\d{8,10}$/.test(d.phone)) bad.push('phone');
+  if (str(f, 'consent') !== 'yes') bad.push('consent');
+  if (bad.length) return json(req, 400, { error: 'invalid', fields: bad });
+
+  const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || req.headers.get('cf-connecting-ip') || '';
+  const ipHash = ip ? await sha256(`pm-support:${ip}`) : null;
+  if (await rateLimited('support_inquiries', ipHash)) return json(req, 429, { error: 'rate' });
+  cleanupSupport().catch((e) => console.error('cleanup support', e));
+
+  let memberId: string | null = null;
+  if (user) {
+    const r = await api(`/rest/v1/shop_customers?select=name&id=eq.${encodeURIComponent(user.id)}&limit=1`);
+    if (r.ok) memberId = ((await r.json())[0] ?? {}).name ?? null;
+  }
+  const now = new Date();
+  const id = crypto.randomUUID();
+  const ins = await api('/rest/v1/support_inquiries', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify({
+      id, user_id: user ? user.id : null, member_id: memberId, name: d.name, email: d.email, phone: d.phone || null,
+      topic: d.topic, order_id: d.orderId || null, title: d.title, message: d.message, lang: d.lang, consent_at: now.toISOString(), ip_hash: ipHash,
+    }),
+  });
+  if (!ins.ok) { console.error('insert support', ins.status, await ins.text()); return json(req, 500, { error: 'server' }); }
+
+  const mailErr = await sendMail({
+    resend, to, replyTo: d.email,
+    subject: `[1:1 문의] ${SUPPORT_TOPICS[d.topic]} · ${d.title}`,
+    intro: '1:1 문의가 들어왔습니다.',
+    note: `이 메일에 답장하면 ${d.email} 로 갑니다. 마이페이지 › 관리자 › 이용자 관리 › 1:1 문의에서 답변을 남기면 고객에게 메일로 가고, 회원은 사이트(1:1 문의)에서도 볼 수 있습니다.`,
+    rows: [
+      ['접수 시각', kst(now)],
+      ['문의 유형', SUPPORT_TOPICS[d.topic]],
+      ['제목', d.title],
+      ['내용', d.message],
+      ['이름', d.name],
+      ['이메일', d.email],
+      ...(d.phone ? [['휴대폰', phoneFmt(d.phone)] as [string, string]] : []),
+      ...(d.orderId ? [['주문번호', d.orderId] as [string, string]] : []),
+      ['회원', user ? `회원${memberId ? ` (${memberId})` : ''}` : '비회원'],
+      ['언어', d.lang],
+    ],
+  });
+  if (mailErr) console.error('mail support', mailErr);
+  await markMailed('support_inquiries', id, mailErr);
+  return json(req, 200, { ok: true, id });
+};
+
+/* 관리자 답변 (kind=support_answer) — 저장 + 고객에게 답변 메일 (send=no 면 메일 없이 저장만) */
+const ANSWER_MAIL: Record<string, { subject: string; hello: (n: string) => string; q: string; a: string; foot: string; member: string }> = {
+  ko: { subject: '[PLANT MATTER] 1:1 문의에 답변드립니다', hello: (n) => `안녕하세요, ${n} 님. PLANT MATTER 입니다. 문의하신 내용에 답변드립니다.`, q: '문의하신 내용', a: '답변', foot: '더 궁금하신 점은 이 메일에 답장하시거나 사이트의 1:1 문의로 남겨 주세요.', member: '회원으로 문의하신 경우 사이트의 1:1 문의(plantmatter.kr/inquiry/)에서도 답변을 보실 수 있습니다.' },
+  en: { subject: '[PLANT MATTER] Reply to your inquiry', hello: (n) => `Hello ${n}, this is PLANT MATTER. Here is our reply to your inquiry.`, q: 'Your inquiry', a: 'Our reply', foot: 'If you have any further questions, simply reply to this e-mail or send us a new inquiry on our website.', member: 'As a member, you can also see this reply on our website (plantmatter.kr/inquiry/).' },
+  ja: { subject: '[PLANT MATTER] お問い合わせへのご回答', hello: (n) => `${n} 様、PLANT MATTERです。お問い合わせいただいた内容についてご回答いたします。`, q: 'お問い合わせ内容', a: 'ご回答', foot: 'ほかにご不明な点がございましたら、このメールにご返信いただくか、サイトの1:1お問い合わせからお送りください。', member: '会員としてお問い合わせいただいた場合は、サイトの1:1お問い合わせ（plantmatter.kr/inquiry/）でもご回答をご覧いただけます。' },
+};
+const handleSupportAnswer = async (req: Request, f: FormData, resend: string) => {
+  const user = await userOf(req);
+  if (!user || !(await isAdmin(user.id))) return json(req, 403, { error: 'forbidden' });
+  const id = str(f, 'id');
+  const answer = str(f, 'answer').replace(/\r\n?/g, '\n');
+  const send = str(f, 'send') !== 'no';
+  if (!UUID_RE.test(id) || !answer || answer.length > 5000) return json(req, 400, { error: 'invalid' });
+  const r = await api(`/rest/v1/support_inquiries?select=*&id=eq.${id}&limit=1`);
+  const row = r.ok ? (await r.json())[0] : null;
+  if (!row) return json(req, 404, { error: 'not_found' });
+  const now = new Date().toISOString();
+  const up = await api(`/rest/v1/support_inquiries?id=eq.${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify({ answer, status: 'answered', answered_at: now, answered_by: user.id }),
+  });
+  if (!up.ok) { console.error('answer support', up.status, await up.text()); return json(req, 500, { error: 'server' }); }
+  if (!send) return json(req, 200, { ok: true, mail: 'skipped' });
+  const L = ANSWER_MAIL[row.lang] ?? ANSWER_MAIL.ko;
+  const block = (label: string, body: string) => `<p style="margin:24px 0 6px;color:#777;font-size:12px">${esc(label)}</p><div style="padding:14px 16px;background:#f6f6f4;white-space:pre-wrap">${esc(body)}</div>`;
+  const html = `<div style="font-family:-apple-system,'Apple SD Gothic Neo','Noto Sans KR','Hiragino Sans',sans-serif;color:#171717;font-size:14px;line-height:1.8;max-width:620px">
+<p style="margin:0 0 8px;font-size:16px">${esc(L.hello(row.name))}</p>
+${block(`${L.q} — ${row.title}`, row.message)}
+${block(L.a, answer)}
+<p style="margin:24px 0 0;color:#555">${esc(L.foot)}</p>
+${row.user_id ? `<p style="margin:6px 0 0;color:#777;font-size:12px">${esc(L.member)}</p>` : ''}
+<p style="margin:24px 0 0;color:#777;font-size:12px">PLANT MATTER · ${esc(SHOP_EMAIL)}</p></div>`;
+  const text = `${L.hello(row.name)}\n\n${L.q} — ${row.title}\n${row.message}\n\n${L.a}\n${answer}\n\n${L.foot}${row.user_id ? `\n${L.member}` : ''}\n\nPLANT MATTER · ${SHOP_EMAIL}`;
+  let mailErr = '';
+  try {
+    const m = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${resend}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: FROM, to: [row.email], reply_to: SHOP_EMAIL, subject: `${L.subject} — ${String(row.title).slice(0, 80)}`, html, text }),
+    });
+    mailErr = m.ok ? '' : `resend ${m.status}: ${(await m.text()).slice(0, 300)}`;
+  } catch (e) { mailErr = `resend: ${String(e).slice(0, 300)}`; }
+  if (mailErr) console.error('mail answer', mailErr);
+  await api(`/rest/v1/support_inquiries?id=eq.${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify(mailErr ? { answer_mail_error: mailErr } : { answer_mailed_at: new Date().toISOString(), answer_mail_error: null }),
+  });
+  return json(req, 200, { ok: true, mail: mailErr ? 'failed' : 'sent' });
+};
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
   if (req.method !== 'POST') return json(req, 405, { error: 'method' });
@@ -206,6 +356,11 @@ Deno.serve(async (req) => {
   /* 사람에게는 보이지 않는 칸 — 채워져 있으면 자동 프로그램으로 보고 조용히 무시 */
   if (str(f, 'website')) return json(req, 200, { ok: true });
 
+  if (str(f, 'kind') === 'support_answer') return handleSupportAnswer(req, f, RESEND);
+  if (str(f, 'kind') === 'support') {
+    const supportTo = (Deno.env.get('SUPPORT_TO') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+    return handleSupport(req, f, RESEND, supportTo.length ? supportTo : TO);
+  }
   if (str(f, 'kind') === 'collab') {
     const collabTo = (Deno.env.get('COLLAB_TO') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
     return handleCollab(req, f, RESEND, collabTo.length ? collabTo : TO);

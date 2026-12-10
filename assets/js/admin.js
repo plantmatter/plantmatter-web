@@ -829,7 +829,14 @@
     document.querySelectorAll('[data-adm-subsec]').forEach((x) => { x.hidden = x.dataset.admSubsec !== contactSub; });
     if (contactSub === 'b2b') loadB2B(); else loadCollab();
   };
-  document.querySelectorAll('[data-adm-sub]').forEach((b) => b.addEventListener('click', () => showContact(b.dataset.admSub)));
+  /* 작은 탭도 옆으로 넘기며 바뀜 (layout.js PM_SLIDE · 사장님 지시 2026-12-10) */
+  document.querySelectorAll('[data-adm-sub]').forEach((b) => b.addEventListener('click', () => {
+    const next = b.dataset.admSub;
+    if (next === contactSub) return;
+    const sec = (k) => document.querySelector(`[data-adm-subsec="${k}"]`);
+    const go = () => showContact(next);
+    if (window.PM_SLIDE) window.PM_SLIDE([sec(contactSub)], () => [sec(next)], next === 'collab' ? 1 : -1, go); else go();
+  }));
 
   /* ---------- 행사 (MATTER) — 앱과 같은 표 matter_events · 포스터는 공개 저장소 matter-media 의 events/<행사 id>/ ----------
      앱 규칙과 같게: 이름 80자 · 한 줄 소개 80자 · 장소 160자 · 소개 글 2000자 · 포스터 6장 · 링크는 http(s)

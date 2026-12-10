@@ -5,6 +5,8 @@
      이용 제한 (사장님 지시 2026-12) = 3일 이용 정지 · 7일 이용 정지 · 탈퇴 처리 중 하나 + 사유 (관리자 계정은 안 됨)
        이용 정지: 그 기간 웹 · 앱 로그인 불가, 기간이 끝나면 저절로 풀림 · [정지 풀기] · 회원 안내 메일 문구(메일 쓰기 · 복사) — supabase/web29
        탈퇴 처리 = 계정 전체 삭제 (회원 본인 탈퇴와 같음) · 먼저 안내 메일로 소명 기회 → 아이디를 한 번 더 입력 + 체크 · 진행 중인 주문이 있으면 안 됨
+   ▸ 1:1 문의 (사장님 지시 2026-12-10): 하단 '1:1 문의하기'(/inquiry/)로 들어온 문의 — 답변 대기 · 답변 완료 · 전체 · 찾기
+     답변을 쓰고 [답변 저장]을 누르면 Edge Function 'wholesale-inquiry'(kind=support_answer)가 저장하고 고객에게 답변 메일 (회원은 /inquiry/ 에서도 봄) — supabase/web34
    ▸ 방문 통계: 최근 14일 방문자 막대(마우스를 올리면 페이지뷰 · 모바일) · 표로 보기 · 많이 본 페이지 · 유입 경로 (최근 30일)
      방문은 layout.js 가 페이지를 열 때 log_visit 으로 셈 — 쿠키 · 저장소 식별자 없음, 같은 날 같은 사람은 한 명 (supabase/web28)
    DB: supabase/web26_points · web27_points_admin · web28_admin_users · web29_member_suspend (모두 관리자인지 서버가 다시 확인) */
@@ -59,6 +61,7 @@
       <dl class="adu-sum" data-adu-sum><div><dt>오늘 방문자</dt><dd>…</dd></div></dl>
       <div class="adu-tabs" role="tablist">
         <button class="pill" type="button" role="tab" data-adu-tab="members">가입자</button>
+        <button class="pill" type="button" role="tab" data-adu-tab="inquiries">1:1 문의<b class="adu-tab__n" data-adu-inq-n hidden></b></button>
         <button class="pill" type="button" role="tab" data-adu-tab="visits">방문 통계</button>
       </div>
       <section data-adu-sec="members">
@@ -67,6 +70,14 @@
           <button class="btn-line" type="submit">찾기</button>
         </form>
         <div data-adu-members><p class="adu__msg">불러오는 중…</p></div>
+      </section>
+      <section data-adu-sec="inquiries" hidden>
+        <div class="ado-filter" data-adu-inq-filter role="group" aria-label="1:1 문의"></div>
+        <form class="adu-search" data-adu-inq-search role="search">
+          <input name="q" type="search" maxlength="60" autocomplete="off" placeholder="이름 · 이메일 · 아이디 · 제목 · 내용 · 주문번호" aria-label="문의 찾기">
+          <button class="btn-line" type="submit">찾기</button>
+        </form>
+        <div data-adu-inqs><p class="adu__msg">불러오는 중…</p></div>
       </section>
       <section data-adu-sec="visits" hidden><div data-adu-visits><p class="adu__msg">불러오는 중…</p></div></section>`;
     setTab(tab);
@@ -79,6 +90,15 @@
       b.setAttribute('aria-selected', String(on));
     });
     body.querySelectorAll('[data-adu-sec]').forEach((s) => { s.hidden = s.dataset.aduSec !== t; });
+  };
+
+  /* 탭을 누르면 옆으로 넘기며 바뀜 (layout.js PM_SLIDE · 관리자 페이지 탭과 같은 효과 · 사장님 지시 2026-12-10) */
+  const slideTab = (t) => {
+    if (t === tab) return;
+    const order = [...body.querySelectorAll('[data-adu-tab]')].map((b) => b.dataset.aduTab);
+    const sec = (k) => body.querySelector(`[data-adu-sec="${k}"]`);
+    const go = () => setTab(t);
+    if (window.PM_SLIDE) window.PM_SLIDE([sec(tab)], () => [sec(t)], Math.sign(order.indexOf(t) - order.indexOf(tab)), go); else go();
   };
 
   /* ---------- 한눈에 · 방문 통계 ---------- */
@@ -308,10 +328,111 @@
     renderMembers();
   };
 
+
+  /* ---------- 1:1 문의 (support_inquiries · supabase/web34 · 사장님 지시 2026-12-10) ---------- */
+  const INQ_ENDPOINT = 'https://qssrtzvipwvxcfszxomo.supabase.co/functions/v1/wholesale-inquiry';
+  const INQ_TOPIC = { order: '주문 · 결제', shipping: '배송', return: '교환 · 반품 · 환불', product: '상품', member: '회원 · 적립금', etc: '기타' };
+  const INQ_LANG = { ko: '한국어', en: 'English', ja: '日本語' };
+  let inqs = null;
+  let inqFilter = 'open';
+  let inqQuery = '';
+  const INQ_FILTERS = [['open', '답변 대기', (q) => q.status === 'open'], ['answered', '답변 완료', (q) => q.status !== 'open'], ['all', '전체', () => true]];
+  const renderInqFilter = () => {
+    const el = body.querySelector('[data-adu-inq-filter]');
+    const n = body.querySelector('[data-adu-inq-n]');
+    if (!el || !inqs) return;
+    el.innerHTML = INQ_FILTERS.map(([k, label, f]) => {
+      const c = inqs.filter(f).length;
+      return `<button class="ado-chip${k === inqFilter ? ' is-active' : ''}${k === 'open' && c ? ' is-alert' : ''}" type="button" data-adu-inq-f="${k}" aria-pressed="${k === inqFilter}">${esc(label)} <b>${num(c)}</b></button>`;
+    }).join('');
+    const open = inqs.filter((q) => q.status === 'open').length;
+    if (n) { n.textContent = open ? String(open) : ''; n.hidden = !open; }
+  };
+  const inqMatch = (q) => {
+    if (!inqQuery) return true;
+    const hay = [q.name, q.email, q.phone, q.member_id, q.title, q.message, q.order_id, q.answer].join(' ').toLowerCase();
+    return hay.includes(inqQuery.toLowerCase());
+  };
+  const renderInqs = () => {
+    const el = body.querySelector('[data-adu-inqs]');
+    if (!el) return;
+    if (!inqs) { el.innerHTML = '<p class="adu__msg">1:1 문의를 불러오지 못했습니다. supabase/web34_support.sql 을 실행했는지 확인해 주세요.</p>'; return; }
+    const f = (INQ_FILTERS.find((x) => x[0] === inqFilter) || INQ_FILTERS[0])[2];
+    const list = inqs.filter((q) => f(q) && inqMatch(q));
+    el.innerHTML = list.length ? `<ul class="adm-cards adu-inqs">${list.map((q) => `<li class="adm-card adu-inq" data-id="${esc(q.id)}">
+        <p class="adm-card__top"><span>${esc(when(q.created_at))} · ${esc(INQ_TOPIC[q.topic] || q.topic)}${q.lang && q.lang !== 'ko' ? ` · ${esc(INQ_LANG[q.lang] || q.lang)}` : ''}</span><span class="adm-card__tags">
+          <span class="adm-status adm-status--${q.status === 'open' ? 'cancelreq' : 'confirmed'}">${q.status === 'open' ? '답변 대기' : '답변 완료'}</span>
+          ${q.email_error ? '<span class="adm-card__warn">알림 메일 실패</span>' : ''}
+          ${q.answer_mail_error ? '<span class="adm-card__warn">답변 메일 실패</span>' : ''}</span></p>
+        <p class="adm-card__title">${esc(q.title)}</p>
+        <dl class="adm-card__dl">
+          <div><dt>보낸 분</dt><dd>${esc(q.name)} · <a href="mailto:${esc(q.email)}">${esc(q.email)}</a>${q.phone ? ` · <a href="tel:${esc(q.phone)}">${esc(phoneFmt(q.phone))}</a>` : ''}<br>${q.user_id ? `회원${q.member_id ? ` (${esc(q.member_id)})` : ''}` : '비회원 — 답변은 이메일로만 갑니다'}</dd></div>
+          ${q.order_id ? `<div><dt>주문번호</dt><dd><a href="#sales" data-adu-inq-order="${esc(q.order_id)}">${esc(q.order_id)}</a></dd></div>` : ''}
+          <div><dt>문의 내용</dt><dd class="adm-card__msg">${esc(q.message)}</dd></div>
+          ${q.answer ? `<div><dt>답변</dt><dd class="adm-card__msg">${esc(q.answer)}\n<span class="adm-card__sub">${esc(when(q.answered_at))} 저장${q.answer_mailed_at ? ` · ${esc(when(q.answer_mailed_at))} 메일 보냄` : ''}${q.answer_mail_error ? ` · 메일 실패: ${esc(q.answer_mail_error)}` : ''}</span></dd></div>` : ''}
+        </dl>
+        <form class="adu-inq__form" data-adu-inq-form novalidate>
+          <label class="adm-row__field"><span>${q.answer ? '답변 고치기' : '답변'}</span><textarea name="answer" rows="5" maxlength="5000" placeholder="고객에게 보낼 답변">${esc(q.answer || '')}</textarea></label>
+          <label class="ado-test"><input type="checkbox" name="send" checked> 고객에게 답변 메일 보내기 (${esc(q.email)})</label>
+          <p class="adm-ship__err" data-adu-inq-err hidden></p>
+          <div class="adm-ship__btns"><button class="btn-line" type="submit">${q.answer ? '답변 다시 저장' : '답변 저장'}</button></div>
+        </form>
+      </li>`).join('')}</ul>` : `<p class="adu__msg">${inqs.length ? '조건에 맞는 문의가 없습니다.' : '아직 들어온 1:1 문의가 없습니다.'}</p>`;
+  };
+  const loadInqs = async () => {
+    const c = db();
+    if (!c) return;
+    const { data, error } = await c.from('support_inquiries').select('*').order('created_at', { ascending: false }).limit(300);
+    if (error) console.error(error);
+    inqs = error ? null : data || [];
+    renderInqFilter();
+    renderInqs();
+  };
+  body.addEventListener('click', (e) => {
+    const f = e.target.closest('[data-adu-inq-f]');
+    if (f) { inqFilter = f.dataset.aduInqF; renderInqFilter(); renderInqs(); return; }
+    const o = e.target.closest('[data-adu-inq-order]');
+    if (o) { try { sessionStorage.setItem('pm-ado-q', o.dataset.aduInqOrder); } catch (x) { /* 없음 */ } }   // 주문 관리에서 그 주문을 찾아 둠
+  });
+  body.addEventListener('submit', async (e) => {
+    const s = e.target.closest('[data-adu-inq-search]');
+    if (s) { e.preventDefault(); inqQuery = s.elements.q.value.trim(); renderInqs(); return; }
+    const f = e.target.closest('[data-adu-inq-form]');
+    if (!f) return;
+    e.preventDefault();
+    const li = f.closest('.adu-inq');
+    const errEl = f.querySelector('[data-adu-inq-err]');
+    const show = (m) => { errEl.textContent = m; errEl.hidden = !m; };
+    const answer = f.elements.answer.value.trim();
+    if (!answer) { show('답변을 써 주세요.'); f.elements.answer.focus(); return; }
+    show('');
+    const btn = f.querySelector('[type="submit"]');
+    btn.disabled = true;
+    const fd = new FormData();
+    fd.set('kind', 'support_answer');
+    fd.set('id', li.dataset.id);
+    fd.set('answer', answer);
+    fd.set('send', f.elements.send.checked ? 'yes' : 'no');
+    let r = null;
+    try {
+      const token = A && A.accessToken ? await A.accessToken() : null;
+      const res = await fetch(INQ_ENDPOINT, { method: 'POST', body: fd, headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      r = { ok: res.ok, data: await res.json().catch(() => ({})) };
+    } catch (x) { r = { ok: false, data: { error: 'network' } }; }
+    btn.disabled = false;
+    if (!r.ok || !r.data.ok) {
+      const d = r.data || {};
+      show(d.error === 'forbidden' ? '관리자 계정만 답변할 수 있습니다.' : d.error === 'invalid' ? '답변 내용을 확인해 주세요 (5,000자까지).' : d.error === 'not_found' ? '문의를 찾지 못했습니다 (보관 기간이 지나 지워졌을 수 있습니다).' : `저장하지 못했습니다 (${d.error || '연결 실패'}).`);
+      return;
+    }
+    toast(r.data.mail === 'sent' ? '답변을 저장하고 고객에게 메일을 보냈습니다.' : r.data.mail === 'failed' ? '답변은 저장했지만 메일을 보내지 못했습니다 (카드의 빨간 글씨 확인).' : '답변을 저장했습니다 (메일은 보내지 않음).');
+    loadInqs();
+  });
+
   /* ---------- 이벤트 ---------- */
   body.addEventListener('click', (e) => {
     const t = e.target.closest('[data-adu-tab]');
-    if (t) { setTab(t.dataset.aduTab); return; }
+    if (t) { slideTab(t.dataset.aduTab); return; }
     const o = e.target.closest('[data-adu-open]');
     if (o) {
       const uid = o.closest('.adu-m').dataset.uid;
@@ -437,6 +558,7 @@
     shell();
     loadStats();
     loadMembers();
+    loadInqs();
   };
   document.addEventListener('pm:admin', (e) => {
     isAdmin = Boolean(e.detail);

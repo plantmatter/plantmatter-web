@@ -72,6 +72,15 @@
     body.querySelectorAll('[data-ado-sec]').forEach((s) => { s.hidden = s.dataset.adoSec !== t; });
   };
 
+  /* 탭을 누르면 옆으로 넘기며 바뀜 (layout.js PM_SLIDE · 관리자 페이지 탭과 같은 효과) */
+  const slideTab = (t) => {
+    if (t === tab) return;
+    const order = [...body.querySelectorAll('[data-ado-tab]')].map((b) => b.dataset.adoTab);
+    const sec = (k) => body.querySelector(`[data-ado-sec="${k}"]`);
+    const go = () => setTab(t);
+    if (window.PM_SLIDE) window.PM_SLIDE([sec(tab)], () => [sec(t)], Math.sign(order.indexOf(t) - order.indexOf(tab)), go); else go();
+  };
+
   /* ---------- 한눈에 ---------- */
   const renderSum = () => {
     const el = body.querySelector('[data-ado-sum]');
@@ -444,7 +453,7 @@
   /* ---------- 고르기 · 찾기 · 표 순서 ---------- */
   body.addEventListener('click', (e) => {
     const t = e.target.closest('[data-ado-tab]');
-    if (t) { setTab(t.dataset.adoTab); return; }
+    if (t) { slideTab(t.dataset.adoTab); return; }
     const f = e.target.closest('[data-ado-filter-k]');
     if (f) { filter = f.dataset.adoFilterK; renderFilter(); renderOrders(); return; }
     const so = e.target.closest('[data-ado-sort]');
@@ -489,12 +498,26 @@
   body.addEventListener('focusout', tipOff);
 
   /* ---------- 시작: 이 칸이 보이고 관리자일 때 한 번 ---------- */
+  /* 이용자 관리 › 1:1 문의의 주문번호를 누르고 오면 그 주문을 찾아 둠 */
+  const takeQuery = () => {
+    let q = '';
+    try { q = sessionStorage.getItem('pm-ado-q') || ''; sessionStorage.removeItem('pm-ado-q'); } catch (e) { /* 없음 */ }
+    if (!q) return;
+    query = q;
+    filter = 'all';
+    const input = body.querySelector('[data-ado-search] input');
+    if (input) input.value = q;
+    setTab('orders');
+    if (orders) { renderFilter(); renderOrders(); }
+  };
   const maybeStart = () => {
     if (box.hidden) return;
+    if (started) { takeQuery(); return; }
     if (isAdmin === false) { body.innerHTML = '<p class="adu__msg">관리자 계정만 볼 수 있습니다.</p>'; return; }
     if (!isAdmin || started) return;
     started = true;
     shell();
+    takeQuery();
     (window.PM_PRODUCTS_READY || Promise.resolve()).then(() => { loadOrders(); });
   };
   document.addEventListener('pm:admin', (e) => {

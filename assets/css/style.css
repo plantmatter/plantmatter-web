@@ -1353,7 +1353,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 [data-adm-panel] + [data-adm-panel] .adm-h { margin-top: 8px; }
 section[data-adm-panel="plant product collab matter"] .adm-h[data-adm-prod-h] { margin-top: 48px; }
 .adm-sub { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 24px; }
-.adm-sub .pill { height: 36px; padding: 0 18px; font-size: 12px; cursor: pointer; }
+.adm-sub .pill { border: 0; cursor: pointer; font: inherit; font-size: 13px; }   /* 이용자 관리 · 주문 관리 탭(.adu-tabs)과 같게 — 버튼 기본 테두리 없음 (사장님 지시 2026-12-10) */
 
 /* 마이페이지 › 관리자 › 주문 관리 (admin-orders.js · 사장님 지시 2026-12-10) — 이용자 관리(.adu)와 같은 모양 */
 .ado-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: -6px 0 16px; }
@@ -1380,3 +1380,37 @@ section[data-adm-panel="plant product collab matter"] .adm-h[data-adm-prod-h] { 
 .ado-table th button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .ado-table th button.is-on { color: var(--text); }
 .ado [data-adm-orders] .adm-cards { margin-top: 4px; }
+
+/* 1:1 문의 (/inquiry/ · inquiry.js · 사장님 지시 2026-12-10) — 문의 양식(CONTACT 양식과 같은 칸) + 회원은 아래 내 문의 내역 */
+.inq__lead { max-width: 640px; margin: 12px 0 8px; font-size: 14px; line-height: 1.8; color: var(--mid); }
+.inq__guest { max-width: 640px; margin: 0 0 28px; font-size: 12px; line-height: 1.7; color: var(--muted); }
+.inq__guest a { color: var(--mid); text-decoration: underline; text-underline-offset: 3px; }
+.inq__form, .inq-done { max-width: 640px; margin-top: 28px; padding-top: 28px; border-top: 1px solid var(--text); }
+.inq__guest:not([hidden]) + .inq__form { margin-top: 0; }
+.inq__form textarea { width: 100%; padding: 12px 14px; border: 1px solid #d6d6d6; border-radius: 0; background: #fff; font: inherit; font-size: 15px; font-weight: 300; line-height: 1.7; resize: vertical; outline: none; }
+.inq__form textarea:focus { border-color: var(--text); }
+.inq__form .btn-buy { margin-top: 8px; }
+.inq-done .btn-line { margin-top: 18px; }
+.inq-hist { max-width: 860px; margin-top: 72px; }
+.inq-hist__title { margin: 0 0 14px; font-size: 18px; font-weight: 500; }
+.inq-hist__msg { margin: 0; padding: 22px 0; border-top: 1px solid var(--text); font-size: 14px; color: var(--muted); }
+.inq-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--text); }
+.inq-list > li { border-bottom: 1px solid var(--line); }
+.inq-item > summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 14px; padding: 18px 0; cursor: pointer; list-style: none; }
+.inq-item > summary::-webkit-details-marker { display: none; }
+.inq-item__st { font-size: 12px; color: #b3561b; }
+.inq-item__st.is-done { color: var(--text); }
+.inq-item__title { min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
+.inq-item > summary:hover .inq-item__title { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.inq-item__meta { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.inq-item__body { padding: 0 0 22px; font-size: 14px; line-height: 1.8; color: var(--mid); }
+.inq-item__order { margin: 0 0 8px; font-size: 12px; color: var(--muted); }
+.inq-item__label { margin: 14px 0 6px; font-size: 12px; color: var(--muted); }
+.inq-item__label small { margin-left: 6px; }
+.inq-item__text { padding: 14px 16px; background: #f6f6f4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.inq-item__text.is-answer { background: #eef3ec; color: var(--text); }
+/* 이용자 관리 › 1:1 문의 */
+.adu-tab__n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: #b3561b; color: #fff; font-size: 11px; font-weight: 500; }
+.adu-inq__form { display: grid; gap: 10px; margin-top: 14px; }
+.adu-inq__form textarea { width: 100%; padding: 10px 12px; border: 1px solid #d6d6d6; border-radius: 0; background: #fff; font: inherit; font-size: 14px; color: var(--text); resize: vertical; }
+.adu-inq__form textarea:focus { outline: none; border-color: var(--text); }

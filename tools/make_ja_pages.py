@@ -30,6 +30,7 @@ TITLES = {
     '결제 결과 — PLANT MATTER': '決済結果 — PLANT MATTER',
     '주문 조회 — PLANT MATTER': '注文照会 — PLANT MATTER',
     '공지사항 — PLANT MATTER': 'お知らせ — PLANT MATTER',
+    '1:1 문의 — PLANT MATTER': '1:1お問い合わせ — PLANT MATTER',
 }
 SKIP_DIRS = {'.git', '.github', 'ja', 'assets', 'tools', 'supabase', 'node_modules'}
 SKIP_FILES = {'404.html'}   # 없는 주소는 모두 이 한 장 (/ja/… 이면 일본어로 보임)

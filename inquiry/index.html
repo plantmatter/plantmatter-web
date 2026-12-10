@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="only light">   <!-- 브라우저 다크 모드가 사이트 색을 바꾸지 않게 (style.css 맨 위와 같이) -->
+  <script>
+    /* 휴대폰으로 접속하면 모바일 사이트로 이동 (실제 도메인에서만 동작) */
+    (function () {
+      var MOBILE_URL = 'https://m.plantmatter.kr';
+      var LIVE_HOSTS = ['plantmatter.kr', 'www.plantmatter.kr'];
+      var LANGS = ['ko', 'en', 'ja'];
+      var q = new URLSearchParams(location.search);
+      /* /ja/… 주소(일본어로 공유한 링크)로 들어오면 일본어 */
+      var saved = LANGS.indexOf(q.get('lang')) > -1 ? q.get('lang') : /^\/ja(\/|$)/.test(location.pathname) ? 'ja' : null;
+      try {
+        if (saved) localStorage.setItem('pm-lang', saved);
+        saved = localStorage.getItem('pm-lang') || saved;
+        localStorage.removeItem('pm-view');   /* 예전 'PC 버전 보기' 설정 정리 */
+      } catch (e) {}
+      /* 언어: 직접 고른 언어 → 브라우저 언어(한국어·일본어) → 영어 */
+      var nav = (navigator.language || '').toLowerCase();
+      var hasSaved = LANGS.indexOf(saved) > -1;
+      document.documentElement.lang = hasSaved ? saved : nav.indexOf('ko') === 0 ? 'ko' : nav.indexOf('ja') === 0 ? 'ja' : 'en';
+      var phone = /iPhone|iPod|Android.+Mobile|Windows Phone|Mobile.+Firefox|Opera Mini/i.test(navigator.userAgent);
+      if (phone && LIVE_HOSTS.indexOf(location.hostname) > -1) {
+        q.delete('view');
+        if (hasSaved) q.set('lang', saved);
+        var qs = q.toString();
+        location.replace(MOBILE_URL + location.pathname + (qs ? '?' + qs : '') + location.hash);
+      }
+    })();
+  </script>
+  <title>1:1 문의 — PLANT MATTER</title>
+  <meta name="description" content="PLANT MATTER 플랜트매터 — Different Plants and Matter">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="canonical" href="https://plantmatter.kr/inquiry/">
+  <link rel="alternate" hreflang="ko" href="https://plantmatter.kr/inquiry/">
+  <link rel="alternate" hreflang="en" href="https://plantmatter.kr/inquiry/">
+  <link rel="alternate" hreflang="ja" href="https://plantmatter.kr/ja/inquiry/">
+  <link rel="alternate" hreflang="x-default" href="https://plantmatter.kr/inquiry/">
+  <link rel="alternate" media="only screen and (max-width: 640px)" href="https://m.plantmatter.kr/inquiry/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="PLANT MATTER">
+  <meta property="og:title" content="1:1 문의 — PLANT MATTER">
+  <meta property="og:description" content="Different Plants and Matter">
+  <meta property="og:url" content="https://plantmatter.kr/inquiry/">
+  <meta property="og:image" content="https://plantmatter.kr/assets/img/og-logo.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:locale:alternate" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="/assets/img/favicon-48.png">
+  <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://qssrtzvipwvxcfszxomo.supabase.co" crossorigin>   <!-- 제품 목록(Supabase)을 빨리 읽도록 미리 연결 -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;0,700;0,800;1,300;1,700&family=Noto+Sans+KR:wght@300;700&family=Noto+Sans+JP:wght@300;700&display=swap">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261210j">
+</head>
+<body class="page-sub page-legal page-inquiry">
+  <!-- 상단 바 · PLANT 메뉴 (공통: assets/js/layout.js) -->
+  <script src="/assets/js/layout.js?v=20261210j"></script>
+  <script>PM_LAYOUT.top()</script>
+
+  <!-- ───────── 1:1 문의 (/inquiry/) — 하단 고객서비스 '1:1 문의하기' · 마이페이지 고객센터 '1:1 문의' (사장님 지시 2026-12-10)
+       보내기: Edge Function 'wholesale-inquiry' (kind=support) → 표 support_inquiries (supabase/web34) + 운영자에게 메일
+       회원: 로그인한 채로 보내면 아래 '내 문의 내역'에서 답변까지 · 비회원: 답변은 이메일로 · 답변은 마이페이지 › 관리자 › 이용자 관리 › 1:1 문의 — assets/js/inquiry.js ───────── -->
+  <main class="legal inq" id="main" data-inq>
+    <h1 class="legal__title" data-i18n="inqTitle" data-page-title>1:1 문의</h1>
+    <p class="inq__lead" data-i18n="inqLead">궁금하신 점을 남겨 주시면 확인한 뒤 답변드립니다.</p>
+    <p class="inq__guest" data-inq-guest hidden><span data-i18n="inqGuestNote">비회원 문의의 답변은 이메일로 보내 드립니다. 로그인하고 문의하시면 문의 내역과 답변을 이 화면에서도 보실 수 있습니다.</span> <a href="/account/?next=%2Finquiry%2F" data-i18n="login">로그인</a></p>
+
+    <form class="inq__form" data-inq-form novalidate>
+      <div class="field">
+        <label for="q-topic" data-i18n="inqTopic">문의 유형</label>
+        <div class="select"><select id="q-topic" name="topic" required>
+          <option value="" data-i18n="inqTopicPick">선택해 주세요</option>
+          <option value="order" data-i18n="inqT_order">주문 · 결제</option>
+          <option value="shipping" data-i18n="inqT_shipping">배송</option>
+          <option value="return" data-i18n="inqT_return">교환 · 반품 · 환불</option>
+          <option value="product" data-i18n="inqT_product">상품</option>
+          <option value="member" data-i18n="inqT_member">회원 · 적립금</option>
+          <option value="etc" data-i18n="inqT_etc">기타</option>
+        </select><svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></div>
+        <p class="field__err" aria-live="polite"></p>
+      </div>
+      <div class="field">
+        <label for="q-order" data-i18n="inqOrder">주문번호 (선택)</label>
+        <input id="q-order" name="orderId" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="예: PM20261210ABCDEFGHJK" data-i18n-attr="placeholder: inqOrderPh">
+        <p class="field__err" aria-live="polite"></p>
+      </div>
+      <div class="field">
+        <label for="q-title" data-i18n="inqSubject">제목</label>
+        <input id="q-title" name="title" maxlength="100" autocomplete="off" required>
+        <p class="field__err" aria-live="polite"></p>
+      </div>
+      <div class="field">
+        <label for="q-message" data-i18n="inqMessage">문의 내용</label>
+        <textarea id="q-message" name="message" rows="7" maxlength="3000" required placeholder="궁금하신 점을 자세히 적어 주세요." data-i18n-attr="placeholder: inqMessagePh"></textarea>
+        <p class="field__err" aria-live="polite"></p>
+      </div>
+      <div class="field">
+        <label for="q-name" data-i18n="inqName">이름</label>
+        <input id="q-name" name="name" maxlength="40" autocomplete="name" required>
+        <p class="field__err" aria-live="polite"></p>
+      </div>
+      <div class="field">
+        <label for="q-email" data-i18n="inqEmail">이메일 (답변을 받으실 주소)</label>
+        <input id="q-email" name="email" type="email" data-rule="email" maxlength="120" autocomplete="email" inputmode="email" required>
+        <p class="field__err" aria-live="polite"></p>
+      </div>
+      <div class="field">
+        <label for="q-phone" data-i18n="inqPhone">휴대폰 번호 (선택)</label>
+        <input id="q-phone" name="phone" data-rule="phone" data-digits maxlength="13" autocomplete="tel" inputmode="numeric">
+        <p class="field__err" aria-live="polite"></p>
+      </div>
+      <div class="ws__trap" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <div class="agree" data-agree-box>
+        <div class="agree__row">
+          <label class="check"><input type="checkbox" data-agree="privacy" required><span class="check__box" aria-hidden="true"></span><span data-i18n="wsAgree">[필수] 개인정보 수집·이용 동의</span></label>
+          <button class="agree__view" type="button" data-view-toggle aria-expanded="false" data-i18n="view">보기</button>
+          <p class="agree__text" data-i18n="inqPrivacyText" hidden></p>
+          <a class="agree__text agree__full" href="/privacy/" target="_blank" rel="noopener" data-i18n="privacyFull" hidden>개인정보처리방침 전문 보기 →</a>
+        </div>
+        <p class="agree__err" role="alert"></p>
+      </div>
+      <p class="auth__err" data-inq-err role="alert" hidden></p>
+      <button class="btn-buy" type="submit" data-inq-send data-i18n="inqSend">문의 보내기</button>
+    </form>
+
+    <div class="ws-done inq-done" data-inq-done hidden tabindex="-1">
+      <p class="ws-done__title" data-i18n="inqDoneTitle">문의가 접수되었습니다</p>
+      <p class="ws-done__text" data-inq-done-text data-i18n="inqDoneText">확인한 뒤 남겨 주신 이메일로 답변드리겠습니다.</p>
+      <button class="btn-line" type="button" data-inq-again data-i18n="inqAgain">다른 문의 남기기</button>
+    </div>
+
+    <section class="inq-hist" data-inq-history hidden aria-labelledby="inq-hist-title">
+      <h2 class="inq-hist__title" id="inq-hist-title" data-i18n="inqHistory">내 문의 내역</h2>
+      <div data-inq-list></div>
+    </section>
+  </main>
+
+  <!-- 하단 · 검색 · 언어 창 (공통: assets/js/layout.js) -->
+  <script>PM_LAYOUT.bottom()</script>
+
+  <script src="/assets/js/i18n.js?v=20261210j" defer></script>
+  <script src="/assets/js/main.js?v=20261210j" defer></script>
+  <script src="/assets/js/products.js?v=20261210j" defer></script>
+  <script src="/assets/js/shop.js?v=20261210j" defer></script>
+  <script src="/assets/js/cart.js?v=20261210j" defer></script>
+  <script src="/assets/js/form.js?v=20261210j" defer></script>
+  <script src="/assets/vendor/supabase-2.118.0.js" defer></script>
+  <script src="/assets/js/auth.js?v=20261210j" defer></script>
+  <script src="/assets/js/inquiry.js?v=20261210j" defer></script>
+</body>
+</html>
