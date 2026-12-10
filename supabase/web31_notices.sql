@@ -87,7 +87,7 @@ $ja$こんにちは、PLANT MATTERです。
 改定後の個人情報処理方針の全文は、個人情報処理方針ページ（https://plantmatter.kr/privacy/）でご確認いただけます。
 今後ともPLANT MATTERをよろしくお願いいたします。$ja$),
 ('6a1f3c2e-0b7d-4c1e-9a52-2d6f0c9e1a02', '2026-12-10', '2026-12-10 15:00:01+09',
-'이용약관 개정 안내 (2026.12.16~)',
+'이용약관 개정 안내 (2026.12.10~)',
 $ko$안녕하세요, PLANT MATTER입니다.
 PLANT MATTER 이용약관 일부가 아래와 같이 개정되어 안내드립니다.
 
@@ -98,7 +98,7 @@ PLANT MATTER 이용약관 일부가 아래와 같이 개정되어 안내드립�
 2. 적립금 사용 (제16조의2 ③ ~ ⑦) — 2026년 12월 9일 시행
 보유 적립금을 주문 · 결제 화면에서 1원 단위로 바로 사용할 수 있습니다. 사용 한도는 결제할 금액(상품 금액과 배송비의 합계)까지이며, 적립금을 사용한 주문이 결제되지 않거나 취소되면 적립금은 즉시 반환됩니다.
 
-3. 이용 정지 기간과 절차 (제7조 ③ ~ ⑤) — ③ · ④는 2026년 12월 16일 시행
+3. 이용 정지 기간과 절차 (제7조 ③ ~ ⑤) — 2026년 12월 10일 시행
 회원자격을 정지하는 경우 정지 기간은 사유의 정도에 따라 3일 또는 7일로 하며, 그 사유와 기간을 회원에게 알립니다. 정지 기간에는 웹사이트와 앱에 로그인할 수 없으나 이미 접수된 주문은 그대로 처리하며, 기간이 끝나면 자동으로 해제됩니다. 회원자격을 상실시키는 경우에는 미리 알리고 소명할 기회를 드립니다.
 
 ■ 개정 사유
@@ -106,7 +106,7 @@ PLANT MATTER 이용약관 일부가 아래와 같이 개정되어 안내드립�
 
 개정된 이용약관 전문은 이용약관 페이지(https://plantmatter.kr/terms/)에서 확인하실 수 있습니다. 궁금하신 점은 plantmatter.biz@gmail.com 으로 문의해 주세요.
 감사합니다.$ko$,
-'Revised Terms of Use (effective Dec 16, 2026)',
+'Revised Terms of Use (effective Dec 10, 2026)',
 $en$Hello, this is PLANT MATTER.
 We have revised parts of the PLANT MATTER Terms of Use as follows.
 
@@ -117,7 +117,7 @@ Orders ship within 1–3 business days after payment is confirmed (for bank tran
 2. Using points (Article 16-2 ③–⑦) — effective December 9, 2026
 Members can use their points right away at checkout, in units of 1 won, up to the amount to be paid (products plus shipping). If an order using points is not paid or is canceled, the points are returned immediately.
 
-3. Membership suspension period and procedure (Article 7 ③–⑤) — ③ and ④ effective December 16, 2026
+3. Membership suspension period and procedure (Article 7 ③–⑤) — effective December 10, 2026
 If we suspend a membership, the suspension lasts 3 or 7 days depending on the severity, and we will notify the member of the reason and period. During a suspension you cannot log in to the website or app, but orders already placed are processed as usual, and the suspension lifts automatically when the period ends. Before terminating a membership, we will notify the member and give them an opportunity to respond.
 
 ■ Reason for the revision
@@ -125,7 +125,7 @@ To set out our shipping schedule, point usage and account restriction rules more
 
 You can read the full revised Terms of Use at https://plantmatter.kr/terms/. If you have any questions, please contact us at plantmatter.biz@gmail.com.
 Thank you.$en$,
-'利用規約改定のお知らせ（2026.12.16〜）',
+'利用規約改定のお知らせ（2026.12.10〜）',
 $ja$こんにちは、PLANT MATTERです。
 PLANT MATTER利用規約の一部を以下のとおり改定いたしましたので、お知らせいたします。
 
@@ -136,7 +136,7 @@ PLANT MATTER利用規約の一部を以下のとおり改定いたしました�
 2. ポイントのご利用（第16条の2 ③〜⑦）— 2026年12月9日施行
 保有ポイントはご注文・お支払い画面で1ウォン単位ですぐにご利用いただけます。ご利用上限はお支払い金額（商品金額と送料の合計）までで、ポイントを使ったご注文が決済されなかった場合やキャンセルされた場合、ポイントは直ちに返還されます。
 
-3. 利用停止の期間と手続き（第7条③〜⑤）— ③・④は2026年12月16日施行
+3. 利用停止の期間と手続き（第7条③〜⑤）— 2026年12月10日施行
 会員資格を停止する場合、停止期間は事由の程度に応じて3日または7日とし、その事由と期間を会員にお知らせします。停止期間中はウェブサイトとアプリにログインできませんが、すでに受け付けたご注文はそのまま処理し、期間が終わると自動的に解除されます。会員資格を喪失させる場合は、事前にお知らせし、弁明の機会を設けます。
 
 ■ 改定理由
