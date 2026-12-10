@@ -63,11 +63,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://qssrtzvipwvxcfszxomo.supabase.co" crossorigin>   <!-- 제품 목록(Supabase)을 빨리 읽도록 미리 연결 -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;0,700;0,800;1,300;1,700&family=Noto+Sans+KR:wght@300;700&family=Noto+Sans+JP:wght@300;700&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261210h">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261210i">
 </head>
 <body class="page-sub page-adm">
   <!-- 상단 바 · PLANT 메뉴 (공통: assets/js/layout.js) -->
-  <script src="/assets/js/layout.js?v=20261210h"></script>
+  <script src="/assets/js/layout.js?v=20261210i"></script>
   <script>PM_LAYOUT.top()</script>
 
   <!-- ───────── 관리자 페이지 — assets/js/admin.js (관리자 명단 public.app_admins 의 계정만) ───────── -->
@@ -75,37 +75,50 @@
     <!-- 제목 + 탭 한 줄 (PLANT · MATTER 목록과 같음 — 탭을 바꾸면 옆으로 넘어가는 효과 · admin.js) -->
     <div class="list__top">
       <div class="list__head">
-        <h1 class="list__title" data-adm-title>PLANTS</h1>
+        <h1 class="list__title" data-adm-title>PLANT</h1>
       </div>
       <div class="list__bar" data-adm-bar hidden>
         <nav class="pills" aria-label="ADMIN">
-          <a class="pill is-active" href="/admin/" data-adm-tab="plants" aria-current="page">PLANTS</a>
-          <a class="pill" href="/admin/?t=products" data-adm-tab="products">PRODUCTS</a>
-          <a class="pill" href="/admin/?t=orders" data-adm-tab="orders">ORDERS</a>
-          <a class="pill" href="/admin/?t=events" data-adm-tab="events">EVENTS</a>
-          <a class="pill" href="/admin/?t=b2b" data-adm-tab="b2b">B2B</a>
+          <!-- 사이트 상단 메뉴와 같은 이름 (사장님 지시 2026-12-10) · 주문은 마이페이지 › 관리자 › 주문 관리 -->
+          <a class="pill is-active" href="/admin/" data-adm-tab="plant" aria-current="page">PLANT</a>
+          <a class="pill" href="/admin/?t=product" data-adm-tab="product">PRODUCT</a>
           <a class="pill" href="/admin/?t=collab" data-adm-tab="collab">COLLAB</a>
+          <a class="pill" href="/admin/?t=matter" data-adm-tab="matter">MATTER</a>
+          <a class="pill" href="/admin/?t=contact" data-adm-tab="contact">CONTACT</a>
+          <a class="pill" href="/admin/?t=notice" data-adm-tab="notice">NOTICE</a>
         </nav>
       </div>
     </div>
     <div class="adm__state" data-adm-state><p>불러오는 중…</p></div>
     <div data-adm-app hidden>
-      <section data-adm-panel="plants products">
-        <div class="adm__tools"><p class="list__count" data-adm-count></p><button class="btn-buy adm__new" type="button" data-adm-new="plant">+ 새 식물</button><button class="btn-buy adm__new" type="button" data-adm-new="product" hidden>+ 새 제품</button></div>
-        <p class="adm__note">가격 · 재고 · 상태를 고치고 그 줄의 [저장]을 누르면 사이트에 바로 반영됩니다. 재고를 0 으로 두면 SOLD OUT, 비우면 수량을 관리하지 않습니다. 숨김은 사이트에 보이지 않습니다.</p>
-        <div data-adm-products></div>
-      </section>
-      <section data-adm-panel="orders" hidden>
-        <p class="adm__note">결제가 끝난 주문입니다 (결제창에서 그만둔 주문은 보이지 않음). 주문을 보면 [결제 확인]을 눌러 주세요 — 그 전에는 고객이 마이페이지에서 바로 취소(자동 환불)할 수 있고, 누른 뒤에는 취소 요청만 들어와 여기서 수락(자동 환불)하거나 거부합니다. 보낸 뒤 [발송 완료]를 눌러 표시해 두세요 (배송 중부터는 취소할 수 없음). 입금이 끝난 가상계좌 주문의 환불은 KG이니시스 가맹점관리자에서 합니다.</p>
-        <div data-adm-orders></div>
-      </section>
-      <section data-adm-panel="events" hidden>
+      <!-- 하위 카테고리 (PLANT · PRODUCT · COLLAB · MATTER 탭 맨 위) — 추가 · 이름 · 메뉴 사진 · 순서 · 삭제 (admin.js renderCats · 표 site_categories) -->
+      <section data-adm-panel="plant product collab matter"><details class="adm-more adm-cats" data-adm-cats></details></section>
+      <section data-adm-panel="matter" hidden>
+        <h2 class="adm-h">행사</h2>
         <div class="adm__tools"><p class="list__count" data-adm-ev-count></p><button class="btn-buy adm__new" type="button" data-adm-ev-new>+ 새 행사</button></div>
         <p class="adm__note">MATTER 페이지의 행사 소식입니다. 앱의 MATTER 행사와 같은 목록이라 여기서 올리면 앱에도 나옵니다. 예정 · 진행 중 · 종료는 날짜로 자동으로 나뉩니다.</p>
         <div data-adm-events></div>
       </section>
-      <section data-adm-panel="b2b" hidden><div data-adm-b2b></div></section>
-      <section data-adm-panel="collab" hidden><div data-adm-collab></div></section>
+      <section data-adm-panel="plant product collab matter">
+        <h2 class="adm-h" data-adm-prod-h hidden>MATTER 제품</h2>
+        <div class="adm__tools"><p class="list__count" data-adm-count></p><button class="btn-buy adm__new" type="button" data-adm-new>+ 새 식물</button></div>
+        <p class="adm__note">가격 · 재고 · 상태를 고치고 그 줄의 [저장]을 누르면 사이트에 바로 반영됩니다. 재고를 0 으로 두면 SOLD OUT, 비우면 수량을 관리하지 않습니다. 숨김은 사이트에 보이지 않습니다.</p>
+        <div data-adm-products></div>
+      </section>
+      <section data-adm-panel="notice" hidden>
+        <div class="adm__tools"><p class="list__count" data-adm-nt-count></p><button class="btn-buy adm__new" type="button" data-adm-nt-new>+ 새 공지</button></div>
+        <p class="adm__note">하단 '법적 고지 › 공지사항'(/notice/)에 나오는 공지입니다. 게시일 최근 순으로 보이고, '공개'를 끄면 사이트에서 숨겨집니다. 이용약관 · 개인정보처리방침을 바꿀 때는 적용일 7일 전(이용자에게 불리하면 30일 전)부터 여기에 공지해 주세요.</p>
+        <div data-adm-notices></div>
+      </section>
+      <!-- CONTACT: 사이트 CONTACT 페이지의 두 양식 (도매 문의 · 협업 제안) -->
+      <section data-adm-panel="contact" hidden>
+        <div class="adm-sub" role="tablist" aria-label="CONTACT">
+          <button class="pill is-active" type="button" role="tab" data-adm-sub="b2b" aria-selected="true">도매 문의</button>
+          <button class="pill" type="button" role="tab" data-adm-sub="collab" aria-selected="false">협업 제안</button>
+        </div>
+        <div data-adm-subsec="b2b"><div data-adm-b2b></div></div>
+        <div data-adm-subsec="collab" hidden><div data-adm-collab></div></div>
+      </section>
     </div>
   </main>
 
@@ -240,17 +253,45 @@
     </section>
   </div>
 
+  <!-- 공지 편집 · 새 공지 (공지사항 /notice/ — 표 site_notices · supabase/web31_notices.sql · assets/js/admin.js) -->
+  <div class="drawer adm-editor" data-adm-nt-editor aria-hidden="true">
+    <div class="drawer__dim" data-adm-nt-close></div>
+    <section class="drawer__panel adm-editor__panel" role="dialog" aria-modal="true" aria-labelledby="adm-nt-title">
+      <header class="drawer__head">
+        <h2 id="adm-nt-title" data-adm-nt-title>공지 편집</h2>
+        <button class="icon-btn drawer__close" type="button" data-adm-nt-close aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+      </header>
+      <form class="adm-editor__body" data-adm-nt-form novalidate>
+        <div class="field"><label for="n-title">제목 (예: 이용약관 개정 안내 (2027.01.01~))</label><input id="n-title" name="title" maxlength="120" autocomplete="off"></div>
+        <div class="field"><label for="n-date">게시일 (목록에 보이는 날짜 · 최근 날짜가 위로)</label><input id="n-date" name="posted_on" type="date"></div>
+        <label class="check"><input type="checkbox" name="visible"><span class="check__box" aria-hidden="true"></span><span>공개 (끄면 사이트에서 숨김)</span></label>
+        <div class="field"><label for="n-body">본문 (빈 줄로 문단을 나눔 · '■'로 시작하는 줄은 소제목 · https:// 주소와 이메일은 자동으로 링크)</label><textarea id="n-body" name="body" rows="14" maxlength="10000"></textarea></div>
+        <details class="adm-more">
+          <summary>English · 日本語 (선택 — 비우면 한국어로 보임)</summary>
+          <p class="field__hint">한국어를 고치면 영어 · 일본어도 같이 고쳐 주세요. 비워 두면 영어 · 일본어로 볼 때도 한국어가 보입니다.</p>
+          <div class="field"><label for="n-title-en">제목 (English)</label><input id="n-title-en" name="title_en" maxlength="160" autocomplete="off"></div>
+          <div class="field"><label for="n-body-en">본문 (English)</label><textarea id="n-body-en" name="body_en" rows="8" maxlength="12000"></textarea></div>
+          <div class="field"><label for="n-title-ja">제목 (日本語)</label><input id="n-title-ja" name="title_ja" maxlength="160" autocomplete="off"></div>
+          <div class="field"><label for="n-body-ja">본문 (日本語)</label><textarea id="n-body-ja" name="body_ja" rows="8" maxlength="12000"></textarea></div>
+        </details>
+        <p class="auth__err" data-adm-nt-err role="alert" hidden></p>
+        <button class="btn-buy" type="submit" data-adm-nt-save>저장</button>
+        <button class="adm-editor__del" type="button" data-adm-nt-delete hidden>공지 삭제</button>
+      </form>
+    </section>
+  </div>
+
   <!-- 하단 · 검색 · 언어 창 (공통: assets/js/layout.js) -->
   <script>PM_LAYOUT.bottom()</script>
 
-  <script src="/assets/js/i18n.js?v=20261210h" defer></script>
-  <script src="/assets/js/main.js?v=20261210h" defer></script>
-  <script src="/assets/js/products.js?v=20261210h" defer></script>
-  <script src="/assets/js/shop.js?v=20261210h" defer></script>
-  <script src="/assets/js/cart.js?v=20261210h" defer></script>
+  <script src="/assets/js/i18n.js?v=20261210i" defer></script>
+  <script src="/assets/js/main.js?v=20261210i" defer></script>
+  <script src="/assets/js/products.js?v=20261210i" defer></script>
+  <script src="/assets/js/shop.js?v=20261210i" defer></script>
+  <script src="/assets/js/cart.js?v=20261210i" defer></script>
   <script src="/assets/vendor/supabase-2.118.0.js" defer></script>
-  <script src="/assets/js/auth.js?v=20261210h" defer></script>
-  <script src="/assets/js/events.js?v=20261210h" defer></script>
-  <script src="/assets/js/admin.js?v=20261210h" defer></script>
+  <script src="/assets/js/auth.js?v=20261210i" defer></script>
+  <script src="/assets/js/events.js?v=20261210i" defer></script>
+  <script src="/assets/js/admin.js?v=20261210i" defer></script>
 </body>
 </html>

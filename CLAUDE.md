@@ -74,7 +74,14 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 
 ## 관리자 메뉴 (사장님 지시 2026-12)
 
-- 마이페이지 왼쪽 메뉴 맨 아래 '관리자' 묶음 (관리자 계정만 · account.js `showAdminLink`): **이용자 관리** = 마이페이지 `#users` 칸 (assets/js/admin-users.js) · **페이지 관리** = /admin/ (PLANTS · PRODUCTS · ORDERS · EVENTS · B2B · COLLAB)
+- 마이페이지 왼쪽 메뉴 맨 아래 '관리자' 묶음 (관리자 계정만 · account.js `showAdminLink`): **이용자 관리** = 마이페이지 `#users` 칸 (assets/js/admin-users.js) · **주문 관리** = `#sales` 칸 (assets/js/admin-orders.js) · **페이지 관리** = /admin/
+- 페이지 관리(/admin/) 탭 = 사이트 상단 메뉴 이름 그대로 (사장님 지시 2026-12-10): **PLANT · PRODUCT · COLLAB · MATTER · CONTACT · NOTICE**
+  PLANT · PRODUCT · COLLAB · MATTER 맨 위 '하위 카테고리' = 추가 · 이름 · 메뉴 사진(3:4) · 순서 · 삭제 (상품이 들어 있으면 삭제 불가) — 표 `site_categories` (supabase/web32)
+  사이트는 layout.js 기본 목록 → 저장해 둔 목록(`pm-cats`) → products.js 가 DB 를 읽어 바뀌면 `PM_SET_CATEGORIES` 로 메뉴 · 분류 탭을 다시 그림 (layout.js 기본 목록도 가끔 DB 와 맞춰 둘 것)
+  그 아래 그 메뉴의 상품 (PLANT = category · PRODUCT = line · COLLAB = collab · MATTER = matter + 행사) · CONTACT = 도매 문의 · 협업 제안 · NOTICE = 공지사항 · 예전 주소 ?t=orders → 주문 관리
+- **주문 관리** (사장님 지시 2026-12-10): 기간(7 · 30 · 90일) · 테스트 결제 포함 → 한눈에(오늘 주문 · 기간 매출 · 발송 대기 · 취소 요청) · 주문(상태별 칸 · 찾기 · 결제 확인 · 발송 · 취소 처리 — 예전 ORDERS 그대로)
+  · 제품 통계(많이 본 제품 · 구매율 높은 제품 · 많이 팔린 제품 + 표: 조회 · 본 사람 · 주문 · 판매 수량 · 매출 · 구매율) · 매출(14일 막대) — supabase/web33 `admin_sales_stats`
+  조회 = 방문 기록의 상품 페이지 (/product/?id=…) · 구매율 = 그 상품이 든 주문 ÷ 그 상품을 본 사람 · 매출 = 결제 완료 · 배송 중 · 배송 완료의 실제 결제 금액
 - 이용자 관리: 한눈에(방문자 · 페이지뷰 · 회원 수) · 가입자(찾기 · 적립금 지급/차감 · 내역 · 이용 제한) · 방문 통계(14일 막대 · 많이 본 페이지 · 유입 경로) — supabase/web28_admin_users.sql · web29_member_suspend.sql
 - 이용 제한 (사장님 지시 2026-12) = **3일 이용 정지 · 7일 이용 정지 · 탈퇴 처리** 중 선택 + 사유 · 관리자 계정은 불가 · 기록(admin_actions) 1년
   - 이용 정지: `admin_suspend_member` → auth.users.banned_until (웹 · 앱 로그인 불가, 기간이 끝나면 자동 해제) + 열린 로그인 끊기 · [정지 풀기] `admin_unsuspend_member` · 주문 · 적립금은 그대로

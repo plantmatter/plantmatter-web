@@ -1322,3 +1322,61 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .adm-nt__meta { font-size: 12px; color: var(--muted); }
 .adm-nt__title { font-size: 15px; overflow-wrap: anywhere; }
 .adm-nt.is-off .adm-nt__title { color: var(--muted); }
+
+/* 관리자 › 하위 카테고리 (PLANT · PRODUCT · COLLAB · MATTER 탭 맨 위 · 사장님 지시 2026-12-10) · 칸 제목 · CONTACT 안의 작은 탭 */
+.adm-cats { margin: 0 0 28px; }
+.adm-cats > summary { font-size: 13px; color: var(--text); }
+.adm-cats__sum { margin-left: 10px; font-size: 12px; color: var(--muted); }
+.adm-cats__hint { margin: 0 0 12px; }
+.adm-cats__list { margin: 0 0 14px; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.adm-cat { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.adm-cat__img { display: grid; place-items: center; width: 48px; aspect-ratio: 3 / 4; overflow: hidden; background: #f4f4f2; font-size: 10px; color: var(--muted); text-align: center; }
+.adm-cat__img img { width: 100%; height: 100%; object-fit: cover; }
+.adm-cat__text { display: grid; gap: 3px; min-width: 0; }
+.adm-cat__text b { font-size: 14px; font-weight: 500; }
+.adm-cat__text small { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.adm-cat__text small a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.adm-cat__btns { display: flex; align-items: center; gap: 8px; }
+.adm-cat__btns .btn-line { height: 40px; padding: 0 16px; font-size: 13px; }
+.adm-cat__del { color: #b3261e; }
+.adm-cat.is-edit { display: block; padding: 18px 0 20px; }
+.adm-cat__form { max-width: 560px; }
+.adm-cat__pic { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 6px 16px; align-items: center; margin-bottom: 18px; }
+.adm-cat__pic .adm-cat__img { width: 72px; grid-row: span 2; }
+.adm-cat__picbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.adm-cat__picbtns .btn-line { height: 40px; padding: 0 16px; font-size: 13px; cursor: pointer; }
+.adm-cat__pic .field__hint { margin: 0; }
+.adm-cat__formbtns { display: flex; gap: 8px; }
+.adm-cat__formbtns .btn-buy, .adm-cat__formbtns .btn-line { width: auto; height: 44px; padding: 0 24px; font-size: 13px; }
+.adm-cats__add { height: 40px; padding: 0 18px; font-size: 13px; }
+.adm-h { margin: 0 0 12px; font-size: 15px; font-weight: 500; }
+[data-adm-panel] + [data-adm-panel] .adm-h { margin-top: 8px; }
+section[data-adm-panel="plant product collab matter"] .adm-h[data-adm-prod-h] { margin-top: 48px; }
+.adm-sub { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 24px; }
+.adm-sub .pill { height: 36px; padding: 0 18px; font-size: 12px; cursor: pointer; }
+
+/* 마이페이지 › 관리자 › 주문 관리 (admin-orders.js · 사장님 지시 2026-12-10) — 이용자 관리(.adu)와 같은 모양 */
+.ado-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: -6px 0 16px; }
+.ado-days { width: 150px; }
+.ado-days select { height: 38px; padding: 0 30px 0 12px; font-size: 13px; }
+.ado-test { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mid); cursor: pointer; }
+.adu-sum > div.is-alert { background: #fbf1e6; }
+.adu-sum > div.is-alert dd { color: #b3561b; }
+.ado-filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.ado-chip { height: 34px; padding: 0 14px; border: 1px solid #dcdcd8; border-radius: 999px; background: #fff; color: var(--mid); font: inherit; font-size: 12px; cursor: pointer; }
+.ado-chip b { margin-left: 4px; font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
+.ado-chip.is-active { border-color: var(--text); background: var(--text); color: #fff; }
+.ado-chip.is-active b { color: #fff; }
+.ado-chip.is-alert:not(.is-active) { border-color: #e7c3a0; color: #b3561b; }
+.ado-cap { margin: 0 0 18px; font-size: 11px; line-height: 1.6; color: var(--muted); }
+.ado-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-bottom: 32px; }
+.ado-three a, .ado-table a { color: inherit; }
+.ado-three a:hover, .ado-table a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ado-tablewrap { overflow-x: auto; }
+.ado-table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.ado-table th, .ado-table td { padding: 9px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.ado-table th:first-child, .ado-table td:first-child { text-align: left; white-space: normal; }
+.ado-table thead th { border-bottom-color: var(--text); font-weight: 500; color: var(--mid); }
+.ado-table th button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.ado-table th button.is-on { color: var(--text); }
+.ado [data-adm-orders] .adm-cards { margin-top: 4px; }

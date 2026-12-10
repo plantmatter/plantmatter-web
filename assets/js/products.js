@@ -223,11 +223,19 @@ window.PM_PRODUCTS = [
     if (r.description) p.desc = r.description;
     return p;
   };
-  var load = window.fetch
-    ? fetch(URL, { headers: { apikey: KEY } }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
-    : Promise.resolve(null);
-  var timeout = new Promise(function (res) { setTimeout(function () { res(null); }, 4000); });
-  window.PM_PRODUCTS_READY = Promise.race([load, timeout]).then(function (rows) {
+  var get = function (url) {
+    return window.fetch
+      ? fetch(url, { headers: { apikey: KEY } }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+      : Promise.resolve(null);
+  };
+  /* 하위 카테고리 (site_categories · supabase/web32) 도 함께 읽어 메뉴 · 분류 탭을 맞춤 (layout.js PM_SET_CATEGORIES) */
+  var CATS_URL = 'https://qssrtzvipwvxcfszxomo.supabase.co/rest/v1/site_categories?select=kind,id,name,img,match,sort&order=sort.asc,id.asc';
+  var load = Promise.all([get(URL), get(CATS_URL)]);
+  var timeout = new Promise(function (res) { setTimeout(function () { res([null, null]); }, 4000); });
+  window.PM_PRODUCTS_READY = Promise.race([load, timeout]).then(function (got) {
+    var rows = got[0];
+    var cats = got[1];
+    if (Array.isArray(cats) && cats.length && window.PM_SET_CATEGORIES) window.PM_SET_CATEGORIES(cats);
     if (Array.isArray(rows) && rows.length) window.PM_PRODUCTS = rows.map(fromRow);
     return window.PM_PRODUCTS;
   });

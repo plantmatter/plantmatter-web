@@ -1,0 +1,507 @@
+/* PLANT MATTER — 마이페이지 › 관리자 › 주문 관리 (관리자 계정만 · 사장님 지시 2026-12-10)
+   관리자 페이지(/admin/)에 있던 주문 목록을 여기로 옮기고, 이용자 관리처럼 한눈에 보는 숫자 · 통계를 더함
+   PC(plantmatter-web)와 모바일(plantmatter-mobile) 저장소에 같은 파일이 있으니 둘 다 고쳐 주세요.
+   ▸ 위: 기간(최근 7 · 30 · 90일) · 테스트 결제 포함 여부 → 한눈에 (오늘 주문 · 기간 매출 · 발송 대기 · 취소 요청 · 입금 대기)
+   ▸ 주문: 상태별 칸(전체 · 입금 대기 · 결제 완료 · 취소 요청 · 배송 중 · 배송 완료 · 취소) + 찾기(주문번호 · 이름 · 휴대폰 · 이메일 · 상품)
+     카드마다 결제 확인 · 발송 처리(송장) · 배송 완료 · 취소 요청 수락/거부 · 관리자 주문 취소 (예전 관리자 페이지 ORDERS 와 같음)
+   ▸ 제품 통계: 많이 본 제품 · 구매율 높은 제품 · 많이 팔린 제품(매출) + 전체 표 (머리를 누르면 그 순서로)
+     조회 = 상품 페이지 방문 기록(같은 사람이 30분 안에 다시 본 것은 한 번 · 관리자 기기 · 로봇 제외) · 구매율 = 주문 수 ÷ 그 상품을 본 사람 수
+   ▸ 매출: 최근 14일 매출 막대 (마우스를 올리면 주문 수) + 표
+   DB: supabase/web33_sales_stats.sql (admin_sales_stats — 관리자인지 서버가 다시 확인) · 주문 처리는 결제 서버 shop-payment */
+(() => {
+  const box = document.querySelector('[data-adm-sales]');
+  if (!box) return;
+  const body = box.querySelector('[data-ado-body]');
+  const PM = window.PM;
+  const A = window.PM_AUTH;
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const won = (n) => `₩ ${Number(n || 0).toLocaleString('ko-KR')}`;
+  const num = (n) => Number(n || 0).toLocaleString('ko-KR');
+  const when = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
+  const phoneFmt = (p) => (p && p.length === 11 ? `${p.slice(0, 3)}-${p.slice(3, 7)}-${p.slice(7)}` : p || '');
+  const db = () => (A && A.client ? A.client() : null);
+  const errText = (err) => (err && (err.message || err.error_description)) || String(err || '');
+
+  let isAdmin = null;
+  let started = false;
+  let tab = 'orders';
+  let days = 30;
+  let withTest = false;
+  let stats = null;
+  let orders = null;       // 불러온 주문 (최근 500건)
+  let filter = 'all';      // 상태 칸
+  let query = '';
+  let sortKey = 'views';   // 제품 표 순서
+  try { withTest = localStorage.getItem('pm-ado-test') === '1'; } catch (e) { /* 없음 */ }
+
+  /* ---------- 틀 ---------- */
+  const shell = () => {
+    body.innerHTML = `
+      <div class="ado-opts">
+        <span class="select ado-days"><select data-ado-days aria-label="기간"><option value="7">최근 7일</option><option value="30">최근 30일</option><option value="90">최근 90일</option></select><svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></span>
+        <label class="ado-test"><input type="checkbox" data-ado-test> 테스트 결제 포함</label>
+      </div>
+      <dl class="adu-sum" data-ado-sum><div><dt>오늘 주문</dt><dd>…</dd></div></dl>
+      <div class="adu-tabs" role="tablist">
+        <button class="pill" type="button" role="tab" data-ado-tab="orders">주문</button>
+        <button class="pill" type="button" role="tab" data-ado-tab="products">제품 통계</button>
+        <button class="pill" type="button" role="tab" data-ado-tab="sales">매출</button>
+      </div>
+      <section data-ado-sec="orders">
+        <div class="ado-filter" data-ado-filter role="group" aria-label="주문 상태"></div>
+        <form class="adu-search" data-ado-search role="search">
+          <input name="q" type="search" maxlength="60" autocomplete="off" placeholder="주문번호 · 주문자 · 받는 분 · 휴대폰 · 이메일 · 상품 이름" aria-label="주문 찾기">
+          <button class="btn-line" type="submit">찾기</button>
+        </form>
+        <div data-adm-orders><p class="adu__msg">불러오는 중…</p></div>
+      </section>
+      <section data-ado-sec="products" hidden><div data-ado-products><p class="adu__msg">불러오는 중…</p></div></section>
+      <section data-ado-sec="sales" hidden><div data-ado-sales><p class="adu__msg">불러오는 중…</p></div></section>`;
+    ordersEl = body.querySelector('[data-adm-orders]');
+    body.querySelector('[data-ado-days]').value = String(days);
+    body.querySelector('[data-ado-test]').checked = withTest;
+    setTab(tab);
+  };
+  const setTab = (t) => {
+    tab = t;
+    body.querySelectorAll('[data-ado-tab]').forEach((b) => {
+      const on = b.dataset.adoTab === t;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    body.querySelectorAll('[data-ado-sec]').forEach((s) => { s.hidden = s.dataset.adoSec !== t; });
+  };
+
+  /* ---------- 한눈에 ---------- */
+  const renderSum = () => {
+    const el = body.querySelector('[data-ado-sum]');
+    if (!el) return;
+    if (!stats) { el.innerHTML = '<div><dt>주문 통계</dt><dd>—</dd></div>'; return; }
+    const s = stats.sum || {};
+    el.innerHTML = `
+      <div><dt>오늘 주문</dt><dd>${num(s.today_orders)}건<small>${esc(won(s.today_sales))}</small></dd></div>
+      <div><dt>최근 ${num(stats.days)}일 매출</dt><dd>${esc(won(s.period_sales))}<small>${num(s.period_orders)}건 · 회원 ${num(s.period_members)}건${s.period_canceled ? ` · 취소 ${num(s.period_canceled)}건` : ''}</small></dd></div>
+      <div class="${s.to_ship ? 'is-alert' : ''}"><dt>발송 대기</dt><dd>${num(s.to_ship)}건<small>${s.to_confirm ? `결제 확인 전 ${num(s.to_confirm)}건` : '결제 완료 · 발송 전'}</small></dd></div>
+      <div class="${s.cancel_requests ? 'is-alert' : ''}"><dt>취소 요청</dt><dd>${num(s.cancel_requests)}건<small>입금 대기 ${num(s.waiting)}건</small></dd></div>`;
+  };
+
+  /* ---------- 주문: 상태 칸 · 찾기 ---------- */
+  const FILTERS = [
+    ['all', '전체', () => true],
+    ['waiting', '입금 대기', (o) => o.status === 'waiting'],
+    ['paid', '결제 완료', (o) => o.status === 'paid' && !o.cancel_requested_at],
+    ['cancelreq', '취소 요청', (o) => o.status === 'paid' && !!o.cancel_requested_at],
+    ['shipped', '배송 중', (o) => o.status === 'shipped'],
+    ['delivered', '배송 완료', (o) => o.status === 'delivered'],
+    ['canceled', '취소', (o) => o.status === 'canceled'],
+  ];
+  const visible = () => (orders || []).filter((o) => withTest || !o.test);
+  const matches = (o, q) => {
+    if (!q) return true;
+    const b = o.buyer || {};
+    const s = o.ship || {};
+    const hay = [o.id, o.order_name, b.name, b.email, b.phone, s.name, s.phone, ...(o.items || []).map((i) => i.name)].join(' ').toLowerCase();
+    const digits = q.replace(/\D/g, '');
+    return hay.includes(q.toLowerCase()) || (digits.length >= 4 && [b.phone, s.phone].some((p) => String(p || '').includes(digits)));
+  };
+  const shownOrders = () => {
+    const f = (FILTERS.find((x) => x[0] === filter) || FILTERS[0])[2];
+    return visible().filter((o) => f(o) && matches(o, query));
+  };
+  const renderFilter = () => {
+    const el = body.querySelector('[data-ado-filter]');
+    if (!el) return;
+    const list = visible();
+    el.innerHTML = FILTERS.map(([k, label, f]) => {
+      const n = list.filter(f).length;
+      return `<button class="ado-chip${k === filter ? ' is-active' : ''}${k === 'cancelreq' && n ? ' is-alert' : ''}" type="button" data-ado-filter-k="${k}" aria-pressed="${k === filter}">${esc(label)} <b>${num(n)}</b></button>`;
+    }).join('');
+  };
+
+  /* ---------- 주문 (shop_orders — 결제 서버 'shop-payment' 가 저장) ----------
+     취소 (네이버 주문처럼 · supabase/web22): '결제 확인'(발주 확인)을 누르기 전에는 고객이 마이페이지에서 바로 취소할 수 있고,
+     누른 뒤에는 고객이 '취소 요청'만 보냄 → 여기서 수락(결제 서버가 이니시스 결제 취소 · 재고 되돌림) 또는 거부(그대로 발송)
+     취소 요청이 걸린 주문은 발송 처리하지 않음 (수락 · 거부 먼저) · 배송 중 · 배송 완료는 취소할 수 없음
+     발송 처리 (supabase/web23): 택배사 · 송장번호를 넣으면 결제 서버(action=ship)가 배송 중으로 바꾸고 고객에게 발송 안내 메일
+     고객 메일 기록(mail_log): 주문 완료 · 입금 안내 · 입금 확인 · 발송 안내 · 취소 안내 — 실패하면 빨간 글씨로 이유 */
+  let ordersEl = null;   // shell() 이 만든 뒤 채움
+  const MAIL_KIND = { paid: '주문 완료', waiting: '입금 안내', deposit: '입금 확인', shipped: '발송 안내', canceled: '취소 안내' };
+  const COURIER_KEY = 'pm-adm-courier';   // 마지막으로 고른 택배사 (다음 발송 때 미리 골라 둠)
+  const mailLogHtml = (log) => {
+    if (!log || typeof log !== 'object') return '';
+    const sent = Object.keys(MAIL_KIND).filter((k) => log[k] && !log[`${k}_error`]).map((k) => MAIL_KIND[k]);
+    const bad = Object.keys(MAIL_KIND).filter((k) => log[`${k}_error`]).map((k) => `<span class="adm-card__warn">${esc(MAIL_KIND[k])} 실패 — ${esc(log[`${k}_error`])}</span>`);
+    if (!sent.length && !bad.length) return '';
+    return `<div><dt>고객 메일</dt><dd class="adm-card__msg">${sent.length ? esc(sent.join(' · ')) : ''}${sent.length && bad.length ? '\n' : ''}${bad.join('\n')}</dd></div>`;
+  };
+  const trackingHtml = (o) => {
+    if (!o.courier && !o.tracking_no) return '';
+    const S = window.PM_SHOP;
+    const url = S.trackUrl(o.courier, o.tracking_no);
+    return `<div><dt>배송</dt><dd>${esc(S.courierName(o.courier, 'ko') || o.courier || '')}${o.tracking_no ? ` ${esc(o.tracking_no)}` : ''}${url ? ` · <a href="${esc(url)}" target="_blank" rel="noopener">배송 조회</a>` : ''}${o.shipped_at ? ` <span class="adm-card__sub">(${esc(when(o.shipped_at))} 발송)</span>` : ''}</dd></div>`;
+  };
+  /* 발송 처리 · 송장 수정 칸 (카드 안에서 열림) */
+  const shipFormHtml = (o, edit) => {
+    const S = window.PM_SHOP;
+    let last = '';
+    try { last = localStorage.getItem(COURIER_KEY) || ''; } catch (e) { /* 없음 */ }
+    const cur = o.courier || (S.COURIERS[last] ? last : 'cj');
+    return `<form class="adm-ship" data-ship-form data-edit="${edit ? '1' : ''}" hidden novalidate>
+      <label class="adm-row__field"><span>택배사</span><span class="select"><select name="courier">${Object.entries(S.COURIERS).map(([k, c]) => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(c.ko)}</option>`).join('')}</select><svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></span></label>
+      <label class="adm-row__field"><span>송장번호</span><input name="trackingNo" value="${esc(o.tracking_no || '')}" inputmode="numeric" autocomplete="off" maxlength="40" placeholder="숫자만 (직접 배송은 비워도 됨)"></label>
+      ${edit ? '<label class="adm-ship__check"><input type="checkbox" name="notify" checked> 바뀐 송장을 고객에게 메일로 다시 알림</label>' : '<p class="adm-ship__note">저장하면 배송 중으로 바뀌고, 고객에게 택배사 · 송장번호 · 배송 조회 링크가 담긴 메일이 갑니다.</p>'}
+      <p class="adm-ship__err" data-ship-err hidden></p>
+      <div class="adm-ship__btns"><button class="btn-line" type="submit">${edit ? '송장 저장' : '발송 완료 · 고객에게 알림'}</button><button class="btn-line" type="button" data-ship-close>닫기</button></div>
+    </form>`;
+  };
+  /* 관리자 주문 취소 칸 (사장님 지시 2026-12 · 결제 서버 action=admin_cancel) — 발송 전 주문만 · 사유는 고객 취소 메일에 들어감 */
+  const ADMCX = { soldout: '품절 · 재고 부족', customer: '고객 요청 (전화 · 메일 등)', payment: '결제 · 입금 문제', other: '기타' };
+  const adminCancelHtml = (o, vaPaid) => `<form class="adm-ship adm-cx" data-admcx-form hidden novalidate>
+      <label class="adm-row__field"><span>취소 사유</span><span class="select"><select name="reason"><option value="">선택해 주세요</option>${Object.entries(ADMCX).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select><svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></span></label>
+      <label class="adm-row__field"><span>덧붙일 말 (선택 · 고객 메일에 들어감)</span><input name="note" maxlength="200" autocomplete="off" placeholder="예: 촬영 개체가 상해 판매할 수 없게 되었습니다"></label>
+      <p class="adm-ship__note">${o.status === 'waiting' ? '입금 전 주문이라 발급된 입금 계좌가 닫히고 바로 취소됩니다.' : vaPaid ? '가상계좌로 입금된 주문 — 자동 환불이 되지 않습니다. 고객에게 환불 계좌를 받아 이니시스 가맹점관리자에서 환불해 주세요.' : Number(o.amount) > 0 ? '결제가 취소되어 전액 환불됩니다.' : '적립금으로만 결제한 주문이라 적립금만 돌려줍니다.'} 재고 · 사용한 적립금은 되돌아가고, 고객에게 취소 메일이 갑니다. 되돌릴 수 없습니다.</p>
+      <p class="adm-ship__err" data-admcx-err hidden></p>
+      <div class="adm-ship__btns"><button class="btn-line adm-cx__go" type="submit" data-label="주문 취소하기">주문 취소하기</button><button class="btn-line" type="button" data-admcx-close>닫기</button></div>
+    </form>`;
+  const ORDER_STATUS = { paid: '결제 완료', waiting: '입금 대기', shipped: '배송 중', delivered: '배송 완료', canceled: '취소' };   // 배송 완료(delivered): supabase/web19
+  const loadOrders = async () => {
+    if (!orders) ordersEl.innerHTML = '<p class="adm__empty">불러오는 중…</p>';
+    const { data, error } = await db().from('shop_orders').select('*').in('status', Object.keys(ORDER_STATUS)).order('created_at', { ascending: false }).limit(500);
+    if (error) { ordersEl.innerHTML = `<p class="adm__err">불러오지 못했습니다. ${esc(errText(error))}</p>`; return; }
+    orders = data || [];
+    renderFilter();
+    renderOrders();
+    if (started) loadStats();   // 한눈에 숫자도 새로
+  };
+  const renderOrders = () => {
+    const data = shownOrders();
+    ordersEl.innerHTML = data.length ? `<ul class="adm-cards">${data.map((o) => {
+      const b = o.buyer || {};
+      const s = o.ship || {};
+      const va = o.pay_info && o.pay_info.virtualAccount;
+      const open = o.status === 'paid' || o.status === 'waiting';
+      const req = open && !!o.cancel_requested_at;
+      const vaPaid = o.status === 'paid' && !!va;   // 입금 끝난 가상계좌: 환불 계좌가 필요해 이니시스 가맹점관리자에서 직접 환불
+      return `<li class="adm-card" data-id="${esc(o.id)}">
+        <p class="adm-card__top"><span>${esc(when(o.created_at))}</span><span class="adm-card__tags">
+          <span class="adm-status adm-status--${esc(o.status)}">${esc(ORDER_STATUS[o.status] || o.status)}</span>
+          ${req ? '<span class="adm-status adm-status--cancelreq">취소 요청</span>' : ''}
+          ${o.status === 'paid' && o.confirmed_at && !req ? '<span class="adm-status adm-status--confirmed">결제 확인</span>' : ''}
+          ${o.mail_log && Object.keys(o.mail_log).some((k) => /_error$/.test(k)) ? '<span class="adm-card__warn">고객 메일 실패</span>' : ''}
+          ${o.test ? '<span class="adm-status adm-status--test">테스트</span>' : ''}
+          ${o.email_error ? '<span class="adm-card__warn">메일 발송 실패</span>' : ''}</span></p>
+        <p class="adm-card__title">${esc(o.order_name)} · ${esc(won(o.amount))}${o.points_used ? ` <small>(적립금 ${esc(won(o.points_used))} 사용)</small>` : ''}</p>
+        <dl class="adm-card__dl">
+          <div><dt>주문번호</dt><dd>${esc(o.id)}</dd></div>
+          <div><dt>상품</dt><dd class="adm-card__msg">${(o.items || []).map((i) => `${esc(i.name)} × ${esc(i.qty)}  ${esc(won(i.price * i.qty))}`).join('\n')}${o.shipping ? `\n배송비 ${esc(won(o.shipping))}` : ''}${o.points_used ? `\n적립금 사용 −${esc(won(o.points_used))}` : ''}</dd></div>
+          <div><dt>결제 수단</dt><dd>${esc(o.method || '—')}${o.receipt_url && /^https:\/\//.test(o.receipt_url) ? ` · <a href="${esc(o.receipt_url)}" target="_blank" rel="noopener">영수증</a>` : ''}</dd></div>
+          ${va ? `<div><dt>입금 계좌</dt><dd>${esc(va.bank)} ${esc(va.accountNumber)}${va.dueDate ? ` (기한 ${esc(when(va.dueDate))})` : ''}</dd></div>` : ''}
+          <div><dt>주문자</dt><dd>${esc(b.name || '')} · <a href="tel:${esc(b.phone || '')}">${esc(phoneFmt(b.phone))}</a><br><a href="mailto:${esc(b.email || '')}">${esc(b.email || '')}</a>${o.user_id ? ' · 회원' : ' · 비회원'}</dd></div>
+          <div><dt>받는 분</dt><dd>${esc(s.name || '')} · <a href="tel:${esc(s.phone || '')}">${esc(phoneFmt(s.phone))}</a></dd></div>
+          <div><dt>주소</dt><dd>(${esc(s.zip || '')}) ${esc(s.addr || '')} ${esc(s.addr2 || '')}</dd></div>
+          ${s.memo ? `<div><dt>배송 메모</dt><dd class="adm-card__msg">${esc(s.memo)}</dd></div>` : ''}
+          ${o.confirmed_at && o.status !== 'canceled' ? `<div><dt>결제 확인</dt><dd>${esc(when(o.confirmed_at))}</dd></div>` : ''}
+          ${trackingHtml(o)}
+          ${req ? `<div><dt>취소 요청</dt><dd class="adm-card__msg"><b>${esc(when(o.cancel_requested_at))}</b>\n${esc(o.cancel_reason || '')}${vaPaid ? '\n가상계좌 입금 주문 — 자동 환불이 되지 않습니다. 고객에게 환불 계좌를 받아 이니시스 가맹점관리자에서 먼저 환불한 뒤 수락해 주세요.' : ''}</dd></div>` : ''}
+          ${open && !req && o.cancel_rejected_at ? `<div><dt>취소 요청</dt><dd class="adm-card__msg">거부함 (${esc(when(o.cancel_rejected_at))})\n${esc(o.cancel_reason || '')}</dd></div>` : ''}
+          ${o.status === 'canceled' && o.canceled_at ? `<div><dt>취소</dt><dd class="adm-card__msg">${esc(when(o.canceled_at))}${o.cancel_reason ? `\n${esc(o.cancel_reason)}` : ''}</dd></div>` : ''}
+          ${mailLogHtml(o.mail_log)}
+        </dl>
+        <div class="adm-card__btns">
+          ${req ? `<button class="btn-line" type="button" data-cancel-accept data-label="${vaPaid ? '취소 수락 (환불은 이니시스에서 직접)' : '취소 수락 (전액 환불)'}">${vaPaid ? '취소 수락 (환불은 이니시스에서 직접)' : '취소 수락 (전액 환불)'}</button><button class="btn-line" type="button" data-cancel-reject data-label="취소 거부 (그대로 발송)">취소 거부 (그대로 발송)</button>` : ''}
+          ${o.status === 'paid' && !req && !o.confirmed_at ? '<button class="btn-line" type="button" data-confirm="1">결제 확인 (발주 확인)</button>' : ''}
+          ${o.status === 'paid' && !req ? '<button class="btn-line" type="button" data-ship-open>발송 처리 (송장번호 입력)</button>' : ''}
+          ${o.status === 'paid' && !req && o.confirmed_at ? '<button class="btn-line" type="button" data-confirm="0">결제 확인 되돌리기</button>' : ''}
+          ${o.status === 'shipped' ? '<button class="btn-line" type="button" data-ship="delivered">배송 완료로 표시</button><button class="btn-line" type="button" data-ship-open>송장 수정</button><button class="btn-line" type="button" data-ship="paid">발송 전으로 되돌리기</button>' : ''}
+          ${o.status === 'delivered' ? '<button class="btn-line" type="button" data-ship-open>송장 수정</button><button class="btn-line" type="button" data-ship="shipped">배송 중으로 되돌리기</button>' : ''}
+          ${(o.status === 'waiting' || o.status === 'paid') && !req ? '<button class="btn-line adm-cx__open" type="button" data-admcx-open>주문 취소</button>' : ''}
+        </div>
+        ${(o.status === 'waiting' || o.status === 'paid') && !req ? adminCancelHtml(o, vaPaid) : ''}
+        ${(o.status === 'paid' && !req) || o.status === 'shipped' || o.status === 'delivered' ? shipFormHtml(o, o.status !== 'paid') : ''}
+      </li>`;
+    }).join('')}</ul>` : `<p class="adm__empty">${orders.length ? '조건에 맞는 주문이 없습니다.' : '아직 주문이 없습니다.'}</p>`;
+  };
+  /* 한 번 더 눌러야 실행 (취소 수락 · 거부) */
+  const armed = (btn, text) => {
+    if (btn.dataset.armed) return true;
+    btn.dataset.armed = '1';
+    btn.textContent = text;
+    setTimeout(() => { btn.dataset.armed = ''; btn.textContent = btn.dataset.label; }, 4000);
+    return false;
+  };
+  body.addEventListener('click', async (e) => {
+    if (!e.target.closest('[data-adm-orders]')) return;
+    const li = e.target.closest('.adm-card');
+    const openShip = e.target.closest('[data-ship-open]');
+    const closeShip = e.target.closest('[data-ship-close]');
+    if (li && (openShip || closeShip)) {
+      const f = li.querySelector('[data-ship-form]');
+      if (!f) return;
+      f.hidden = !!closeShip;
+      li.querySelector('.adm-card__btns').hidden = !f.hidden;
+      if (!f.hidden) f.elements.trackingNo.focus();
+      return;
+    }
+    if (li && (e.target.closest('[data-admcx-open]') || e.target.closest('[data-admcx-close]'))) {
+      const f = li.querySelector('[data-admcx-form]');
+      if (f) { f.hidden = !!e.target.closest('[data-admcx-close]'); if (!f.hidden) f.elements.reason.focus(); }
+      return;
+    }
+    const ship = e.target.closest('[data-ship]');
+    const conf = e.target.closest('[data-confirm]');
+    const accept = e.target.closest('[data-cancel-accept]');
+    const reject = e.target.closest('[data-cancel-reject]');
+    const btn = ship || conf || accept || reject;
+    if (!btn || !li) return;
+    const id = li.dataset.id;
+    const now = new Date().toISOString();
+    if (accept) {
+      if (!armed(btn, '한 번 더 누르면 취소됩니다 (되돌릴 수 없음)')) return;
+      btn.disabled = true;
+      let r = { ok: false, data: {} };
+      try { r = await window.PM_SHOP.payCall({ action: 'cancel_accept', orderId: id }, await A.accessToken()); } catch (x) { console.error(x); }
+      btn.disabled = false;
+      if (!r.ok) {
+        const d = r.data || {};
+        PM.toast(d.error === 'pg' ? `이니시스 결제 취소 실패: ${d.message || d.code || ''}` : d.error === 'setup' ? '이니시스 INIAPI 키(Supabase › Edge Functions › Secrets 의 INICIS_API_KEY)를 넣어야 취소할 수 있습니다.' : d.error === 'shipped' ? '이미 발송된 주문입니다.' : d.error === 'forbidden' ? '관리자만 할 수 있습니다.' : `취소하지 못했습니다 (${d.error || r.status}).`);
+        loadOrders();
+        return;
+      }
+      PM.toast(r.data.manualRefund ? '주문을 취소했습니다. 환불은 이니시스 가맹점관리자에서 해 주세요.' : '주문을 취소하고 전액 환불했습니다.');
+      loadOrders();
+      return;
+    }
+    if (reject && !armed(btn, '한 번 더 누르면 거부됩니다')) return;
+    btn.disabled = true;
+    let q;
+    if (reject) {
+      q = db().from('shop_orders').update({ cancel_requested_at: null, cancel_rejected_at: now, updated_at: now }).eq('id', id).eq('status', 'paid').not('cancel_requested_at', 'is', null);
+    } else if (conf) {
+      q = db().from('shop_orders').update({ confirmed_at: conf.dataset.confirm === '1' ? now : null, updated_at: now }).eq('id', id).eq('status', 'paid').is('cancel_requested_at', null);
+    } else if (ship.dataset.ship === 'shipped') {   // 배송 완료 → 배송 중으로 되돌리기 (결제 완료 → 배송 중은 '발송 처리' 칸에서 결제 서버가)
+      q = db().from('shop_orders').update({ status: 'shipped', updated_at: now }).eq('id', id).eq('status', 'delivered');
+    } else {
+      // 발송 전으로 되돌릴 때는 결제 확인도 된 것으로 둠 (한 번 발송한 주문이 고객에게 '바로 취소'로 다시 열리지 않게)
+      q = db().from('shop_orders').update({ status: ship.dataset.ship, ...(ship.dataset.ship === 'paid' ? { confirmed_at: now } : {}), updated_at: now }).eq('id', id);
+    }
+    const { data, error } = await q.select('id');
+    if (error) { btn.disabled = false; PM.toast(`바꾸지 못했습니다: ${errText(error)}`); return; }
+    if (!data || !data.length) { PM.toast('그 사이 주문 상태가 바뀌었습니다 (고객 취소 · 취소 요청). 목록을 새로 불러옵니다.'); loadOrders(); return; }
+    PM.toast(reject ? '취소 요청을 거부했습니다. 그대로 발송해 주세요.' : conf ? (conf.dataset.confirm === '1' ? '결제를 확인했습니다. 이제 고객은 취소 요청만 할 수 있습니다.' : '결제 확인을 되돌렸습니다.')
+      : { shipped: '배송 중으로 표시했습니다.', delivered: '배송 완료로 표시했습니다.', paid: '발송 전으로 되돌렸습니다.' }[ship.dataset.ship] || '바꿨습니다.');
+    loadOrders();
+  });
+
+  /* 발송 처리 · 송장 수정 저장 → 결제 서버 (action=ship · 관리자 확인 · 고객 메일) */
+  body.addEventListener('change', (e) => {   // 사유를 고르면 '사유를 골라 주세요' 문구는 지움
+    const f = e.target.closest('[data-admcx-form]');
+    if (f && e.target.name === 'reason' && e.target.value) f.querySelector('[data-admcx-err]').hidden = true;
+  });
+  /* 관리자 주문 취소 제출 — 한 번 더 눌러야 실행 */
+  body.addEventListener('submit', async (e) => {
+    const f = e.target.closest('[data-admcx-form]');
+    if (!f) return;
+    e.preventDefault();
+    const li = f.closest('.adm-card');
+    const errEl = f.querySelector('[data-admcx-err]');
+    const showErr = (m) => { errEl.textContent = m; errEl.hidden = !m; };
+    const reason = f.elements.reason.value;
+    if (!reason) { showErr('취소 사유를 골라 주세요.'); f.elements.reason.focus(); return; }
+    showErr('');
+    const btn = f.querySelector('.adm-cx__go');
+    if (!armed(btn, '한 번 더 누르면 취소됩니다 (되돌릴 수 없음)')) return;
+    btn.disabled = true;
+    let r = { ok: false, data: {} };
+    try { r = await window.PM_SHOP.payCall({ action: 'admin_cancel', orderId: li.dataset.id, reason, note: f.elements.note.value.trim() }, await A.accessToken()); } catch (x) { console.error(x); }
+    btn.disabled = false;
+    if (!r.ok) {
+      const d = r.data || {};
+      showErr(d.error === 'pg' ? `이니시스 결제 취소 실패: ${d.message || d.code || ''}` : d.error === 'setup' ? '이니시스 INIAPI 키(Supabase › Edge Functions › Secrets 의 INICIS_API_KEY)를 넣어야 결제를 취소할 수 있습니다.' : d.error === 'shipped' ? '이미 발송된 주문입니다.' : d.error === 'state' ? '그 사이 주문 상태가 바뀌었습니다. 목록을 새로 불러옵니다.' : d.error === 'forbidden' ? '관리자만 할 수 있습니다.' : `취소하지 못했습니다 (${d.error || r.status}).`);
+      if (d.error === 'state' || d.error === 'shipped') loadOrders();
+      return;
+    }
+    PM.toast(r.data.manualRefund ? '주문을 취소했습니다. 환불은 이니시스 가맹점관리자에서 해 주세요.' : '주문을 취소했습니다. 고객에게 취소 메일이 갑니다.');
+    loadOrders();
+  });
+  body.addEventListener('submit', async (e) => {
+    const f = e.target.closest('[data-ship-form]');
+    if (!f) return;
+    e.preventDefault();
+    const li = f.closest('.adm-card');
+    const errEl = f.querySelector('[data-ship-err]');
+    const showErr = (t) => { errEl.textContent = t; errEl.hidden = !t; };
+    const courier = f.elements.courier.value;
+    const trackingNo = f.elements.trackingNo.value.replace(/\s+/g, '');
+    if (courier !== 'direct' && !/^[A-Za-z0-9-]{4,40}$/.test(trackingNo)) { showErr('송장번호를 확인해 주세요 (숫자 · 영문 · -, 4~40자).'); f.elements.trackingNo.focus(); return; }
+    if (trackingNo && !/^[A-Za-z0-9-]{4,40}$/.test(trackingNo)) { showErr('송장번호를 확인해 주세요 (숫자 · 영문 · -, 4~40자).'); return; }
+    showErr('');
+    const btn = f.querySelector('[type="submit"]');
+    btn.disabled = true;
+    let r = { ok: false, status: 0, data: {} };
+    try {
+      r = await window.PM_SHOP.payCall({ action: 'ship', orderId: li.dataset.id, courier, trackingNo, notify: !!(f.elements.notify && f.elements.notify.checked) }, await A.accessToken());
+    } catch (x) { console.error(x); }
+    btn.disabled = false;
+    if (!r.ok) {
+      const d = r.data || {};
+      if (d.error === 'invalid') { showErr('택배사 · 송장번호를 확인해 주세요.'); return; }
+      PM.toast(d.error === 'cancel_requested' ? '고객의 취소 요청이 있습니다. 먼저 수락하거나 거부해 주세요.' : d.error === 'state' ? '그 사이 주문 상태가 바뀌었습니다. 목록을 새로 불러옵니다.'
+        : d.error === 'forbidden' ? '관리자만 할 수 있습니다.' : `저장하지 못했습니다 (${d.error || r.status || '연결 실패'}).`);
+      loadOrders();
+      return;
+    }
+    try { localStorage.setItem(COURIER_KEY, courier); } catch (x) { /* 없음 */ }
+    const mail = { sent: '고객에게 메일을 보냈습니다.', failed: '고객 메일은 보내지 못했습니다 (카드의 고객 메일 줄을 확인).', skipped: '고객 메일은 이미 보냈습니다.', none: '' }[r.data.mail] || '';
+    PM.toast(`${f.dataset.edit ? '송장을 저장했습니다.' : '배송 중으로 바꿨습니다.'} ${mail}`.trim());
+    loadOrders();
+  });
+
+
+  /* ---------- 통계 (admin_sales_stats · supabase/web33) ---------- */
+  const loadStats = async () => {
+    const c = db();
+    if (!c) return;
+    const { data, error } = await c.rpc('admin_sales_stats', { p_days: days, p_include_test: withTest });
+    stats = error ? null : data;
+    if (error) console.error(error);
+    renderSum();
+    renderProducts();
+    renderSales(error);
+  };
+  const S = () => window.PM_SHOP;
+  const pname = (id) => { const p = S() && S().find ? S().find(id) : null; return p && S().nameOf ? S().nameOf(p, 'ko') : id; };
+  const pct = (r) => (r == null ? '—' : `${(Math.round(r * 1000) / 10).toLocaleString('ko-KR')}%`);
+  const rateOf = (r) => (r.visitors ? Math.min(1, r.orders / r.visitors) : null);
+  const productRows = () => {
+    const by = new Map();
+    (window.PM_PRODUCTS || []).forEach((p) => by.set(p.id, { id: p.id, views: 0, visitors: 0, orders: 0, qty: 0, revenue: 0 }));   // 아직 기록이 없는 상품도 0 으로
+    ((stats && stats.products) || []).forEach((r) => by.set(r.id, { ...r }));
+    return [...by.values()].map((r) => ({ ...r, name: pname(r.id), rate: rateOf(r) }));
+  };
+  const SORTS = { views: ['조회', (r) => r.views], visitors: ['본 사람', (r) => r.visitors], orders: ['주문', (r) => r.orders], qty: ['판매 수량', (r) => r.qty], revenue: ['매출', (r) => r.revenue], rate: ['구매율', (r) => (r.rate == null ? -1 : r.rate)] };
+  const renderProducts = () => {
+    const el = body.querySelector('[data-ado-products]');
+    if (!el) return;
+    if (!stats) { el.innerHTML = '<p class="adu__msg">통계를 불러오지 못했습니다. supabase/web33_sales_stats.sql 을 실행했는지 확인해 주세요.</p>'; return; }
+    const rows = productRows();
+    const top = (key, val, label, filt) => {
+      const list = rows.filter(filt || ((r) => SORTS[key][1](r) > 0)).sort((a, b) => SORTS[key][1](b) - SORTS[key][1](a) || b.views - a.views).slice(0, 5);
+      return `<section><h3 class="adu-h">${esc(label)}</h3>${list.length
+        ? `<ol class="adu-rank">${list.map((r) => `<li><span><a href="/product/?id=${encodeURIComponent(r.id)}" target="_blank" rel="noopener">${esc(r.name)}</a></span><b>${esc(val(r))}</b></li>`).join('')}</ol>`
+        : '<p class="adu__msg">아직 기록이 없습니다.</p>'}</section>`;
+    };
+    const sorted = rows.slice().sort((a, b) => SORTS[sortKey][1](b) - SORTS[sortKey][1](a) || b.views - a.views || a.name.localeCompare(b.name));
+    const s = stats.sum || {};
+    el.innerHTML = `
+      <p class="ado-cap">최근 ${num(stats.days)}일 · 상품 페이지 조회 ${num(s.product_views)}회 · 본 사람 ${num(s.product_visitors)}명 · 구매율 = 그 상품이 들어 있는 주문 ÷ 그 상품을 본 사람${withTest ? ' · 테스트 결제 포함' : ''}</p>
+      <div class="ado-three">
+        ${top('views', (r) => `${num(r.views)}회`, '많이 본 제품')}
+        ${top('rate', (r) => `${pct(r.rate)} (${num(r.orders)}/${num(r.visitors)})`, '구매율 높은 제품', (r) => r.rate != null && r.orders > 0)}
+        ${top('revenue', (r) => won(r.revenue), '많이 팔린 제품 (매출)')}
+      </div>
+      <div class="ado-tablewrap"><table class="ado-table">
+        <thead><tr><th>제품</th>${Object.entries(SORTS).map(([k, [label]]) => `<th><button type="button" data-ado-sort="${k}" class="${k === sortKey ? 'is-on' : ''}" aria-pressed="${k === sortKey}">${esc(label)}${k === sortKey ? ' ↓' : ''}</button></th>`).join('')}</tr></thead>
+        <tbody>${sorted.map((r) => `<tr><td><a href="/product/?id=${encodeURIComponent(r.id)}" target="_blank" rel="noopener">${esc(r.name)}</a></td><td>${num(r.views)}</td><td>${num(r.visitors)}</td><td>${num(r.orders)}</td><td>${num(r.qty)}</td><td>${esc(won(r.revenue))}</td><td>${esc(pct(r.rate))}</td></tr>`).join('')}</tbody>
+      </table></div>`;
+  };
+  const dayLabel = (d) => { const x = new Date(`${d}T00:00:00+09:00`); return `${x.getMonth() + 1}/${x.getDate()}`; };
+  const dayFull = (d) => new Date(`${d}T00:00:00+09:00`).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'short' });
+  const renderSales = (err) => {
+    const el = body.querySelector('[data-ado-sales]');
+    if (!el) return;
+    if (!stats) { el.innerHTML = `<p class="adu__msg">매출을 불러오지 못했습니다.${err ? ` ${esc(errText(err))}` : ''}</p>`; return; }
+    const daily = stats.daily || [];
+    const max = Math.max(0, ...daily.map((d) => d.sales));
+    const top = Math.max(1, max);
+    const last = daily.length - 1;
+    const cols = daily.map((d, i) => {
+      const h = d.sales ? Math.max(2, Math.round((d.sales / top) * 100)) : 0;
+      const tip = `${dayFull(d.day)} · 매출 ${won(d.sales)} · 주문 ${num(d.orders)}건`;
+      return `<div class="adu-col${i === last ? ' is-today' : ''}" tabindex="0" data-tip="${esc(tip)}" aria-label="${esc(tip)}">
+          <span class="adu-col__plot">${i === last || (d.sales === max && max > 0) ? `<span class="adu-col__val" style="bottom:${h}%">${d.sales ? `${Math.round(d.sales / 1000).toLocaleString('ko-KR')}천` : '0'}</span>` : ''}<span class="adu-col__bar" style="height:${h}%"></span></span>
+          <span class="adu-col__x">${esc(dayLabel(d.day))}</span>
+        </div>`;
+    }).join('');
+    const sum = daily.reduce((a, d) => a + d.sales, 0);
+    const cnt = daily.reduce((a, d) => a + d.orders, 0);
+    el.innerHTML = `
+      <figure class="adu-chart">
+        <figcaption class="adu-chart__cap"><b>최근 ${daily.length}일 매출</b><span>결제 완료 · 배송 중 · 배송 완료 주문의 실제 결제 금액 · ${esc(won(sum))} · ${num(cnt)}건${cnt ? ` · 주문당 평균 ${esc(won(Math.round(sum / cnt)))}` : ''}${withTest ? ' · 테스트 결제 포함' : ''}</span></figcaption>
+        <div class="adu-chart__plot" data-adu-plot>
+          <span class="adu-chart__max">${esc(won(max))}</span>
+          ${cols}
+          <div class="adu-tip" data-adu-tip hidden></div>
+        </div>
+        ${max === 0 ? '<p class="adu__msg">이 기간에 결제된 주문이 없습니다.</p>' : ''}
+      </figure>
+      <details class="adu-table">
+        <summary>표로 보기</summary>
+        <table><thead><tr><th>날짜</th><th>주문</th><th>매출</th></tr></thead>
+          <tbody>${daily.slice().reverse().map((d) => `<tr><td>${esc(dayFull(d.day))}</td><td>${num(d.orders)}</td><td>${esc(won(d.sales))}</td></tr>`).join('')}</tbody></table>
+      </details>`;
+  };
+
+  /* ---------- 고르기 · 찾기 · 표 순서 ---------- */
+  body.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-ado-tab]');
+    if (t) { setTab(t.dataset.adoTab); return; }
+    const f = e.target.closest('[data-ado-filter-k]');
+    if (f) { filter = f.dataset.adoFilterK; renderFilter(); renderOrders(); return; }
+    const so = e.target.closest('[data-ado-sort]');
+    if (so) { sortKey = so.dataset.adoSort; renderProducts(); }
+  });
+  body.addEventListener('submit', (e) => {
+    const f = e.target.closest('[data-ado-search]');
+    if (!f) return;
+    e.preventDefault();
+    query = f.elements.q.value.trim();
+    renderOrders();
+  });
+  body.addEventListener('input', (e) => {
+    if (e.target.closest('[data-ado-search]') && !e.target.value) { query = ''; renderOrders(); }   // 지우면 전체로
+  });
+  body.addEventListener('change', (e) => {
+    if (e.target.matches('[data-ado-days]')) { days = Number(e.target.value) || 30; loadStats(); return; }
+    if (e.target.matches('[data-ado-test]')) {
+      withTest = e.target.checked;
+      try { localStorage.setItem('pm-ado-test', withTest ? '1' : '0'); } catch (x) { /* 없음 */ }
+      renderFilter();
+      renderOrders();
+      loadStats();
+    }
+  });
+  /* 매출 막대에 마우스를 올리거나 키보드로 고르면 그날 숫자 (이용자 관리와 같은 모양) */
+  const tipAt = (col) => {
+    const plot = col.closest('[data-adu-plot]');
+    const tip = plot && plot.querySelector('[data-adu-tip]');
+    if (!tip) return;
+    tip.textContent = col.dataset.tip;
+    tip.hidden = false;
+    const pr = plot.getBoundingClientRect();
+    const cr = col.getBoundingClientRect();
+    const x = cr.left - pr.left + cr.width / 2;
+    tip.style.left = `${Math.min(Math.max(x, tip.offsetWidth / 2), pr.width - tip.offsetWidth / 2)}px`;
+  };
+  const tipOff = (e) => { const plot = e.target.closest && e.target.closest('[data-adu-plot]'); if (plot && !plot.contains(e.relatedTarget)) plot.querySelector('[data-adu-tip]').hidden = true; };
+  body.addEventListener('mouseover', (e) => { const col = e.target.closest('.adu-col'); if (col) tipAt(col); });
+  body.addEventListener('focusin', (e) => { const col = e.target.closest('.adu-col'); if (col) tipAt(col); });
+  body.addEventListener('mouseout', tipOff);
+  body.addEventListener('focusout', tipOff);
+
+  /* ---------- 시작: 이 칸이 보이고 관리자일 때 한 번 ---------- */
+  const maybeStart = () => {
+    if (box.hidden) return;
+    if (isAdmin === false) { body.innerHTML = '<p class="adu__msg">관리자 계정만 볼 수 있습니다.</p>'; return; }
+    if (!isAdmin || started) return;
+    started = true;
+    shell();
+    (window.PM_PRODUCTS_READY || Promise.resolve()).then(() => { loadOrders(); });
+  };
+  document.addEventListener('pm:admin', (e) => {
+    isAdmin = Boolean(e.detail);
+    if (!isAdmin) started = false;
+    maybeStart();
+  });
+  new MutationObserver(maybeStart).observe(box, { attributes: true, attributeFilter: ['hidden'] });
+  if (A && A.ready && A.isAdmin) A.ready.then((u) => (u ? A.isAdmin() : false)).then((ok) => { if (isAdmin === null) { isAdmin = Boolean(ok); maybeStart(); } }).catch(() => {});
+})();

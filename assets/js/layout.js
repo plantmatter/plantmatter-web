@@ -116,6 +116,37 @@ window.PM_TITLE_FOLLOW = function (headEl, barEl) {
   ];
   window.PM_MATTERS = MATTERS;
 
+  /* 하위 카테고리 (사장님 지시 2026-12-10) — 관리자 페이지(/admin/) 각 탭에서 추가 · 이름 · 메뉴 사진 · 순서 · 삭제 (DB site_categories · supabase/web32)
+     위 목록은 처음 열 때 · DB 를 못 읽을 때 쓰는 기본값. 지난번에 읽은 목록(pm-cats)이 있으면 그것으로 먼저 그리고,
+     products.js 가 DB 를 새로 읽어 바뀐 것이 있으면 PM_SET_CATEGORIES 로 목록 · 메뉴를 다시 그림 (목록 배열은 그대로 두고 내용만 바꿈) */
+  var CAT_LISTS = { plant: CATEGORIES, product: PRODUCT_LINES, collab: COLLABS, matter: MATTERS };
+  var escC = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var putCats = function (rows) {
+    if (!rows || !rows.length) return false;
+    Object.keys(CAT_LISTS).forEach(function (k) {
+      var list = CAT_LISTS[k];
+      var next = rows.filter(function (r) { return r && r.kind === k && r.id && r.name; })
+        .sort(function (a, b) { return (a.sort || 0) - (b.sort || 0); })
+        .map(function (r) {
+          var c = { id: String(r.id), name: String(r.name), img: String(r.img || '') };
+          if (k === 'matter') c.match = String(r.match || r.name);
+          return c;
+        });
+      list.length = 0;
+      Array.prototype.push.apply(list, next);
+    });
+    return true;
+  };
+  try { var savedCats = JSON.parse(localStorage.getItem('pm-cats') || 'null'); if (savedCats && savedCats.rows) putCats(savedCats.rows); } catch (e) { /* 기본값 */ }
+  var catsShown = JSON.stringify(CAT_LISTS);
+  var redrawCats = null;   // 메뉴를 다시 그리는 함수 (아래 · 사이트마다 다름)
+  window.PM_SET_CATEGORIES = function (rows) {
+    if (!putCats(rows)) return;
+    try { localStorage.setItem('pm-cats', JSON.stringify({ rows: rows })); } catch (e) { /* 없음 */ }
+    var now = JSON.stringify(CAT_LISTS);
+    if (now !== catsShown) { catsShown = now; if (redrawCats) redrawCats(); }
+  };
+
   var plantHere = PM_PATH().indexOf('/plant/') === 0 ? ' class="is-here" aria-current="page"' : '';
   var contactHere = PM_PATH().indexOf('/contact/') === 0 ? ' class="is-here" aria-current="page"' : '';
   var collabHere = PM_PATH().indexOf('/collaboration/') === 0 ? ' class="is-here" aria-current="page"' : '';
@@ -135,9 +166,9 @@ window.PM_TITLE_FOLLOW = function (headEl, barEl) {
   /* marquee: 이름이 칸보다 길면 두 줄로 내려가지 않고 한 줄로 옆으로 흐름 (COLLABORATION 메뉴만 — 아래 setupMarquee) */
   var megaList = function (items, base, marquee) {
     return items.map(function (c) {
-      return '        <li><a class="mega__item" href="' + base + '?c=' + c.id + '"><span class="mega__img">' +
-        (c.img ? '<img src="' + c.img + '" alt="" width="720" height="960" loading="lazy">' : '') +
-        '</span><span class="mega__name' + (marquee ? ' is-marquee"><span class="mega__track"><span class="mega__txt">' + c.name + '</span></span>' : '">' + c.name) + '</span></a></li>';
+      return '        <li><a class="mega__item" href="' + base + '?c=' + escC(c.id) + '"><span class="mega__img">' +
+        (c.img ? '<img src="' + escC(c.img) + '" alt="" width="720" height="960" loading="lazy">' : '') +
+        '</span><span class="mega__name' + (marquee ? ' is-marquee"><span class="mega__track"><span class="mega__txt">' + escC(c.name) + '</span></span>' : '">' + escC(c.name)) + '</span></a></li>';
     }).join('\n');
   };
   var megaItems = megaList(CATEGORIES, '/plant/');
@@ -397,6 +428,14 @@ ${collabItems}
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setupMarquee);
   else setTimeout(setupMarquee, 0);
+  /* 하위 카테고리가 바뀌면 (PM_SET_CATEGORIES) 내려오는 메뉴 4개를 다시 그림 */
+  redrawCats = function () {
+    [['plant', CATEGORIES, '/plant/'], ['product', PRODUCT_LINES, '/products/'], ['collab', COLLABS, '/collaboration/', true], ['matter', MATTERS, '/matter/']].forEach(function (m) {
+      var ul = document.querySelector('#menu-' + m[0] + ' .mega__list');
+      if (ul) ul.innerHTML = megaList(m[1], m[2], m[3]);
+    });
+    setupMarquee();
+  };
 
   function insertHere(html) { document.currentScript.insertAdjacentHTML('afterend', html); }
   window.PM_LAYOUT = {

@@ -346,7 +346,7 @@ const notify = async (o: Record<string, any>, headline: string, tag?: string) =>
 <p style="margin:0 0 16px;font-size:16px">${esc(headline)}</p>
 <table style="border-collapse:collapse;width:100%;max-width:640px">${rows.map(([k, v]) =>
     `<tr><th style="text-align:left;vertical-align:top;width:120px;padding:10px 12px 10px 0;border-top:1px solid #e8e8e8;color:#777;font-weight:400">${esc(k)}</th><td style="padding:10px 0;border-top:1px solid #e8e8e8;white-space:pre-wrap">${esc(v)}</td></tr>`).join('')}</table>
-<p style="margin:16px 0 0;color:#777;font-size:12px">관리자 페이지(plantmatter.kr/admin/) › 주문 에서도 볼 수 있습니다.${o.test ? ' 테스트 키로 받은 주문이라 실제 결제·재고 변화는 없습니다.' : ''}</p></div>`;
+<p style="margin:16px 0 0;color:#777;font-size:12px">마이페이지 › 관리자 › 주문 관리(plantmatter.kr/account/#sales)에서도 볼 수 있습니다.${o.test ? ' 테스트 키로 받은 주문이라 실제 결제·재고 변화는 없습니다.' : ''}</p></div>`;
   const subject = `${o.test ? '[테스트] ' : ''}[${tag ?? (o.status === 'waiting' ? '입금 대기' : '주문')}] ${o.order_name} · ${won(o.amount)}`;
   try {
     const r = await fetch('https://api.resend.com/emails', {
