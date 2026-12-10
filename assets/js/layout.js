@@ -242,13 +242,23 @@ ${collabItems}
     links = links.filter(Boolean);
     return links.length ? '<section class="foot__col"><h2 data-i18n="' + key + '">' + title + '</h2><ul>' + links.join('') + '</ul></section>' : '';
   };
+  /* 주문 조회 (사장님 지시 2026-12-10): 로그인했으면 마이페이지 › 주문 내역, 안 했으면 비회원 주문 조회 (/order/)
+     누르는 순간 다시 확인해 주소를 맞춤 — 같은 화면에서 로그인 · 로그아웃해도 맞게 (로그인 정보 'pm-web-auth' = auth.js storageKey) */
+  var ordersHref = function () { var on = false; try { on = Boolean(localStorage.getItem('pm-web-auth')); } catch (e) {} return on ? '/account/#orders' : '/order/'; };
+  if (!window.PM_ORDERS_LINK) {
+    window.PM_ORDERS_LINK = true;
+    document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[data-orders-link]') : null;
+      if (a) a.setAttribute('href', ordersHref());
+    }, true);
+  }
   var footLink = function (key, label, href, extra) { return '<li><a href="' + href + '"' + (extra || '') + ' data-i18n="' + key + '">' + label + '</a></li>'; };
   var OUT = ' target="_blank" rel="noopener"';
   var bizDigits = BIZ.bizNo.replace(/\D/g, '');
   var bizBit = function (key, label, value, html, wrap) { return value ? '<span class="foot__bi' + (wrap ? ' is-wrap' : '') + '">' + (key ? '<span data-i18n="' + key + '">' + label + '</span>: ' : '') + (html || escH(value)) + '</span>' : ''; };
   var FOOT_INFO = '<div class="foot__cols">'
     + footCol('footColCs', '고객서비스', [
-      footLink('olkGuestLink', '비회원 주문 조회', '/order/'),   // 비회원 주문번호로 조회 (order-lookup.js · 사장님 지시 2026-12: 로그인 화면이 아니라 하단에만)
+      footLink('footOrders', '주문 조회', ordersHref(), ' data-orders-link'),   // 로그인 → 마이페이지 › 주문 내역 · 아니면 비회원 주문 조회 /order/ (사장님 지시 2026-12-10)
       footLink('footReturns', '배송 · 교환 · 환불', '/guide/'),
       footLink('footB2B', '도매 문의', '/contact/?c=b2b'),
       footLink('footCollab', '협업 제안', '/contact/?c=collab')
