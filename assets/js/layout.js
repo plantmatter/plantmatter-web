@@ -248,7 +248,7 @@ ${collabItems}
   var bizBit = function (key, label, value, html, wrap) { return value ? '<span class="foot__bi' + (wrap ? ' is-wrap' : '') + '">' + (key ? '<span data-i18n="' + key + '">' + label + '</span>: ' : '') + (html || escH(value)) + '</span>' : ''; };
   var FOOT_INFO = '<div class="foot__cols">'
     + footCol('footColCs', '고객서비스', [
-      footLink('footOrders', '주문 조회', '/order/'),   // 비회원도 주문번호로 (order-lookup.js)
+      footLink('olkGuestLink', '비회원 주문 조회', '/order/'),   // 비회원 주문번호로 조회 (order-lookup.js · 사장님 지시 2026-12: 로그인 화면이 아니라 하단에만)
       footLink('footReturns', '배송 · 교환 · 환불', '/guide/'),
       footLink('footB2B', '도매 문의', '/contact/?c=b2b'),
       footLink('footCollab', '협업 제안', '/contact/?c=collab')

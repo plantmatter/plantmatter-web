@@ -1239,7 +1239,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .olk__form { display: grid; gap: 4px; max-width: 480px; }
 .olk__form .btn-buy { margin-top: 8px; }
 .olk__member { max-width: 480px; margin: 16px 0 0; font-size: 12px; line-height: 1.7; color: var(--muted); }
-.olk__member a, .olk-note a, .olk-dl a, .co__policy a, .acc-guest a { color: var(--mid); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.olk__member a, .olk-note a, .olk-dl a, .co__policy a { color: var(--mid); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .olk__result { max-width: 720px; margin-top: 48px; scroll-margin-top: calc(var(--gnb-h) + 20px); }
 .olk-card { padding-top: 18px; border-top: 1px solid var(--text); }
 .olk-card__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 12px; }
@@ -1269,10 +1269,9 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .olk-cx__f textarea:focus { outline: none; border-color: var(--text); }
 .olk-cx__btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .olk-cx__btns .btn-buy, .olk-cx__btns .btn-line { width: auto; height: 44px; padding: 0 22px; font-size: 13px; }
-/* 결제 화면: 동의 위 발송 기간 · 취소 규정 줄 (checkout.js) · 결제 완료: 주문 조회 안내 (result.js) · 로그인 아래 비회원 주문 조회 (account.js) */
+/* 결제 화면: 동의 위 발송 기간 · 취소 규정 줄 (checkout.js) · 결제 완료: 주문 조회 안내 (result.js) */
 .co__policy { margin: 0 0 12px; font-size: 12px; line-height: 1.7; color: var(--muted); }
 .res__lookup { max-width: 420px; margin: 18px auto 0; font-size: 12px; line-height: 1.7; color: var(--muted); text-align: center; }
-.acc-guest { margin: 18px 0 0; font-size: 13px; text-align: center; }
 /* 상품 화면 '배송 · 교환 · 환불' (product.js) */
 .acc__pol dd { line-height: 1.75; color: var(--mid); word-break: keep-all; }
 .acc__more { margin-left: 4px; white-space: nowrap; }

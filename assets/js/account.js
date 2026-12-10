@@ -110,16 +110,6 @@
   /* ---------- /account/ : 로그인 · 마이페이지 ---------- */
   const home = () => {
     const loginForm = root.querySelector('[data-login]');
-    /* 로그인 칸 아래: 비회원 주문 조회 (/order/ · 사장님 지시 2026-12) */
-    if (loginForm && !root.querySelector('[data-guest-lookup]')) {
-      const g = document.createElement('p');
-      g.className = 'acc-guest';
-      g.dataset.guestLookup = '';
-      const fill = () => { g.innerHTML = `<a href="/order/">${esc(t('olkGuestLink'))}</a>`; };
-      fill();
-      PM.onLang(fill);
-      loginForm.after(g);
-    }
     const infoForm = root.querySelector('[data-info]');
     const pwForm = root.querySelector('[data-pw]');
     const helloEl = root.querySelector('[data-hello]');
