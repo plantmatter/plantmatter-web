@@ -1281,3 +1281,11 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .adm-cx { grid-template-columns: 200px minmax(0, 1fr); }
 .adm-cx .adm-ship__note, .adm-cx .adm-ship__err, .adm-cx .adm-ship__btns { grid-column: 1 / -1; }
 @media (max-width: 640px) { .adm-cx { grid-template-columns: minmax(0, 1fr); } }
+
+/* 주문 조회: 로그인 화면처럼 가운데 한 줄 (사장님 지시 2026-12) — 제목 · 설명 · 입력 칸 · 결과 모두 가운데 */
+.legal.olk { padding-top: calc(var(--gnb-h) + 64px); }
+.olk .legal__title { max-width: 480px; margin: 0 auto; font-size: 30px; font-weight: 300; line-height: 1.3; text-align: center; }
+.olk .olk__lead { max-width: 480px; margin: 16px auto 32px; text-align: center; }
+.olk .olk__form { max-width: 480px; margin: 0 auto; }
+.olk .olk__member { max-width: 480px; margin: 16px auto 0; text-align: center; }
+.olk .olk__result { max-width: 560px; margin: 48px auto 0; }
