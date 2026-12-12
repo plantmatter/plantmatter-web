@@ -38,7 +38,20 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const won = (n) => `₩ ${Number(n).toLocaleString('ko-KR')}`;
   const find = (id) => (window.PM_PRODUCTS || []).find((p) => p.id === id) || null;
-  const nameOf = (p, lang) => (p.name && (p.name[lang] || p.name.ko)) || p.id;
+  /* 이름이 'sp.' 로 끝나고(뒤에 #1 같은 번호만 있어도) 유통명이 없으면 산지(원산지 영어)를 괄호로 — 한국어 · 일본어 이름에도 영어로
+     (사장님 지시 2026-12-12 · 예: 파이퍼 sp. (Malaysia)) · 관리자 저장 때도 같은 규칙으로 이름에 붙여 둠 (주문 이름 · 메일) */
+  const regionName = (name, taxon, origin) => {
+    const n = String(name || '');
+    const t = taxon || {};
+    const v = (k) => String(t[k] || '').trim();
+    const en = origin && String(origin.en || '').trim();
+    if (!en || v('qualifier') !== 'sp.' || v('epithet') || v('ident')) return n;
+    return n.replace(/\bsp\.(\s*#\S+)?\s*$/, (m, tag) => `sp. (${en})${tag || ''}`);
+  };
+  const nameOf = (p, lang) => {
+    const n = (p.name && (p.name[lang] || p.name.ko)) || p.id;
+    return p.taxon && !p.sub ? regionName(n, p.taxon, p.origin) : n;
+  };
   const category = (id) => (window.PM_CATEGORIES || []).find((c) => c.id === id) || null;
   const maxQty = (p) => Math.max(1, Math.min(config.maxQty, p && Number.isFinite(p.stock) ? p.stock : config.maxQty));
   const shippingFor = (subtotal) =>
@@ -167,5 +180,5 @@
   const saveOrder = (o) => { try { sessionStorage.setItem(ORDER_KEY, JSON.stringify(o)); } catch (e) {} };
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
-  window.PM_SHOP = { config, esc, won, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, withRegion, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
+  window.PM_SHOP = { config, esc, won, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, withRegion, regionName, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
 })();
