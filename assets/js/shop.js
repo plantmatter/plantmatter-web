@@ -39,14 +39,14 @@
   const won = (n) => `₩ ${Number(n).toLocaleString('ko-KR')}`;
   const find = (id) => (window.PM_PRODUCTS || []).find((p) => p.id === id) || null;
   /* 이름이 'sp.' 로 끝나고(뒤에 #1 같은 번호만 있어도) 유통명이 없으면 산지(원산지 영어)를 괄호로 — 한국어 · 일본어 이름에도 영어로
-     (사장님 지시 2026-12-12 · 예: 파이퍼 sp. (Malaysia)) · 관리자 저장 때도 같은 규칙으로 이름에 붙여 둠 (주문 이름 · 메일) */
+     (사장님 지시 2026-12-12 · 예: 파이퍼 sp. (from Malaysia)) · 관리자 저장 때도 같은 규칙으로 이름에 붙여 둠 (주문 이름 · 메일) */
   const regionName = (name, taxon, origin) => {
     const n = String(name || '');
     const t = taxon || {};
     const v = (k) => String(t[k] || '').trim();
     const en = origin && String(origin.en || '').trim();
     if (!en || v('qualifier') !== 'sp.' || v('epithet') || v('ident')) return n;
-    return n.replace(/\bsp\.(\s*#\S+)?\s*$/, (m, tag) => `sp. (${en})${tag || ''}`);
+    return n.replace(/\bsp\.(\s*#\S+)?\s*$/, (m, tag) => `sp. (from ${en})${tag || ''}`);
   };
   const nameOf = (p, lang) => {
     const n = (p.name && (p.name[lang] || p.name.ko)) || p.id;
@@ -108,13 +108,13 @@
     return runs.map(([s, it]) => (it ? `<i>${esc(s)}</i>` : esc(s))).join(' ');
   };
   const hasTaxon = (p) => Boolean(p && !p.sub && p.taxon && String(p.taxon.genus || '').trim());
-  /* sp. 뒤에 유통명(식별명)이 없으면 산지를 괄호 안에 영어로 자동 표기 (사장님 지시 2026-12-12) — 예: Piper sp. (Malaysia)
+  /* sp. 뒤에 유통명(식별명)이 없으면 산지를 괄호 안에 'from + 영어'로 자동 표기 (사장님 지시 2026-12-12) — 예: Piper sp. (from Malaysia)
      산지 = 상품의 원산지 영어(origin.en) · 종소명이 있거나(aff. · cf.) 식별명을 직접 쓴 식물은 그대로 */
   const withRegion = (t, origin) => {
     const n = normTaxon(t);
     const v = (k) => String(n[k] || '').trim();
     const en = origin && String(origin.en || '').trim();
-    if (v('qualifier') === 'sp.' && !v('epithet') && !v('ident') && en) n.ident = `(${en})`;
+    if (v('qualifier') === 'sp.' && !v('epithet') && !v('ident') && en) n.ident = `(from ${en})`;
     return n;
   };
   const taxonOf = (p) => withRegion(p.taxon, p.origin);

@@ -529,7 +529,7 @@
     const nm = { ko: F.name_ko.value.trim() };
     if (F.name_en.value.trim()) nm.en = F.name_en.value.trim();
     if (F.name_ja.value.trim()) nm.ja = F.name_ja.value.trim();
-    if (plant) Object.keys(nm).forEach((l) => { nm[l] = window.PM_SHOP.regionName(nm[l], taxonFromForm(), regionOf()); });   // '… sp.' → '… sp. (Malaysia)' (원산지 영어 · 사장님 지시 2026-12-12)
+    if (plant) Object.keys(nm).forEach((l) => { nm[l] = window.PM_SHOP.regionName(nm[l], taxonFromForm(), regionOf()); });   // '… sp.' → '… sp. (from Malaysia)' (원산지 영어 · 사장님 지시 2026-12-12)
     const desc = {};
     ['ko', 'en', 'ja'].forEach((l) => { if (F[`desc_${l}`].value.trim()) desc[l] = F[`desc_${l}`].value.trim(); });
     /* 원산지 · 자생지 { ko, en, ja } (비운 언어는 빼고 · 모두 비면 null) */

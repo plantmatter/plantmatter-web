@@ -27,9 +27,9 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 ## 식물 이름 표기 (shop.js `taxonParts` · `withRegion`)
 
 - Genus [sp. · aff. · cf.] 종소명 [subsp. · var. · f. 종하소명] [명명자] [‘식별명’] — 속명 · 종소명 · 종하소명만 이탤릭
-- **sp. 뒤에 유통명(식별명)이 없으면 원산지(영어 · `origin.en`)를 괄호로 자동 표기** (사장님 지시 2026-12-12) — 예: Piper sp. (Malaysia)
+- **sp. 뒤에 유통명(식별명)이 없으면 원산지(영어 · `origin.en`)를 괄호 안에 'from + 영어'로 자동 표기** (사장님 지시 2026-12-12) — 예: Piper sp. (from Malaysia)
   관리자 편집 창의 미리보기 · 영어 이름 · 저장되는 유통명(sci)도 같은 규칙 · 식별명을 직접 '(Malaysia)'처럼 괄호째 쓰면 따옴표 없이 그대로
-  **한국어 · 일본어 이름에도 산지는 영어로** (예: 파이퍼 sp. (Malaysia) · パイパー sp. (Malaysia)) — 이름이 'sp.'(또는 'sp. #1')로 끝나면 화면(shop.js `nameOf`)과 관리자 저장(`regionName`)이 자동으로 붙임
+  **한국어 · 일본어 이름에도 똑같이 영어로** (예: 파이퍼 sp. (from Malaysia) · パイパー sp. (from Malaysia)) — 이름이 'sp.'(또는 'sp. #1')로 끝나면 화면(shop.js `nameOf`)과 관리자 저장(`regionName`)이 자동으로 붙임
 
 ## 상세 페이지 사진 표시 (product.js · layout.js)
 
