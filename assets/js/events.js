@@ -219,30 +219,64 @@
     let ev = null;
     let all = [];   // 모든 행사 (회차 줄)
     let state = 'loading';   // loading | ok | none
-    /* 포스터 넘겨 보기: 손가락 · 트랙패드로 옆으로 밀기 (scroll-snap) · 점 · 키보드 ← → */
+    /* 포스터 넘겨 보기: 손가락 · 트랙패드로 옆으로 밀기 (scroll-snap) · 점 · 키보드 ← →
+       자동 넘김 (사장님 지시 2026-12-12): 6초마다 다음 포스터 · 마지막 다음은 다시 첫 장 (되감지 않고 계속 앞으로 —
+       첫 장 복사본을 맨 뒤에 붙여 두고, 거기 도착하면 조용히 진짜 첫 장으로 바꿈)
+       손가락으로 누르고 있는 동안 · 다른 탭을 볼 때 · '동작 줄이기' 설정이면 멈춤 · 직접 넘기면 (점 · 키보드 · 밀기) 그때부터 다시 6초 */
+    const EV_INTERVAL = 6000;
+    let galStop = () => {};
     const setupGal = () => {
+      galStop();
+      galStop = () => {};
       const track = detail.querySelector('[data-ev-track]');
       const dots = [...detail.querySelectorAll('[data-ev-dot]')];
       if (!track || dots.length < 2) return;
-      const cur = () => Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+      const n = dots.length;
+      const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const clone = track.children[0].cloneNode(true);
+      clone.setAttribute('aria-hidden', 'true');
+      clone.querySelectorAll('img').forEach((im) => { im.alt = ''; im.removeAttribute('loading'); });
+      track.appendChild(clone);
+      const w = () => Math.max(1, track.clientWidth);
+      const raw = () => Math.round(track.scrollLeft / w());
+      const cur = () => raw() % n;
       const go = (k) => {
-        const i = Math.max(0, Math.min(dots.length - 1, k));
-        track.scrollTo({ left: i * track.clientWidth, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        const i = Math.max(0, Math.min(n, k));   // n = 첫 장 복사본 (마지막 다음)
+        track.scrollTo({ left: i * w(), behavior: calm() ? 'auto' : 'smooth' });
       };
       let raf = 0;
       const mark = () => {
         raf = 0;
+        if (raw() >= n && Math.abs(track.scrollLeft - n * w()) < 2) track.scrollTo({ left: 0, behavior: 'instant' });   // 복사본에 도착 → 진짜 첫 장
         const k = cur();
         dots.forEach((d, i) => { d.classList.toggle('is-active', i === k); d.setAttribute('aria-current', String(i === k)); });
       };
+      let timer = 0;
+      let held = false;
+      const arm = () => {
+        clearTimeout(timer);
+        if (held || calm() || document.hidden || !track.isConnected) return;
+        timer = setTimeout(() => { go(cur() + 1); arm(); }, EV_INTERVAL);
+      };
       track.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(mark); }, { passive: true });
-      dots.forEach((d) => d.addEventListener('click', () => go(Number(d.dataset.evDot))));
+      dots.forEach((d) => d.addEventListener('click', () => { go(Number(d.dataset.evDot)); arm(); }));
       track.addEventListener('keydown', (e) => {
         if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
         e.preventDefault();
         go(cur() + (e.key === 'ArrowRight' ? 1 : -1));
+        arm();
       });
+      const hold = () => { held = true; clearTimeout(timer); };
+      const release = () => { held = false; arm(); };
+      track.addEventListener('pointerdown', hold);
+      track.addEventListener('touchstart', hold, { passive: true });
+      ['pointerup', 'pointercancel', 'touchend', 'touchcancel'].forEach((t) => track.addEventListener(t, release, { passive: true }));
+      track.addEventListener('wheel', () => arm(), { passive: true });   // 트랙패드로 옆으로 밀면 그때부터 다시 6초
+      const onVis = () => (document.hidden ? clearTimeout(timer) : arm());
+      document.addEventListener('visibilitychange', onVis);
+      galStop = () => { clearTimeout(timer); document.removeEventListener('visibilitychange', onVis); };
       mark();
+      arm();
     };
     /* 회차 이름: 제목 → 부제 순서로 'VOL.03' 을 찾고, 없으면 묶음 이름을 뺀 나머지 제목, 그래도 없으면 연도 */
     const editionOf = (e) => {
