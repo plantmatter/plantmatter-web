@@ -4,7 +4,7 @@
      주문은 여기서 빠져 마이페이지 › 관리자 › 주문 관리 (assets/js/admin-orders.js)
    - PLANT · PRODUCT · COLLAB · MATTER: 맨 위 '하위 카테고리'(추가 · 이름 · 메뉴 사진 · 순서 · 삭제 — 표 site_categories · supabase/web32)
      + 그 메뉴의 상품: 가격 · 재고 · 판매 상태(판매 중 / 품절 / 숨김) 바로 고치기, 순서 바꾸기, 새 상품 등록 · 수정 · 삭제(사진 올리기 포함)
-     MATTER 는 행사(앱과 같은 표 matter_events)도
+     MATTER 는 상품 없이 행사 소식만 (앱과 같은 표 matter_events · 사장님 지시 2026-12-12)
    - CONTACT: 도매 문의 · 협업 제안 목록 보기, 사업자등록증 열기, 지우기 · NOTICE: 공지사항
    고친 내용은 Supabase 의 shop_products 표에 바로 저장되고 사이트에 바로 반영됩니다 (supabase/web08_admin_products.sql).
    읽기·쓰기 권한은 서버(RLS)가 관리자인지 다시 확인하므로, 이 화면을 흉내 내도 관리자가 아니면 아무것도 바뀌지 않습니다.
@@ -21,7 +21,8 @@
   /* 탭 = 사이트 상단 메뉴 이름 그대로 (사장님 지시 2026-12-10) · 회원 · 적립금 · 방문 통계 · 1:1 문의는 마이페이지 › 관리자 › 이용자 관리 (admin-users.js) · 주문은 주문 관리 (admin-orders.js) */
   const TABS = { plant: 'PLANT', product: 'PRODUCT', collab: 'COLLAB', matter: 'MATTER', contact: 'CONTACT', notice: 'NOTICE' };
   const OLD_TABS = { plants: 'plant', products: 'product', events: 'matter', b2b: 'contact', notices: 'notice' };   // 예전 주소 (?t=plants …)
-  const PRODUCT_TABS = ['plant', 'product', 'collab', 'matter'];
+  const CAT_TABS = ['plant', 'product', 'collab', 'matter'];   // 맨 위 '하위 카테고리'가 있는 탭
+  const PRODUCT_TABS = ['plant', 'product', 'collab'];   // 상품 목록이 있는 탭 — MATTER 는 행사 소식만 (사장님 지시 2026-12-12)
   const B2B_TYPES = { shop: '식물 매장·꽃집', space: '카페·쇼룸 등 공간', landscape: '조경·인테리어', online: '온라인 판매', other: '기타' };
 
   const $ = (sel, el = document) => el.querySelector(sel);
@@ -72,7 +73,8 @@
     document.querySelectorAll('[data-adm-panel]').forEach((p) => { p.hidden = !p.dataset.admPanel.split(' ').includes(tab); });   // PLANTS · PRODUCTS 는 같은 칸을 나눠 씀
     titleEl.textContent = TABS[tab];
     document.title = `ADMIN · ${TABS[tab]} — PLANT MATTER`;
-    if (PRODUCT_TABS.includes(tab)) { renderCats(); if (productsLoaded) renderProducts(); }
+    if (CAT_TABS.includes(tab)) renderCats();
+    if (PRODUCT_TABS.includes(tab) && productsLoaded) renderProducts();
     if (tab === 'matter') loadEvents();
     if (tab === 'notice') loadNotices();
     if (tab === 'contact') showContact(contactSub);
@@ -139,20 +141,18 @@
         <button class="btn-buy adm-row__save" type="button" data-save hidden>저장</button>
       </span>
     </li>`;
-  /* 탭마다 그 메뉴의 상품만: PLANT = 식물(category) · PRODUCT = 제품(line, 구분 없음 포함) · COLLAB = 협업 제품(collab) · MATTER = MATTER 제품(matter)
+  /* 탭마다 그 메뉴의 상품만: PLANT = 식물(category) · PRODUCT = 제품(line, 구분 없음 포함) · COLLAB = 협업 제품(collab) · MATTER 는 상품 없음 (행사 소식만)
      순서 ↑↓ 도 그 탭 안에서만 */
   const isPlant = (p) => Boolean(p.category);
-  const tabOf = (p) => (p.category ? 'plant' : p.collab ? 'collab' : p.matter ? 'matter' : 'product');
+  const tabOf = (p) => (p.category ? 'plant' : p.collab ? 'collab' : 'product');   // 예전에 MATTER 로 둔 상품이 있으면 PRODUCT 에 보임
   const groupOf = (p) => products.filter((x) => tabOf(x) === tabOf(p));
-  const NOUN = { plant: '식물', product: '제품', collab: '협업 제품', matter: 'MATTER 제품' };
+  const NOUN = { plant: '식물', product: '제품', collab: '협업 제품' };
   const renderProducts = () => {
     if (!PRODUCT_TABS.includes(tab)) return;
     const list = products.filter((p) => tabOf(p) === tab);
     const selling = list.filter((p) => p.status === 'available' && p.stock !== 0).length;
     $('[data-adm-count]').textContent = `${NOUN[tab]} ${list.length}개 · 판매 중 ${selling}`;
     $('[data-adm-new]').textContent = `+ 새 ${NOUN[tab]}`;
-    const h = $('[data-adm-prod-h]');
-    if (h) h.hidden = tab !== 'matter';   // MATTER 는 행사 아래에 'MATTER 제품' 제목
     listEl.innerHTML = list.length ? `<ul class="adm-list">${list.map((p, i) => rowHtml(p, i, list.length)).join('')}</ul>` : `<p class="adm__empty">등록된 ${NOUN[tab]}이 없습니다.</p>`;
   };
   const numOrNull = (v) => { const d = String(v).replace(/[^\d]/g, ''); return d === '' ? null : Number(d); };
@@ -220,9 +220,8 @@
   const KIND = {
     plant: { title: ['새 식물', '식물 편집'], del: '식물 삭제', label: '분류 (PLANT)', idPh: '예: ficus-punctata', namePh: '예: 피커스 푼타타 · 같은 종 여러 개체는 끝에 #1, #2',
       options: () => `<optgroup label="PLANT">${cats().map((c) => `<option value="category:${esc(c.id)}">${esc(c.name)}</option>`).join('')}</optgroup>` },
-    product: { title: ['새 제품', '제품 편집'], del: '제품 삭제', label: '구분 (PRODUCT · MATTER · COLLAB 하위 카테고리)', idPh: '예: terra-base-s', namePh: '예: 테라 베이스',
+    product: { title: ['새 제품', '제품 편집'], del: '제품 삭제', label: '구분 (PRODUCT · COLLAB 하위 카테고리)', idPh: '예: terra-base-s', namePh: '예: 테라 베이스',
       options: () => `<optgroup label="PRODUCT">${lines().map((c) => `<option value="line:${esc(c.id)}">${esc(c.name)}</option>`).join('')}</optgroup>`
-        + (matters().length ? `<optgroup label="MATTER">${matters().map((c) => `<option value="matter:${esc(c.id)}">${esc(c.name)}</option>`).join('')}</optgroup>` : '')
         + `<optgroup label="COLLAB">${collabs().map((c) => `<option value="collab:${esc(c.id)}">${esc(c.name)}</option>`).join('')}</optgroup>` },
   };
   let kind = 'plant';
@@ -300,7 +299,7 @@
     setEditor(true);
   };
   /* '+ 새 식물' · '+ 새 제품' · '+ 새 협업 제품' · '+ 새 MATTER 제품' — 구분은 지금 탭의 첫 하위 카테고리로 미리 골라 둠 */
-  const TAB_FIELD = { product: 'line', collab: 'collab', matter: 'matter' };
+  const TAB_FIELD = { product: 'line', collab: 'collab' };
   $('[data-adm-new]').addEventListener('click', () => {
     openEditor(null, tab === 'plant' ? 'plant' : 'product');
     const f = TAB_FIELD[tab];
@@ -667,7 +666,7 @@
     const cnt = countIn(c.kind, c.id);
     return `<li class="adm-cat" data-id="${esc(c.id)}">
       <span class="adm-cat__img">${catImgHtml(c.img)}</span>
-      <span class="adm-cat__text"><b>${esc(c.name)}</b><small><a href="${esc(K.base)}?c=${encodeURIComponent(c.id)}" target="_blank" rel="noopener">${esc(K.base)}?c=${esc(c.id)}</a> · ${NOUN[c.kind]} ${cnt}개${c.kind === 'matter' ? ` · 행사 이름이 '${esc(c.match || c.name)}'(으)로 시작하면 이 묶음` : ''}</small></span>
+      <span class="adm-cat__text"><b>${esc(c.name)}</b><small><a href="${esc(K.base)}?c=${encodeURIComponent(c.id)}" target="_blank" rel="noopener">${esc(K.base)}?c=${esc(c.id)}</a>${c.kind === 'matter' ? ` · 행사 이름이 '${esc(c.match || c.name)}'(으)로 시작하면 이 묶음` : ` · ${NOUN[c.kind]} ${cnt}개`}</small></span>
       <span class="adm-cat__btns">
         <button class="adm-icon" type="button" data-cat-move="-1" aria-label="위로"${i === 0 ? ' disabled' : ''}>↑</button>
         <button class="adm-icon" type="button" data-cat-move="1" aria-label="아래로"${i === n - 1 ? ' disabled' : ''}>↓</button>
@@ -730,7 +729,7 @@
     const del = e.target.closest('[data-cat-del]');
     if (del) {
       const n = countIn(c.kind, c.id);
-      if (n) { PM.toast(`'${c.name}'에 ${NOUN[c.kind]} ${n}개가 있어 지울 수 없습니다. 상품의 구분을 먼저 바꿔 주세요.`); return; }
+      if (n) { PM.toast(`'${c.name}'에 ${NOUN[c.kind] || '상품'} ${n}개가 있어 지울 수 없습니다. 상품의 구분을 먼저 바꿔 주세요.`); return; }
       if (!del.dataset.armed) {
         del.dataset.armed = '1';
         del.textContent = '한 번 더 누르면 삭제';
