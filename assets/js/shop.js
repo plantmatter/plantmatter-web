@@ -95,9 +95,19 @@
     return runs.map(([s, it]) => (it ? `<i>${esc(s)}</i>` : esc(s))).join(' ');
   };
   const hasTaxon = (p) => Boolean(p && !p.sub && p.taxon && String(p.taxon.genus || '').trim());
+  /* sp. 뒤에 유통명(식별명)이 없으면 산지를 괄호 안에 영어로 자동 표기 (사장님 지시 2026-12-12) — 예: Piper sp. (Malaysia)
+     산지 = 상품의 원산지 영어(origin.en) · 종소명이 있거나(aff. · cf.) 식별명을 직접 쓴 식물은 그대로 */
+  const withRegion = (t, origin) => {
+    const n = normTaxon(t);
+    const v = (k) => String(n[k] || '').trim();
+    const en = origin && String(origin.en || '').trim();
+    if (v('qualifier') === 'sp.' && !v('epithet') && !v('ident') && en) n.ident = `(${en})`;
+    return n;
+  };
+  const taxonOf = (p) => withRegion(p.taxon, p.origin);
   /* 학명 (식물 상세 › 개체 정보 · 명명자 포함): taxon → 없으면 sciName [이탤릭, 나머지] → 없으면 유통명(sci) */
   const sciNameHtml = (p) => {
-    if (hasTaxon(p)) return taxonHtml(p.taxon, true);
+    if (hasTaxon(p)) return taxonHtml(taxonOf(p), true);
     if (p.sub || !(p.sciName && (p.sciName[0] || p.sciName[1]))) return sciHtml(p);
     const [italic = '', rest = ''] = p.sciName;
     return `<i>${esc(italic)}</i>${rest ? ' ' + esc(rest) : ''}`;
@@ -105,7 +115,7 @@
   const codeHtml = (p) => (p && p.code ? `<span class="sci-code">${esc(p.code)}</span>` : '');
   const sciHtml = (p) => {
     if (p.sub) return esc(p.sub);
-    if (hasTaxon(p)) return taxonHtml(p.taxon);   // 유통명: 명명자 없이
+    if (hasTaxon(p)) return taxonHtml(taxonOf(p));   // 유통명: 명명자 없이
     const [italic = '', rest = ''] = p.sci || [];
     return `<i>${esc(italic)}</i>${rest ? ' ' + esc(rest) : ''}`;
   };
@@ -157,5 +167,5 @@
   const saveOrder = (o) => { try { sessionStorage.setItem(ORDER_KEY, JSON.stringify(o)); } catch (e) {} };
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
-  window.PM_SHOP = { config, esc, won, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
+  window.PM_SHOP = { config, esc, won, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, withRegion, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
 })();

@@ -24,6 +24,12 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
   결제 화면(주문/결제) 주문 상품 사진 틀은 1:1 (style.css `.co-item__img` · 목록 썸네일 3:4 를 가운데 기준으로 잘라 보임).
 - 확인: 보정 전후 그림자 경계를 확대하거나 200~255 를 늘려 보고, 그림자 끝이 원본과 같은 폭으로 풀리는지 볼 것.
 
+## 식물 이름 표기 (shop.js `taxonParts` · `withRegion`)
+
+- Genus [sp. · aff. · cf.] 종소명 [subsp. · var. · f. 종하소명] [명명자] [‘식별명’] — 속명 · 종소명 · 종하소명만 이탤릭
+- **sp. 뒤에 유통명(식별명)이 없으면 원산지(영어 · `origin.en`)를 괄호로 자동 표기** (사장님 지시 2026-12-12) — 예: Piper sp. (Malaysia)
+  관리자 편집 창의 미리보기 · 영어 이름 · 저장되는 유통명(sci)도 같은 규칙 · 식별명을 직접 '(Malaysia)'처럼 괄호째 쓰면 따옴표 없이 그대로
+
 ## 상세 페이지 사진 표시 (product.js · layout.js)
 
 - 상세 사진 틀 (style.css `.pd__img`): **PC** 는 모든 제품의 대표(첫 장)가 3:4 (`.is-main` · 가로는 1:1 틀과 같음 → 세로가 더 김) · 둘째 장부터 1:1.

@@ -47,7 +47,7 @@
   const secondLine = (p) => {
     if (p.sub) return esc(p.sub);
     const code = p.code ? ' ' + esc(p.code) : '';
-    if (p.taxon && p.taxon.genus && window.PM_SHOP) return window.PM_SHOP.taxonHtml(p.taxon, true) + code;
+    if (p.taxon && p.taxon.genus && window.PM_SHOP) return window.PM_SHOP.taxonHtml(window.PM_SHOP.withRegion(p.taxon, p.origin), true) + code;   // sp. + 식별명 없음 → (원산지 영어)
     return p.sci ? `<i>${esc(p.sci[0] || '')}</i>${p.sci[1] ? ' ' + esc(p.sci[1]) : ''}${code}` : '';
   };
 
@@ -355,16 +355,18 @@
     return t;
   };
   const numTag = () => (F.name_ko.value.trim().match(/\s*(#\S+)$/) || [])[1] || '';
-  const englishName = (t) => { const base = window.PM_SHOP.taxonText(t); return base ? `${base}${numTag() ? ` ${numTag()}` : ''}` : ''; };
+  const regionOf = () => ({ en: F.origin_en.value.trim() });   // sp. + 식별명 없음 → 원산지(영어)를 괄호로 (shop.js withRegion)
+  const englishName = (t) => { const base = window.PM_SHOP.taxonText(window.PM_SHOP.withRegion(t, regionOf())); return base ? `${base}${numTag() ? ` ${numTag()}` : ''}` : ''; };
   const taxonEl = $('[data-adm-taxon]');
   const showTaxon = () => {
     const t = taxonFromForm();
     if (!t.genus) { taxonEl.innerHTML = ''; return; }
     const S = window.PM_SHOP;
-    taxonEl.innerHTML = `<span>이름 아래</span> ${S.taxonHtml(t)}<br><span>개체 정보 학명</span> ${S.taxonHtml(t, true)}<br><span>English</span> ${esc(englishName(t))}`;
+    const tr = S.withRegion(t, regionOf());
+    taxonEl.innerHTML = `<span>이름 아래</span> ${S.taxonHtml(tr)}<br><span>개체 정보 학명</span> ${S.taxonHtml(tr, true)}<br><span>English</span> ${esc(englishName(t))}`;
     if (isPlantKind()) suggestId(englishName(t));
   };
-  [...TX_FIELDS.map(([, n]) => n), 'name_ko'].forEach((k) => F[k].addEventListener('input', showTaxon));
+  [...TX_FIELDS.map(([, n]) => n), 'name_ko', 'origin_en'].forEach((k) => F[k].addEventListener('input', showTaxon));   // 원산지(영어)를 바꾸면 sp. 뒤 (산지) 표기도 바로
   ['tx_qual', 'tx_rank'].forEach((k) => F[k].addEventListener('change', showTaxon));
   /* 맞지 않는 조합은 저장 전에 알려 줌 → [메시지, 고칠 칸] */
   const taxonProblem = (t) => {
@@ -490,8 +492,9 @@
     if (!t || !t.genus) return { taxon: null, sci: null, sci_name: null };
     const S = window.PM_SHOP;
     const head = t.qualifier ? t.genus : [t.genus, t.epithet].filter(Boolean).join(' ');
-    const trade = S.taxonText(t);
-    const full = S.taxonText(t, true);
+    const tr = S.withRegion(t, regionOf());   // 예전 칸(sci)에도 자동 산지 표기를 넣어 둠 (검색 · 앱)
+    const trade = S.taxonText(tr);
+    const full = S.taxonText(tr, true);
     return {
       taxon: t,
       sci: [head, trade.slice(head.length).trim()],
