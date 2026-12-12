@@ -58,7 +58,7 @@
      계통 코드(예: LA0515-05)는 여기 붙이지 않고 식물 상세 › 개체 정보를 펼쳤을 때만 보임 (codeHtml) */
   /* ---------- 식물 이름 구성 (Supabase taxon · supabase/web16_taxon.sql) ----------
      { genus 속명, qualifier 동정 한정어, epithet 종소명, rank 종하 분류 계급, infra 종하소명, author 명명자, ident 별칭 및 식별명 }
-     → Genus [sp. | aff. | cf.] epithet [subsp. | var. | f. infra] [Author] [‘ident’]
+     → Genus [sp. | aff. | cf.] epithet [subsp. | var. | f. infra] [Author] [‘ident’ | (산지)]
      속명 · 종소명 · 종하소명만 이탤릭 · 한정어 · 계급 · 명명자 · 식별명은 바른 글씨 · 식별명은 ‘ ’ 안에 */
   const INFRA = ['subsp.', 'var.', 'f.', 'ssp.'];
   /* 예전 저장 방식(qualifier 에 var. · 종소명 칸에 '종소명 변종명')도 같은 꼴로 */
@@ -85,7 +85,7 @@
     if (v('rank') && v('infra')) out.push([v('rank'), false], [v('infra'), true]);
     if (withAuthor && v('author')) out.push([v('author'), false]);
     const ident = String(t.ident || '').trim().replace(/^['‘’"“”]+|['‘’"“”]+$/g, '').trim();
-    if (ident) out.push([`‘${ident}’`, false]);
+    if (ident) out.push([/^\(.+\)$/.test(ident) ? ident : `‘${ident}’`, false]);   // (Malaysia) 처럼 괄호로 쓴 산지 표기는 따옴표 없이 그대로 (사장님 지시 2026-12-12 · Piper sp. (Malaysia))
     return out;
   };
   const taxonText = (t, withAuthor = false) => taxonParts(t, withAuthor).map(([s]) => s).join(' ');
