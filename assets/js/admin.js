@@ -129,7 +129,7 @@
     productsLoaded = true;
     renderProducts();
   };
-  const rowHtml = (p, i, n) => `<li class="adm-row${p.status === 'hidden' ? ' is-hidden' : ''}" data-id="${esc(p.id)}">
+  const rowHtml = (p, i, n, fixed) => `<li class="adm-row${p.status === 'hidden' ? ' is-hidden' : ''}" data-id="${esc(p.id)}">
       <span class="adm-row__img${p.plain ? ' is-plain' : ''}">${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy">` : ''}</span>
       <span class="adm-row__text">
         <a class="adm-row__name" href="/product/?id=${encodeURIComponent(p.id)}" target="_blank" rel="noopener">${esc((p.name && p.name.ko) || p.id)}</a>
@@ -140,8 +140,8 @@
       <label class="adm-row__field"><span>재고</span><input name="stock" inputmode="numeric" value="${p.stock ?? ''}" placeholder="관리 안 함"></label>
       <label class="adm-row__field"><span>상태</span><span class="select"><select name="status">${Object.entries(STATUS).map(([v, l]) => `<option value="${v}"${p.status === v ? ' selected' : ''}>${l}</option>`).join('')}</select><svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></span></label>
       <span class="adm-row__btns">
-        <button class="adm-icon" type="button" data-move="-1" aria-label="위로"${i === 0 ? ' disabled' : ''}>↑</button>
-        <button class="adm-icon" type="button" data-move="1" aria-label="아래로"${i === n - 1 ? ' disabled' : ''}>↓</button>
+        ${fixed ? '' : `<button class="adm-icon" type="button" data-move="-1" aria-label="위로"${i === 0 ? ' disabled' : ''}>↑</button>
+        <button class="adm-icon" type="button" data-move="1" aria-label="아래로"${i === n - 1 ? ' disabled' : ''}>↓</button>`}
         <button class="btn-line adm-row__edit" type="button" data-edit>편집</button>
         <button class="btn-buy adm-row__save" type="button" data-save hidden>저장</button>
       </span>
@@ -154,11 +154,14 @@
   const NOUN = { plant: '식물', product: '제품', collab: '협업 제품' };
   const renderProducts = () => {
     if (!PRODUCT_TABS.includes(tab)) return;
+    /* 식물은 사이트와 같이 최근 올린 순 (products.js · 사장님 지시 2026-12-14) — 순서 ↑↓ 없음 · 제품 · 협업 제품은 정한 순서(sort) + ↑↓ */
+    const fixed = tab === 'plant';
     const list = products.filter((p) => tabOf(p) === tab);
+    if (fixed) list.sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0) || (a.sort || 0) - (b.sort || 0) || String(a.id).localeCompare(String(b.id)));
     const selling = list.filter((p) => p.status === 'available' && p.stock !== 0).length;
-    $('[data-adm-count]').textContent = `${NOUN[tab]} ${list.length}개 · 판매 중 ${selling}`;
+    $('[data-adm-count]').textContent = `${NOUN[tab]} ${list.length}개 · 판매 중 ${selling}${fixed ? ' · 최근 올린 순 (사이트와 같음)' : ''}`;
     $('[data-adm-new]').textContent = `+ 새 ${NOUN[tab]}`;
-    listEl.innerHTML = list.length ? `<ul class="adm-list">${list.map((p, i) => rowHtml(p, i, list.length)).join('')}</ul>` : `<p class="adm__empty">등록된 ${NOUN[tab]}이 없습니다.</p>`;
+    listEl.innerHTML = list.length ? `<ul class="adm-list">${list.map((p, i) => rowHtml(p, i, list.length, fixed)).join('')}</ul>` : `<p class="adm__empty">등록된 ${NOUN[tab]}이 없습니다.</p>`;
   };
   const numOrNull = (v) => { const d = String(v).replace(/[^\d]/g, ''); return d === '' ? null : Number(d); };
 

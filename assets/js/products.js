@@ -230,6 +230,16 @@ window.PM_PRODUCTS = [
     }
     return p;
   };
+  /* 순서: 식물(PLANT · category)은 올린 순서 — 최근 올린 식물이 맨 앞 (created_at · 사장님 지시 2026-12-14 · 같은 때 올린 것은 sort 순)
+     제품(PRODUCT · COLLAB)은 관리자에서 정한 순서(sort) 그대로 */
+  var plantsNewestFirst = function (rows) {
+    var all = rows.map(function (r, i) { return { r: r, i: i }; });
+    var plants = all.filter(function (x) { return Boolean(x.r.category); }).sort(function (a, b) {
+      return (Date.parse(b.r.created_at) || 0) - (Date.parse(a.r.created_at) || 0) || a.i - b.i;
+    });
+    var rest = all.filter(function (x) { return !x.r.category; });
+    return plants.concat(rest).map(function (x) { return x.r; });
+  };
   var get = function (url) {
     return window.fetch
       ? fetch(url, { headers: { apikey: KEY } }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
@@ -243,7 +253,7 @@ window.PM_PRODUCTS = [
     var rows = got[0];
     var cats = got[1];
     if (Array.isArray(cats) && cats.length && window.PM_SET_CATEGORIES) window.PM_SET_CATEGORIES(cats);
-    if (Array.isArray(rows) && rows.length) window.PM_PRODUCTS = rows.map(fromRow);
+    if (Array.isArray(rows) && rows.length) window.PM_PRODUCTS = plantsNewestFirst(rows).map(fromRow);
     return window.PM_PRODUCTS;
   });
 })();

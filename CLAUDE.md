@@ -58,6 +58,11 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - 제품 상세 페이지(상품)에는 배송비를 넣지 않음.
 - 금액: 4,500원, 상품 합계 50,000원 이상 무료 — shop.js `shippingFee` · `freeShippingOver` = 함수 `SHIPPING` (세 곳 같게)
 
+## 상품 목록 순서 (사장님 지시 2026-12-14)
+
+- **식물(PLANT)은 최근 올린 순** (shop_products.created_at · 같은 때 올린 것은 sort 순) — products.js `plantsNewestFirst` · 관리자 PLANT 탭도 같은 순서로 보이고 순서 ↑↓ 없음 (admin.js `fixed`)
+- 제품(PRODUCT) · 협업 제품(COLLAB)은 지금처럼 관리자에서 정한 순서(sort · ↑↓)
+
 ## 상품 목록 '판매 중인 상품만 보기' (사장님 지시 2026-12-14)
 
 - PLANT · PRODUCT · COLLAB(협업사별) 목록의 개수 옆 체크 — shop.js `mountSaleToggle` · `onSale` (plant.js · group.js) · COLLAB 전체(협업사 카드) · MATTER 에는 없음
