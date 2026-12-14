@@ -1474,3 +1474,9 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .pd__cta [data-rs-open] { padding: 0 12px; line-height: 1.3; }
 .adm-row__rs { font-weight: 400; color: var(--text); }   /* 관리자 제품 목록: 재입고 알림 신청 수 (admin.js) */
 .acc__sub { display: block; margin-top: 2px; font-size: 12px; line-height: 1.6; color: var(--muted); }   /* 제품 정보 표의 작은 글씨 (예: 사용 및 시간 경과에 따라 에이징 발생 · product.js specRows) */
+
+/* CONTACT › CUSTOMER SUPPORT (맨 앞 탭 · 사장님 지시 2026-12-14): 1:1 문의 양식 (inquiry.js) — B2B · COLLAB 양식과 같은 간격 */
+.ct .inq__guest { max-width: none; margin: 14px 0 0; }
+.ct .inq__form, .ct .inq-done { max-width: none; margin-top: 40px; padding-top: 0; border-top: 0; }
+.ct .inq__guest:not([hidden]) + .inq__form { margin-top: 28px; }
+.ct .inq-hist { max-width: none; margin-top: 64px; }

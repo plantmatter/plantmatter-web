@@ -1,8 +1,8 @@
 // PLANT MATTER — CONTACT 페이지 문의 받기 (Supabase Edge Function 'wholesale-inquiry')
-// /contact/ 의 두 양식을 받습니다 (보내는 값 kind 로 구분):
+// /contact/ 의 양식들을 받습니다 (보내는 값 kind 로 구분):
 //   kind=b2b (기본) : 도매(B2B) 문의 → wholesale_inquiries 표 · 사업자등록증은 wholesale-docs 비공개 버킷
 //   kind=collab     : 협업 제안      → collab_proposals 표
-//   kind=support    : 1:1 문의 (하단 '1:1 문의하기' · /inquiry/) → support_inquiries 표 (supabase/web34) · 로그인한 회원이면 회원과 연결
+//   kind=support    : 1:1 문의 (CONTACT 맨 앞 CUSTOMER SUPPORT · /contact/ · 하단 '1:1 문의하기') → support_inquiries 표 (supabase/web34) · 로그인한 회원이면 회원과 연결
 //   kind=support_answer : 관리자 답변 저장 + 고객에게 답변 메일 (마이페이지 › 관리자 › 이용자 관리 › 1:1 문의 · 관리자만)
 // 내용 확인 → 저장 → 운영자에게 메일
 //
@@ -289,9 +289,9 @@ const handleSupport = async (req: Request, f: FormData, resend: string, to: stri
 
 /* 관리자 답변 (kind=support_answer) — 저장 + 고객에게 답변 메일 (send=no 면 메일 없이 저장만) */
 const ANSWER_MAIL: Record<string, { subject: string; hello: (n: string) => string; q: string; a: string; foot: string; member: string }> = {
-  ko: { subject: '[PLANT MATTER] 1:1 문의에 답변드립니다', hello: (n) => `안녕하세요, ${n} 님. PLANT MATTER 입니다. 문의하신 내용에 답변드립니다.`, q: '문의하신 내용', a: '답변', foot: '더 궁금하신 점은 이 메일에 답장하시거나 사이트의 1:1 문의로 남겨 주세요.', member: '회원으로 문의하신 경우 사이트의 1:1 문의(plantmatter.kr/inquiry/)에서도 답변을 보실 수 있습니다.' },
-  en: { subject: '[PLANT MATTER] Reply to your inquiry', hello: (n) => `Hello ${n}, this is PLANT MATTER. Here is our reply to your inquiry.`, q: 'Your inquiry', a: 'Our reply', foot: 'If you have any further questions, simply reply to this e-mail or send us a new inquiry on our website.', member: 'As a member, you can also see this reply on our website (plantmatter.kr/inquiry/).' },
-  ja: { subject: '[PLANT MATTER] お問い合わせへのご回答', hello: (n) => `${n} 様、PLANT MATTERです。お問い合わせいただいた内容についてご回答いたします。`, q: 'お問い合わせ内容', a: 'ご回答', foot: 'ほかにご不明な点がございましたら、このメールにご返信いただくか、サイトの1:1お問い合わせからお送りください。', member: '会員としてお問い合わせいただいた場合は、サイトの1:1お問い合わせ（plantmatter.kr/inquiry/）でもご回答をご覧いただけます。' },
+  ko: { subject: '[PLANT MATTER] 1:1 문의에 답변드립니다', hello: (n) => `안녕하세요, ${n} 님. PLANT MATTER 입니다. 문의하신 내용에 답변드립니다.`, q: '문의하신 내용', a: '답변', foot: '더 궁금하신 점은 이 메일에 답장하시거나 사이트의 1:1 문의로 남겨 주세요.', member: '회원으로 문의하신 경우 사이트의 1:1 문의(plantmatter.kr/contact/)에서도 답변을 보실 수 있습니다.' },
+  en: { subject: '[PLANT MATTER] Reply to your inquiry', hello: (n) => `Hello ${n}, this is PLANT MATTER. Here is our reply to your inquiry.`, q: 'Your inquiry', a: 'Our reply', foot: 'If you have any further questions, simply reply to this e-mail or send us a new inquiry on our website.', member: 'As a member, you can also see this reply on our website (plantmatter.kr/contact/).' },
+  ja: { subject: '[PLANT MATTER] お問い合わせへのご回答', hello: (n) => `${n} 様、PLANT MATTERです。お問い合わせいただいた内容についてご回答いたします。`, q: 'お問い合わせ内容', a: 'ご回答', foot: 'ほかにご不明な点がございましたら、このメールにご返信いただくか、サイトの1:1お問い合わせからお送りください。', member: '会員としてお問い合わせいただいた場合は、サイトの1:1お問い合わせ（plantmatter.kr/contact/）でもご回答をご覧いただけます。' },
 };
 const handleSupportAnswer = async (req: Request, f: FormData, resend: string) => {
   const user = await userOf(req);

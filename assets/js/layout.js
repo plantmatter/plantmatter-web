@@ -320,7 +320,7 @@ ${collabItems}
     + footCol('footColCs', '고객서비스', [
       footLink('footOrders', '주문 조회', ordersHref(), ' data-orders-link'),   // 로그인 → 마이페이지 › 주문 내역 · 아니면 비회원 주문 조회 /order/ (사장님 지시 2026-12-10)
       footLink('footReturns', '배송 · 교환 · 환불', '/guide/'),
-      footLink('footInquiry', '1:1 문의하기', '/inquiry/'),   // 1:1 문의 (inquiry.js · 답변은 이용자 관리 · 사장님 지시 2026-12-10)
+      footLink('footInquiry', '1:1 문의하기', '/contact/'),   // 1:1 문의 = CONTACT 맨 앞 CUSTOMER SUPPORT (inquiry.js · 답변은 이용자 관리 · 사장님 지시 2026-12-10 · 2026-12-14)
       footLink('footB2B', '도매 문의', '/contact/?c=b2b'),
       footLink('footCollab', '협업 제안', '/contact/?c=collab')
     ])

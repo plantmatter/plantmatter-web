@@ -62,27 +62,104 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://qssrtzvipwvxcfszxomo.supabase.co" crossorigin>   <!-- 제품 목록(Supabase)을 빨리 읽도록 미리 연결 -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;0,700;0,800;1,300;1,700&family=Noto+Sans+KR:wght@300;700&family=Noto+Sans+JP:wght@300;700&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261214p">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261214q">
 </head>
 <body class="page-sub page-ct">
   <!-- 상단 바 · PLANT 메뉴 (공통: assets/js/layout.js) -->
-  <script src="/assets/js/layout.js?v=20261214p"></script>
+  <script src="/assets/js/layout.js?v=20261214q"></script>
   <script>PM_LAYOUT.top()</script>
 
-  <!-- ───────── CONTACT · 도매 문의 ─────────
+  <!-- ───────── CONTACT · CUSTOMER SUPPORT(1:1 문의) · B2B(도매 문의) · COLLAB(협업 제안) ─────────
        양식 처리: assets/js/contact.js → Supabase Edge Function 'wholesale-inquiry' (supabase/functions/) → 운영자 메일 -->
   <main class="ct" id="main">
     <!-- 제목 + 분류 탭 (PLANT 목록과 같은 모양 · PC: 한 줄 · 모바일: 위아래) — 주소 /contact/?c=b2b · ?c=collab -->
     <div class="ct__top">
       <div class="ct__head">
-        <h1 class="ct__title" data-ct-title>B2B</h1>
+        <h1 class="ct__title" data-ct-title>CUSTOMER SUPPORT</h1>
       </div>
       <nav class="pills ct__tabs" aria-label="CONTACT" data-ct-tabs>
-        <a class="pill is-active" href="/contact/?c=b2b" data-ct="b2b" aria-current="page">B2B</a>
+        <a class="pill is-active" href="/contact/" data-ct="support" aria-current="page">CUSTOMER SUPPORT</a>
+        <a class="pill" href="/contact/?c=b2b" data-ct="b2b">B2B</a>
         <a class="pill" href="/contact/?c=collab" data-ct="collab">COLLAB</a>
       </nav>
     </div>
-    <section class="ct__sec" data-ct-panel="b2b" aria-labelledby="ct-wholesale">
+    <!-- CUSTOMER SUPPORT (/contact/ · 맨 앞 탭 · 사장님 지시 2026-12-14) — 1:1 문의 양식 + 회원의 '내 문의 내역' (assets/js/inquiry.js · 예전 /inquiry/ 는 여기로 옮겨 감) -->
+    <section class="ct__sec ct__sec--support" data-ct-panel="support" aria-labelledby="ct-support" data-inq>
+      <h2 class="ct__h" id="ct-support" data-i18n="inqTitle">1:1 문의</h2>
+      <div class="ct__content">
+        <p class="ct__lead" data-i18n="inqLead">궁금하신 점을 남겨 주시면 확인한 뒤 답변드립니다.</p>
+        <p class="inq__guest" data-inq-guest hidden><span data-i18n="inqGuestNote">비회원 문의의 답변은 이메일로 보내 드립니다. 로그인하고 문의하시면 문의 내역과 답변을 이 화면에서도 보실 수 있습니다.</span> <a href="/account/?next=%2Fcontact%2F" data-i18n="login">로그인</a></p>
+        <form class="inq__form" data-inq-form novalidate>
+          <div class="field">
+            <label for="q-topic" data-i18n="inqTopic">문의 유형</label>
+            <div class="select"><select id="q-topic" name="topic" required>
+              <option value="" data-i18n="inqTopicPick">선택해 주세요</option>
+              <option value="order" data-i18n="inqT_order">주문 · 결제</option>
+              <option value="shipping" data-i18n="inqT_shipping">배송</option>
+              <option value="return" data-i18n="inqT_return">교환 · 반품 · 환불</option>
+              <option value="product" data-i18n="inqT_product">상품</option>
+              <option value="member" data-i18n="inqT_member">회원 · 적립금</option>
+              <option value="etc" data-i18n="inqT_etc">기타</option>
+            </select><svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></div>
+            <p class="field__err" aria-live="polite"></p>
+          </div>
+          <div class="field">
+            <label for="q-order" data-i18n="inqOrder">주문번호 (선택)</label>
+            <input id="q-order" name="orderId" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="예: PM20261210ABCDEFGHJK" data-i18n-attr="placeholder: inqOrderPh">
+            <p class="field__err" aria-live="polite"></p>
+          </div>
+          <div class="field">
+            <label for="q-title" data-i18n="inqSubject">제목</label>
+            <input id="q-title" name="title" maxlength="100" autocomplete="off" required>
+            <p class="field__err" aria-live="polite"></p>
+          </div>
+          <div class="field">
+            <label for="q-message" data-i18n="inqMessage">문의 내용</label>
+            <textarea id="q-message" name="message" rows="7" maxlength="3000" required placeholder="궁금하신 점을 자세히 적어 주세요." data-i18n-attr="placeholder: inqMessagePh"></textarea>
+            <p class="field__err" aria-live="polite"></p>
+          </div>
+          <div class="field">
+            <label for="q-name" data-i18n="inqName">이름</label>
+            <input id="q-name" name="name" maxlength="40" autocomplete="name" required>
+            <p class="field__err" aria-live="polite"></p>
+          </div>
+          <div class="field">
+            <label for="q-email" data-i18n="inqEmail">이메일 (답변을 받으실 주소)</label>
+            <input id="q-email" name="email" type="email" data-rule="email" maxlength="120" autocomplete="email" inputmode="email" required>
+            <p class="field__err" aria-live="polite"></p>
+          </div>
+          <div class="field">
+            <label for="q-phone" data-i18n="inqPhone">휴대폰 번호 (선택)</label>
+            <input id="q-phone" name="phone" data-rule="phone" data-digits maxlength="13" autocomplete="tel" inputmode="numeric">
+            <p class="field__err" aria-live="polite"></p>
+          </div>
+          <div class="ws__trap" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+          <div class="agree" data-agree-box>
+            <div class="agree__row">
+              <label class="check"><input type="checkbox" data-agree="privacy" required><span class="check__box" aria-hidden="true"></span><span data-i18n="wsAgree">[필수] 개인정보 수집·이용 동의</span></label>
+              <button class="agree__view" type="button" data-view-toggle aria-expanded="false" data-i18n="view">보기</button>
+              <p class="agree__text" data-i18n="inqPrivacyText" hidden></p>
+              <a class="agree__text agree__full" href="/privacy/" target="_blank" rel="noopener" data-i18n="privacyFull" hidden>개인정보처리방침 전문 보기 →</a>
+            </div>
+            <p class="agree__err" role="alert"></p>
+          </div>
+          <p class="auth__err" data-inq-err role="alert" hidden></p>
+          <button class="btn-buy" type="submit" data-inq-send data-i18n="inqSend">문의 보내기</button>
+        </form>
+
+        <div class="ws-done inq-done" data-inq-done hidden tabindex="-1">
+          <p class="ws-done__title" data-i18n="inqDoneTitle">문의가 접수되었습니다</p>
+          <p class="ws-done__text" data-inq-done-text data-i18n="inqDoneText">확인한 뒤 남겨 주신 이메일로 답변드리겠습니다.</p>
+          <button class="btn-line" type="button" data-inq-again data-i18n="inqAgain">다른 문의 남기기</button>
+        </div>
+
+        <section class="inq-hist" data-inq-history hidden aria-labelledby="inq-hist-title">
+          <h2 class="inq-hist__title" id="inq-hist-title" data-i18n="inqHistory">내 문의 내역</h2>
+          <div data-inq-list></div>
+        </section>
+      </div>
+    </section>
+    <section class="ct__sec" data-ct-panel="b2b" aria-labelledby="ct-wholesale" hidden>
       <h2 class="ct__h" id="ct-wholesale" data-i18n="wsTitle">도매 문의</h2>
       <div class="ct__content">
         <p class="ct__lead" data-i18n="wsLead">식물 매장, 카페·쇼룸 같은 공간, 조경·인테리어 업체의 도매 및 대량 구매 문의를 받습니다.</p>
@@ -223,12 +300,15 @@
   <!-- 하단 · 검색 · 언어 창 (공통: assets/js/layout.js) -->
   <script>PM_LAYOUT.bottom()</script>
 
-  <script src="/assets/js/i18n.js?v=20261214p" defer></script>
-  <script src="/assets/js/main.js?v=20261214p" defer></script>
-  <script src="/assets/js/products.js?v=20261214p" defer></script>
-  <script src="/assets/js/shop.js?v=20261214p" defer></script>
-  <script src="/assets/js/cart.js?v=20261214p" defer></script>
-  <script src="/assets/js/form.js?v=20261214p" defer></script>
-  <script src="/assets/js/contact.js?v=20261214p" defer></script>
+  <script src="/assets/js/i18n.js?v=20261214q" defer></script>
+  <script src="/assets/js/main.js?v=20261214q" defer></script>
+  <script src="/assets/js/products.js?v=20261214q" defer></script>
+  <script src="/assets/js/shop.js?v=20261214q" defer></script>
+  <script src="/assets/js/cart.js?v=20261214q" defer></script>
+  <script src="/assets/js/form.js?v=20261214q" defer></script>
+  <script src="/assets/vendor/supabase-2.118.0.js" defer></script>
+  <script src="/assets/js/auth.js?v=20261214q" defer></script>
+  <script src="/assets/js/contact.js?v=20261214q" defer></script>
+  <script src="/assets/js/inquiry.js?v=20261214q" defer></script>
 </body>
 </html>
