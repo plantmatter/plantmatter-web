@@ -102,7 +102,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 
 ## 1:1 문의 (사장님 지시 2026-12-10)
 
-- **CONTACT 맨 앞 탭 'CUSTOMER SUPPORT'** (= /contact/ 기본 탭 · 사장님 지시 2026-12-14) 안에서 1:1 문의 — 탭 순서 CUSTOMER SUPPORT · B2B · COLLAB (contact.js `TABS`)
+- **CONTACT 맨 앞 탭 'Customer Support'** (앞글자만 대문자) (= /contact/ 기본 탭 · 사장님 지시 2026-12-14) 안에서 1:1 문의 — 탭 순서 Customer Support · B2B · COLLAB (contact.js `TABS`)
   하단 고객서비스 '1:1 문의하기' · 마이페이지 고객센터 '1:1 문의' → /contact/ · 예전 주소 /inquiry/ 는 /contact/ 로 넘겨 줌 (?order= 그대로) · 양식 = assets/js/inquiry.js ([data-inq] 칸) — 유형 · 주문번호(선택) · 제목 · 내용 · 이름 · 이메일 · 휴대폰(선택) + 개인정보 동의
   보내기 = Edge Function `wholesale-inquiry` (kind=support · 1시간 5건 · 운영자에게 메일 `SUPPORT_TO` 없으면 `WHOLESALE_TO`) → 표 `support_inquiries` (supabase/web34 · 3년 보관 후 자동 삭제)
   회원(로그인)은 이름 · 이메일을 미리 채우고 양식 아래 '내 문의 내역'에서 답변까지 (본인 것만 RLS) · 비회원은 답변을 이메일로 · 주소 끝 ?order=주문번호 면 채워 둠

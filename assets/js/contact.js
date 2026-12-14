@@ -1,5 +1,5 @@
-/* PLANT MATTER — CONTACT (/contact/) · 분류 탭 [CUSTOMER SUPPORT] [B2B] [COLLAB]
-   - CUSTOMER SUPPORT (/contact/ · ?c=support) : 1:1 문의 + 회원의 '내 문의 내역' — 맨 앞 · 기본 탭 (사장님 지시 2026-12-14 · 양식은 assets/js/inquiry.js)
+/* PLANT MATTER — CONTACT (/contact/) · 분류 탭 [Customer Support] [B2B] [COLLAB]
+   - Customer Support (/contact/ · ?c=support · 앞글자만 대문자 — 사장님 지시 2026-12-14) : 1:1 문의 + 회원의 '내 문의 내역' — 맨 앞 · 기본 탭 (사장님 지시 2026-12-14 · 양식은 assets/js/inquiry.js)
    - B2B    (/contact/?c=b2b)    : 도매 문의 — 사업자등록증 첨부
    - COLLAB (/contact/?c=collab) : 협업 제안
    양식을 보내면 Supabase Edge Function 'wholesale-inquiry' 가 내용을 확인해 저장하고 운영자에게 메일로 보냅니다
@@ -16,7 +16,7 @@
     instagram: '',   // 계정 이름, 예: 'plantmatter'
     hours: { ko: '', en: '', ja: '' },   // 응대 시간, 예: { ko: '평일 10:00 – 18:00', en: 'Weekdays 10:00 – 18:00', ja: '平日 10:00 – 18:00' }
   };
-  const TABS = { support: 'CUSTOMER SUPPORT', b2b: 'B2B', collab: 'COLLAB' };   // 주소 ?c= 값 → 탭 · 제목 (이 순서 = 탭 순서, 넘기는 방향)
+  const TABS = { support: 'Customer Support', b2b: 'B2B', collab: 'COLLAB' };   // 주소 ?c= 값 → 탭 · 제목 (이 순서 = 탭 순서, 넘기는 방향)
 
   const PM = window.PM;
   if (!PM || !window.PM_FORM) return;
