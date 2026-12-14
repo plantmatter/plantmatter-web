@@ -15,8 +15,8 @@
   if (!PM || !A) return;
 
   const IMG_BUCKET = 'product-images';
-  const OUT_W = 750;
-  const OUT_H = 1000;
+  const OUT_W0 = 750;
+  const OUT_H0 = 1000;
   const STATUS = { available: '판매 중', soldout: '품절', hidden: '숨김' };
   /* 탭 = 사이트 상단 메뉴 이름 그대로 (사장님 지시 2026-12-10) · 회원 · 적립금 · 방문 통계 · 1:1 문의는 마이페이지 › 관리자 › 이용자 관리 (admin-users.js) · 주문은 주문 관리 (admin-orders.js) */
   const TABS = { plant: 'PLANT', product: 'PRODUCT', collab: 'COLLAB', matter: 'MATTER', contact: 'CONTACT', notice: 'NOTICE' };
@@ -458,7 +458,8 @@
   ['price', 'stock'].forEach((k) => F[k].addEventListener('input', () => { const d = F[k].value.replace(/[^\d]/g, ''); if (d !== F[k].value) F[k].value = d; }));
 
   /* 사진: 세로 3:4 (750×1000) 로 가운데를 기준으로 맞춰 JPEG 로 */
-  const toCover = (file) => new Promise((resolve, reject) => {
+  /* 사진을 OUT_W × OUT_H (3:4) 틀에 맞춰 자름 — MATTER 하위 카테고리 메뉴 사진은 A 판형(720 × 1018 · 사장님 지시 2026-12-14) */
+  const toCover = (file, OUT_W = OUT_W0, OUT_H = OUT_H0) => new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const im = new Image();
     im.onload = () => {
@@ -773,7 +774,7 @@
     const f = e.target.closest('[data-cat-form]');
     const keep = { name: f.elements.name.value, id: f.elements.id ? f.elements.id.value : '', match: f.elements.match ? f.elements.match.value : '' };
     try {
-      const blob = await toCover(e.target.files[0]);
+      const blob = tab === 'matter' ? await toCover(e.target.files[0], 720, 1018) : await toCover(e.target.files[0]);
       if (catImg && catImg.url) URL.revokeObjectURL(catImg.url);
       catImg = { blob, url: URL.createObjectURL(blob) };
       renderCats();

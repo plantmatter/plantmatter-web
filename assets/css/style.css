@@ -1439,3 +1439,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .adm-status--pre { border-color: #5f7d52; color: #5f7d52; }      /* 프리오더 주문 (admin-orders.js) */
 .adm-status--pickup { border-color: var(--text); color: var(--text); background: #f7f7f5; }   /* 방문 수령 */
 .ord__note--tag { color: #5f7d52; }   /* 마이페이지 주문: 프리오더 · 방문 수령 (account.js) */
+
+/* MATTER 썸네일은 A2 포스터 비율 (1:√2 · 사장님 지시 2026-12-14) — 상단 MATTER 메뉴 · 행사 상세의 회차 줄 · 관리자 MATTER 행사 목록 · 포스터 칸
+   다른 메뉴(PLANT · PRODUCT · COLLAB)는 3:4 그대로 · 메뉴 사진 파일도 A 비율(720×1018)로 둠 */
+#menu-matter .mega__img, .ev-sib .pd-sib__img, .adm-ev__img, .adm-evp__item, .adm-evp__none { aspect-ratio: 420 / 594; }

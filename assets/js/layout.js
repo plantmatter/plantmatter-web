@@ -141,7 +141,7 @@ window.PM_TITLE_FOLLOW = function (headEl, barEl) {
      행사 이름이 match 로 시작하면 그 묶음에 들어감 (예: 'THE BOTANICAL VOL.03' → THE BOTANICAL).
      항목을 더하면 상단 MATTER 메뉴와 /matter/ 페이지 탭에 함께 생김. 행사는 앱과 같은 표 matter_events (assets/js/events.js) */
   var MATTERS = [
-    { id: 'the-botanical', name: 'THE BOTANICAL', match: 'THE BOTANICAL', img: '/assets/img/menu/the-botanical.jpg' }
+    { id: 'the-botanical', name: 'THE BOTANICAL', match: 'THE BOTANICAL', img: '/assets/img/menu/the-botanical.jpg?v=2' }
   ];
   window.PM_MATTERS = MATTERS;
 
