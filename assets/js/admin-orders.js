@@ -89,7 +89,7 @@
     const s = stats.sum || {};
     el.innerHTML = `
       <div><dt>오늘 주문</dt><dd>${num(s.today_orders)}건<small>${esc(won(s.today_sales))}</small></dd></div>
-      <div><dt>최근 ${num(stats.days)}일 매출</dt><dd>${esc(won(s.period_sales))}<small>${num(s.period_orders)}건 · 회원 ${num(s.period_members)}건${s.period_canceled ? ` · 취소 ${num(s.period_canceled)}건` : ''}</small></dd></div>
+      <div><dt>최근 ${num(stats.days)}일 매출</dt><dd>${esc(won(s.period_sales))}<small>${num(s.period_orders)}건 · 회원 ${num(s.period_members)}건${s.period_canceled ? ` · 취소 ${num(s.period_canceled)}건` : ''}</small><small>면세 ${esc(won(s.period_tax_free || 0))} · 과세 ${esc(won(s.period_taxable || 0))} (부가세 ${esc(won(s.period_vat || 0))})</small></dd></div>
       <div class="${s.to_ship ? 'is-alert' : ''}"><dt>발송 대기</dt><dd>${num(s.to_ship)}건<small>${s.to_confirm ? `결제 확인 전 ${num(s.to_confirm)}건` : '결제 완료 · 발송 전'}</small></dd></div>
       <div class="${s.cancel_requests ? 'is-alert' : ''}"><dt>취소 요청</dt><dd>${num(s.cancel_requests)}건<small>입금 대기 ${num(s.waiting)}건</small></dd></div>`;
   };

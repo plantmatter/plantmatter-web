@@ -26,7 +26,8 @@
 //   action=restock_sub · restock_state · restock_unsub · restock_send : 재입고 알림 (supabase/web36_restock.sql · 아래 '재입고 알림')
 //
 // ▸ 고객 메일 (주문자 이메일로, 주문할 때 고른 언어 ko · en · ja): 주문 완료 · 입금 안내(가상계좌) · 입금 확인 · 발송 · 취소
-//   결제가 끝난 메일(주문 완료 · 입금 확인)은 구매 영수증 칸을 함께 (receiptBlock · 사장님 지시 2026-12-14) — 판매자 · 결제 일시 · 결제 수단 · 승인 번호 · 품목 · 합계 · 카드 매출전표 링크
+//   결제가 끝난 메일(주문 완료 · 입금 확인)은 구매 영수증 칸을 함께 (receiptBlock · 사장님 지시 2026-12-14) — 판매자 · 결제 일시 · 결제 수단 · 승인 번호 · 품목 · 합계 · 면세/과세 · 카드 매출전표 링크
+// ▸ 면세 (2026-12-15 · web38): 식물은 면세 · 제품은 과세 → 주문에 면세 · 과세 · 부가세 금액 저장 · 이니시스로는 INICIS_TAX_SPLIT=1 일 때만 P_TAX · P_TAXFREE
 //   보낸 기록은 shop_orders.mail_log (같은 메일을 두 번 보내지 않음 · 실패하면 '<종류>_error' 에 이유)
 //
 // ▸ 비밀값은 코드에 넣지 않습니다. Supabase 대시보드 > Edge Functions > Secrets
@@ -89,6 +90,22 @@ const MID = (Deno.env.get('INICIS_MID') ?? '').trim() || 'INIpayTest';
 const TEST = MID === 'INIpayTest';
 const HASHKEY = (Deno.env.get('INICIS_HASHKEY') ?? '').trim() || (TEST ? '3CB8183A4BE283555ACC8363C0360223' : '');   // 테스트 키는 이니시스 결제데모(manual.inicis.com/pay/demo/proDemo.php)의 해시로 확인
 const APIKEY = (Deno.env.get('INICIS_API_KEY') ?? '').trim();
+/* 면세 (사장님 지시 2026-12-15 · supabase/web38_tax_free.sql) — 식물(미가공 농산물)은 면세 · 화분 등 제품은 과세
+   상품 tax_free 가 비어 있으면 식물(category)이면 면세. 배송비 · 적립금은 상품 금액 비율대로 나눔 (SHIP_TAX 로 바꿀 수 있음 · 세무사 확인)
+   이니시스에 면세 금액(P_TAXFREE) · 부가세(P_TAX)를 넘기는 것은 '부가세 업체정함' 계약 뒤에만 → Supabase 비밀값 INICIS_TAX_SPLIT=1 */
+const TAX_SPLIT = (Deno.env.get('INICIS_TAX_SPLIT') ?? '').trim() === '1';
+const SHIP_TAX: 'follow' | 'taxable' = 'follow';   // follow = 배송비도 상품 비율대로 면세 · 과세 · taxable = 배송비는 모두 과세
+const taxFreeOf = (p: Record<string, unknown> | null | undefined) => (p?.tax_free == null ? Boolean(p?.category) : p.tax_free === true);
+const taxSplit = (items: { price: number; qty: number; tax_free?: boolean }[], amount: number, shipping = 0) => {
+  const tf = items.filter((i) => i.tax_free).reduce((t, i) => t + i.price * i.qty, 0);
+  const all = items.reduce((t, i) => t + i.price * i.qty, 0);
+  // 결제 금액(상품 + 배송비 − 적립금)을 비율대로 나눔 — follow: 상품 금액 비율 · taxable: 배송비는 과세 쪽에 더해 비율 계산
+  const base = all + (SHIP_TAX === 'taxable' ? shipping : 0);
+  const taxFree = amount <= 0 || base <= 0 ? 0 : Math.min(amount, Math.round(amount * tf / base));
+  const taxable = amount - taxFree;
+  const vat = Math.round(taxable / 11);   // 과세 금액(부가세 포함)의 1/11
+  return { taxFree, taxable, vat };
+};
 
 const cors = (req: Request) => {
   const o = req.headers.get('origin') ?? '';
@@ -208,10 +225,10 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
 
   // DB 의 지금 가격 · 재고로 다시 계산
   const ids = [...want.keys()];
-  const pr = await api(`/rest/v1/shop_products?select=id,name,price,status,stock,preorder_ship,preorder_until&id=in.(${ids.map(encodeURIComponent).join(',')})`);
+  const pr = await api(`/rest/v1/shop_products?select=id,name,price,status,stock,preorder_ship,preorder_until,tax_free,category&id=in.(${ids.map(encodeURIComponent).join(',')})`);
   if (!pr.ok) return json(req, 500, { error: 'server' });
   const prods = new Map<string, Record<string, unknown>>((await pr.json()).map((p: Record<string, unknown>) => [p.id as string, p]));
-  const items: { id: string; name: string; price: number; qty: number }[] = [];
+  const items: { id: string; name: string; price: number; qty: number; tax_free: boolean }[] = [];
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);   // 한국 날짜
   let preCount = 0;
   let shipFrom = '';   // 프리오더 발송 예정일 (상품 중 가장 늦은 날)
@@ -225,7 +242,7 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
     }
     if (pre) { preCount += 1; if (pre > shipFrom) shipFrom = pre; }
     const nm = (p.name ?? {}) as Record<string, string>;
-    items.push({ id, name: String(nm.ko || nm.en || id).slice(0, 80), price, qty });
+    items.push({ id, name: String(nm.ko || nm.en || id).slice(0, 80), price, qty, tax_free: taxFreeOf(p) });
   }
   // 프리오더 상품은 일반 상품과 따로 주문 · 발송 예정일에 동의해야 함 (전자상거래법 제15조 ① 공급 시기 약정)
   if (preCount && preCount !== items.length) return json(req, 400, { error: 'preorder_mix' });
@@ -246,6 +263,7 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
     points = pointsIn;
   }
   const amount = total - points;   // 실제 결제 금액 (결제창 · 영수증 · 환불 금액)
+  const tax = taxSplit(items, amount, shipping);   // 면세 · 과세(부가세 포함) · 부가세 (web38)
   if (amount > 0 && amount < MIN_PAY) return json(req, 400, { error: 'points_min', min: MIN_PAY, total });
   const orderName = (items.length > 1 ? `${items[0].name} 외 ${items.length - 1}건` : items[0].name).slice(0, 100);
 
@@ -261,6 +279,7 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
     body: JSON.stringify({
       id, user_id: uid, status: 'pending', test: TEST, order_name: orderName,
       amount, subtotal, shipping, points_used: points, items, buyer, ship, lang: text(b.lang, 5) || null, ip_hash: ipHash, view_key: viewKey,
+      amount_tax_free: tax.taxFree, amount_taxable: tax.taxable, vat: tax.vat,
       delivery, preorder, ship_from: preorder ? shipFrom : null,
     }),
   });
@@ -309,6 +328,7 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
     P_NEXT_URL: `${FN_URL}?hook=next`, P_NOTI_URL: `${FN_URL}?hook=noti`, P_CHARSET: 'UTF-8',
     P_TIMESTAMP: ts, P_CHKFAKE: await sha512b64(`${amount}${id}${ts}${HASHKEY}`),
     P_NOTI: site,   // 결과가 돌아올 사이트 (pc · m)
+    ...(TAX_SPLIT ? { P_TAX: String(tax.vat), P_TAXFREE: String(tax.taxFree) } : {}),   // 이니시스 '부가세 업체정함' 계약 뒤에만 (INICIS_TAX_SPLIT=1)
     P_RESERVED: JSON.stringify({ email: buyer.email, phonenum: buyer.phone,
       ...(payType === 'VBANK' ? { vbank_dt: kstStamp(due).slice(0, 8), vbank_tm: '2359' } : {}) }),
   };
@@ -410,7 +430,7 @@ const M: Record<Lang, Record<string, string>> = {
     receipt: '구매 영수증', paidAt: '결제 일시', unit: '단가', qty: '수량', amount: '금액', subtotal: '상품 금액', seller: '판매자', addrLbl: '주소', tel: '연락처',
     lump: '일시불', months: '{n}개월', checkCard: '체크카드', applNo: '승인 번호', cashReceipt: '현금영수증', cashPersonal: '소득공제용 발급', cashBiz: '지출증빙용 발급',
     receiptNote: '이 메일은 구매 영수증으로 보관하실 수 있습니다.', cardSlipNote: '카드사 매출전표는 아래 \'카드 매출전표\'에서 볼 수 있습니다.',
-    btnCardSlip: '카드 매출전표', pointsPay: '적립금',
+    btnCardSlip: '카드 매출전표', pointsPay: '적립금', taxFreeAmt: '면세 금액', taxableAmt: '과세 금액', vatAmt: '부가세', vatIncl: '부가세 포함',
   },
   en: {
     test: '[TEST] ',
@@ -437,7 +457,7 @@ const M: Record<Lang, Record<string, string>> = {
     receipt: 'Receipt', paidAt: 'Paid on', unit: 'Unit price', qty: 'Qty', amount: 'Amount', subtotal: 'Subtotal', seller: 'Seller', addrLbl: 'Address', tel: 'Phone',
     lump: 'single payment', months: '{n} months', checkCard: 'debit card', applNo: 'Approval no.', cashReceipt: 'Cash receipt', cashPersonal: 'issued (personal)', cashBiz: 'issued (business)',
     receiptNote: 'You can keep this email as your receipt.', cardSlipNote: 'The card company slip is under "Card slip" below.',
-    btnCardSlip: 'Card slip', pointsPay: 'Points',
+    btnCardSlip: 'Card slip', pointsPay: 'Points', taxFreeAmt: 'Tax-free amount', taxableAmt: 'Taxable amount', vatAmt: 'VAT', vatIncl: 'incl. VAT',
   },
   ja: {
     test: '[テスト] ',
@@ -464,7 +484,7 @@ const M: Record<Lang, Record<string, string>> = {
     receipt: '購入領収書', paidAt: 'お支払い日時', unit: '単価', qty: '数量', amount: '金額', subtotal: '商品金額', seller: '販売者', addrLbl: '住所', tel: '電話番号',
     lump: '一括払い', months: '{n}回払い', checkCard: 'デビットカード', applNo: '承認番号', cashReceipt: '現金領収証', cashPersonal: '所得控除用に発行', cashBiz: '支出証憑用に発行',
     receiptNote: 'このメールは購入領収書として保管いただけます。', cardSlipNote: 'カード会社の売上票は、下の「カード売上票」からご覧いただけます。',
-    btnCardSlip: 'カード売上票', pointsPay: 'ポイント',
+    btnCardSlip: 'カード売上票', pointsPay: 'ポイント', taxFreeAmt: '非課税金額', taxableAmt: '課税金額', vatAmt: '付加価値税', vatIncl: '付加価値税込',
   },
 };
 const telFmt = (v: unknown) => {
@@ -522,7 +542,7 @@ const mailMark = async (id: string, key: string, val: string, onlyNew: boolean) 
 };
 
 /* 구매 영수증 칸 (결제 완료 · 입금 확인 메일) — 판매자 · 주문번호 · 결제 일시 · 결제 수단(카드 · 할부 · 승인 번호) · 품목(단가 × 수량) · 합계
-   부가세는 따로 적지 않음 (식물은 면세 · 제품은 과세라 섞일 수 있음 — 세금 증빙은 카드 매출전표 · 현금영수증) */
+   + 면세 금액 · 과세 금액(부가세 포함) · 부가세 (주문의 amount_tax_free · amount_taxable · vat — web38 · 예전 주문은 없음) */
 const receiptBlock = async (o: Record<string, any>, lang: Lang) => {
   const L = M[lang];
   const labels = await itemLabels(o, lang);
@@ -564,6 +584,10 @@ const receiptBlock = async (o: Record<string, any>, lang: Lang) => {
     `${L.tel} ${BIZ.phone} · ${BIZ.email}`,
   ];
   const card = pi.type === 'CARD' && o.receipt_url;
+  const taxRows: [string, string][] = o.amount_tax_free == null || Number(o.amount) <= 0 ? [] : [
+    ...(Number(o.amount_tax_free) > 0 ? [[L.taxFreeAmt, won(o.amount_tax_free)] as [string, string]] : []),
+    ...(Number(o.amount_taxable) > 0 ? [[L.taxableAmt, `${won(o.amount_taxable)} (${L.vatIncl} ${won(o.vat ?? 0)})`] as [string, string]] : []),
+  ];
   const cell = 'padding:5px 0;font-size:13px;vertical-align:top';
   const line = 'border-top:1px solid #e8e8e8';
   const html = `<table role="presentation" style="width:100%;border-collapse:collapse;border:1px solid #171717;margin:0 0 28px">
@@ -574,12 +598,13 @@ const receiptBlock = async (o: Record<string, any>, lang: Lang) => {
     `<tr><td style="padding:10px 12px 10px 0;${line};font-size:13px;vertical-align:top">${esc(i.name)}${i.sub ? `<br><span style="color:#777;font-size:12px">${esc(i.sub)}</span>` : ''}<br><span style="color:#777;font-size:12px">${esc(L.unit)} ${esc(won(i.price))} × ${esc(String(i.qty))}</span></td><td style="padding:10px 0;${line};font-size:13px;text-align:right;vertical-align:top;white-space:nowrap">${esc(won(i.price * i.qty))}</td></tr>`).join('')}
 <tr><td colspan="2" style="${line};padding:6px 0 0;font-size:0;line-height:0">&nbsp;</td></tr>
 ${sums.map(([k, v]) => `<tr><td style="${cell};color:#777">${esc(k)}</td><td style="${cell};text-align:right">${esc(v)}</td></tr>`).join('')}
-<tr><td style="padding:12px 0 4px;border-top:1px solid #171717;font-size:14px;font-weight:700">${esc(L.total)}</td><td style="padding:12px 0 4px;border-top:1px solid #171717;font-size:17px;font-weight:700;text-align:right;white-space:nowrap">${esc(won(o.amount))}</td></tr></table></td></tr>
+<tr><td style="padding:12px 0 4px;border-top:1px solid #171717;font-size:14px;font-weight:700">${esc(L.total)}</td><td style="padding:12px 0 4px;border-top:1px solid #171717;font-size:17px;font-weight:700;text-align:right;white-space:nowrap">${esc(won(o.amount))}</td></tr>
+${taxRows.map(([k, v]) => `<tr><td style="padding:2px 0;font-size:12px;color:#777">${esc(k)}</td><td style="padding:2px 0;font-size:12px;color:#777;text-align:right;white-space:nowrap">${esc(v)}</td></tr>`).join('')}</table></td></tr>
 <tr><td style="padding:14px 20px 16px"><p style="margin:0;padding-top:12px;border-top:1px dashed #cfcfcf;color:#777;font-size:12px;line-height:1.7"><span style="color:#171717">${esc(L.seller)}</span><br>${sellerLines.map(esc).join('<br>')}</p>
 <p style="margin:10px 0 0;color:#777;font-size:12px;line-height:1.7">${esc(L.receiptNote)}${card ? ` ${esc(L.cardSlipNote)}` : ''}</p></td></tr></table>`;
   const text = [`[${L.receipt}]`, ...meta.map(([k, v]) => `${k}: ${v}`), '',
     ...items.map((i: any) => `${i.name}${i.sub ? ` (${i.sub})` : ''}  ${won(i.price)} × ${i.qty} = ${won(i.price * i.qty)}`), '',
-    ...sums.map(([k, v]) => `${k}: ${v}`), `${L.total}: ${won(o.amount)}`, '',
+    ...sums.map(([k, v]) => `${k}: ${v}`), `${L.total}: ${won(o.amount)}`, ...taxRows.map(([k, v]) => `${k}: ${v}`), '',
     `${L.seller}: ${sellerLines.join(' / ')}`, `${L.receiptNote}${card ? ` ${L.cardSlipNote}` : ''}`].join('\n');
   return { html, text };
 };

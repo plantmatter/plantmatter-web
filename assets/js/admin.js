@@ -34,6 +34,8 @@
   const collabs = () => window.PM_COLLABS || [];
   const lines = () => window.PM_PRODUCT_LINES || [];
   const matters = () => window.PM_MATTERS || [];
+  /* 면세 (supabase/web38): 비어 있으면 식물(category)이면 면세 — 결제 서버 taxFreeOf 와 같게 */
+  const taxFreeOf = (p) => (p.tax_free == null ? Boolean(p.category) : p.tax_free === true);
   const where = (p) => {
     const c = cats().find((x) => x.id === p.category);
     if (c) return `PLANT · ${c.name}`;
@@ -134,7 +136,7 @@
       <span class="adm-row__text">
         <a class="adm-row__name" href="/product/?id=${encodeURIComponent(p.id)}" target="_blank" rel="noopener">${esc((p.name && p.name.ko) || p.id)}</a>
         <span class="adm-row__sub">${secondLine(p)}</span>
-        <span class="adm-row__where">${esc(where(p))}${p.exact ? ' · 동일 개체 배송' : ''}${p.preorder_ship ? ` · 프리오더 ${esc(p.preorder_ship.slice(5).replace('-', '.'))} 발송${p.preorder_until ? ` (${esc(p.preorder_until.slice(5).replace('-', '.'))} 마감)` : ''}` : ''}${restockWait.get(p.id) ? ` · <b class="adm-row__rs">재입고 알림 ${restockWait.get(p.id)}명</b>` : ''}</span>
+        <span class="adm-row__where">${esc(where(p))}${p.exact ? ' · 동일 개체 배송' : ''}${taxFreeOf(p) ? ' · 면세' : ''}${p.preorder_ship ? ` · 프리오더 ${esc(p.preorder_ship.slice(5).replace('-', '.'))} 발송${p.preorder_until ? ` (${esc(p.preorder_until.slice(5).replace('-', '.'))} 마감)` : ''}` : ''}${restockWait.get(p.id) ? ` · <b class="adm-row__rs">재입고 알림 ${restockWait.get(p.id)}명</b>` : ''}</span>
       </span>
       <label class="adm-row__field"><span>가격 (원)</span><input name="price" inputmode="numeric" value="${p.price ?? ''}" placeholder="가격 문의"></label>
       <label class="adm-row__field"><span>재고</span><input name="stock" inputmode="numeric" value="${p.stock ?? ''}" placeholder="관리 안 함"></label>
@@ -310,6 +312,7 @@
     delBtn.textContent = KIND[kind].del;
     editTitle.textContent = KIND[kind].title[p ? 1 : 0];
     F.id.readOnly = Boolean(p);
+    F.tax_free.checked = taxFreeOf(p || { category: kind === 'plant' ? 'x' : null });   // 면세 (web38) — 새 식물은 켜짐 · 새 제품은 꺼짐
     if (p) {
       F.id.value = p.id;
       F.name_ko.value = (p.name && p.name.ko) || '';
@@ -701,6 +704,7 @@
       status: F.status.value,
       exact: F.exact.checked,
       plain: F.plain.checked,
+      tax_free: F.tax_free.checked,   // 면세 상품 (식물 = 미가공 농산물 · supabase/web38)
       preorder_ship: F.pre_ship.value || null,      // 있으면 프리오더 상품 (supabase/web35)
       preorder_until: F.pre_ship.value ? (F.pre_until.value || null) : null,
       description: Object.keys(desc).length ? desc : null,
