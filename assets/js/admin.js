@@ -281,6 +281,10 @@
       F.desc_ko.value = (p.description && p.description.ko) || '';
       F.desc_en.value = (p.description && p.description.en) || '';
       F.desc_ja.value = (p.description && p.description.ja) || '';
+      ['ko', 'en', 'ja'].forEach((l) => {   // 제품 정보 표 · 구매 전 참고 사항 (web37)
+        F[`spec_${l}`].value = specText(p.spec, l);
+        F[`note_${l}`].value = (p.spec && p.spec.note && p.spec.note[l]) || '';
+      });
       ['ko', 'en', 'ja'].forEach((l) => {
         F[`origin_${l}`].value = (p.origin && p.origin[l]) || '';
         F[`habitat_${l}`].value = (p.habitat && p.habitat[l]) || '';
@@ -402,6 +406,41 @@
   const TRANSLATE_URL = 'https://qssrtzvipwvxcfszxomo.supabase.co/functions/v1/translate';
   const PUBLISHABLE_KEY = 'sb_publishable_qJhjHRcc95Ew7bYRs3Qt4A_N0nQw9hu';   // 공개 키
   const TR_ERRORS = { no_key: '번역 키가 아직 설정되지 않았습니다', bad_key: '번역 키가 맞지 않습니다', forbidden: '관리자 로그인이 필요합니다', rate_limited: '번역 요청이 많습니다. 잠시 뒤 다시 저장해 주세요' };
+  /* 제품 정보 표 (supabase/web37 spec) ↔ 편집 칸 글: 한 줄에 '항목 | 내용 | 작은 글씨(선택)' */
+  const specText = (spec, l) => ((spec && spec.rows) || []).map((r) => {
+    const cell = (o) => (o && o[l]) || '';
+    return [cell(r.k), cell(r.v), cell(r.n)].filter((x, i) => i < 2 || x).join(' | ');
+  }).filter((line) => line.replace(/[\s|]/g, '')).join('\n');
+  const specLines = (txt) => String(txt || '').split('\n').map((line) => line.split('|').map((x) => x.trim()))
+    .filter((c) => c[0] || c[1]).slice(0, 20);
+  const specFromForm = () => {
+    const ko = specLines(F.spec_ko.value);
+    const other = { en: specLines(F.spec_en.value), ja: specLines(F.spec_ja.value) };
+    const was = specLines(specText(editing && editing.spec, 'ko'));
+    const wasOther = { en: specLines(specText(editing && editing.spec, 'en')), ja: specLines(specText(editing && editing.spec, 'ja')) };
+    const rows = ko.filter((c) => c[0] && c[1]).map((c) => {
+      const i = ko.indexOf(c);
+      const row = {};
+      ['k', 'v', 'n'].forEach((key, j) => {
+        const o = {};
+        if (c[j]) o.ko = c[j].slice(0, 200);
+        ['en', 'ja'].forEach((l) => {
+          const x = other[l][i] && other[l][i][j];
+          /* 한국어만 고치고 번역은 예전 그대로면 그 칸 번역은 빼 둠 (틀린 영어 · 일본어 대신 한국어로 보임 · 번역은 나중에) */
+          const stale = was[i] && c[j] !== (was[i][j] || '') && x === (wasOther[l][i] && wasOther[l][i][j]);
+          if (c[j] && x && !stale) o[l] = x.slice(0, 200);
+        });
+        if (o.ko) row[key] = o;
+      });
+      return row;
+    });
+    const note = {};
+    ['ko', 'en', 'ja'].forEach((l) => { const v = F[`note_${l}`].value.trim(); if (v) note[l] = v.slice(0, 1000); });
+    const out = {};
+    if (rows.length) out.rows = rows;
+    if (note.ko) out.note = note;
+    return Object.keys(out).length ? out : null;
+  };
   const callTranslate = async (items, plant) => {
     const token = A && A.accessToken ? await A.accessToken() : null;
     const r = await fetch(TRANSLATE_URL, {
@@ -423,7 +462,10 @@
         { id: 'origin', ko: F.origin_ko, en: F.origin_en, ja: F.origin_ja, was: was.origin },
         { id: 'habitat', ko: F.habitat_ko, en: F.habitat_en, ja: F.habitat_ja, was: was.habitat },
         { id: 'place', ko: F.sp_place_ko, en: F.sp_place_en, ja: F.sp_place_ja, was: was.specimen && was.specimen.place },
-      ] : [{ id: 'name', ko: F.name_ko, en: F.name_en, ja: F.name_ja, was: was.name }]),
+      ] : [
+        { id: 'name', ko: F.name_ko, en: F.name_en, ja: F.name_ja, was: was.name },
+        { id: 'note', ko: F.note_ko, en: F.note_en, ja: F.note_ja, was: was.spec && was.spec.note },
+      ]),
     ];
     const plan = [];
     fields.forEach((f) => {
@@ -447,16 +489,43 @@
       setJaName = Boolean(en) && (!F.name_ja.value.trim() || (nameChanged && F.name_ja.value.trim() === (wn.ja || '')));
       if (setJaName) plantReq = { ko_name: F.name_ko.value.trim(), latin: window.PM_SHOP.taxonText(t), tag: numTag() };
     }
-    if (!plan.length && !plantReq) return null;
+    /* 제품 정보 표: 한국어 줄이 바뀌었거나 영어 · 일본어 칸이 비면 줄마다 번역 ('항목 | 내용 | 작은 글씨' 그대로) */
+    let specPlan = null;
+    if (!plant && F.spec_ko.value.trim()) {
+      const ko = specLines(F.spec_ko.value);
+      const changed = ko.map((c) => c.join(' | ')).join('\n') !== specLines(specText(was.spec, 'ko')).map((c) => c.join(' | ')).join('\n');
+      const keep = (l) => F[`spec_${l}`].value.trim() && !(changed && F[`spec_${l}`].value.trim() === specText(was.spec, l));
+      const setEn = !keep('en');
+      const setJa = !keep('ja');
+      if (setEn || setJa) specPlan = { ko, setEn, setJa };
+    }
+    if (!plan.length && !plantReq && !specPlan) return null;
     if (!AUTO_TRANSLATE) return 'pending';   // 번역할 칸이 있음 → 저장 후 안내
-    const res = await callTranslate(plan.map((x) => ({ id: x.f.id, ko: x.ko })), plantReq);
-    (res.items || []).forEach((it) => {
+    const items = plan.map((x) => ({ id: x.f.id, ko: x.ko }));
+    if (specPlan) specPlan.ko.forEach((c, i) => items.push({ id: `spec_${i}`, ko: c.filter((x, j) => j < 2 || x).join(' | ') }));
+    const out = [];   // 번역 서버는 한 번에 12칸까지 → 나눠 보냄
+    let jaName = '';
+    for (let i = 0; i < Math.max(items.length, 1); i += 12) {
+      const res = await callTranslate(items.slice(i, i + 12), i === 0 ? plantReq : null);
+      out.push(...(res.items || []));
+      if (i === 0 && res.ja_name) jaName = res.ja_name;
+    }
+    out.forEach((it) => {
       const x = plan.find((y) => y.f.id === it.id);
       if (!x) return;
       if (x.setEn && it.en) x.f.en.value = it.en;
       if (x.setJa && it.ja) x.f.ja.value = it.ja;
     });
-    if (setJaName && res.ja_name) F.name_ja.value = res.ja_name;
+    if (specPlan) {
+      const line = (l) => specPlan.ko.map((c, i) => {
+        const it = out.find((y) => y.id === `spec_${i}`);
+        const tr = it && it[l] ? it[l].split('|').map((x) => x.trim()) : [];
+        return c.map((ko, j) => (ko ? tr[j] || ko : '')).filter((x, j) => j < 2 || x).join(' | ');   // 못 받은 칸은 한국어 그대로
+      }).join('\n');
+      if (specPlan.setEn) F.spec_en.value = line('en');
+      if (specPlan.setJa) F.spec_ja.value = line('ja');
+    }
+    if (setJaName && jaName) F.name_ja.value = jaName;
     return true;
   };
   F.id.addEventListener('input', () => { F.id.dataset.touched = '1'; });
@@ -590,6 +659,7 @@
       habitat: byLang('habitat'),
       climate: plant && Object.keys(climate).length ? climate : null,
       specimen: Object.keys(specimen).length ? specimen : null,
+      spec: plant ? null : specFromForm(),   // 제품 정보 표 · 구매 전 참고 사항 (web37 · 제품만)
     };
     try {
       if (pendingImage) {

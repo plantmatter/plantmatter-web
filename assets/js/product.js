@@ -66,6 +66,12 @@
     const hum = span(c.humidity);
     return row('elevLabel', elev) + row('tempLabel', temp) + row('humidLabel', hum ? t('humidValue', { r: hum }) : '');
   };
+  /* 제품 정보 표 (Supabase spec · web37 — 테라 베이스 사양표 등): 용도 · 소재 · 마감 방식 · 사이즈 … 한 줄씩 · n = 작은 글씨
+     spec.note = '구매 전 참고 사항' 칸 · 언어가 비면 한국어로 */
+  const L3 = (o, lang) => (o && (o[lang] || o.ko)) || '';
+  const specRows = (lang) => ((p.spec && p.spec.rows) || []).filter((r) => L3(r.k, lang) && L3(r.v, lang))
+    .map((r) => `<dt>${esc(L3(r.k, lang))}</dt><dd>${esc(L3(r.v, lang))}${L3(r.n, lang) ? `<small class="acc__sub">${esc(L3(r.n, lang))}</small>` : ''}</dd>`).join('');
+  const specNote = (lang) => L3(p.spec && p.spec.note, lang);
   const specimenRows = (lang) => {
     const sp = p.specimen;
     if (!sp || p.sub) return '';
@@ -560,8 +566,13 @@
             <dl class="acc__body">
               <dt>${esc(t(p.sub ? 'modelLabel' : 'sciLabel'))}</dt><dd>${S.sciNameHtml(p)}</dd>
               ${col ? `<dt>${esc(col.section === 'COLLAB' ? t('collabLabel') : col.section)}</dt><dd><a href="${col.base}?c=${esc(col.id)}">${esc(col.name)}</a></dd>` : ''}
+              ${specRows(lang)}
             </dl>
-          </details>` : `<details class="acc__item">
+          </details>
+          ${specNote(lang) ? `<details class="acc__item">
+            <summary>${esc(t('buyNoteTitle'))}${CHEV}</summary>
+            <p class="acc__text">${esc(specNote(lang))}</p>
+          </details>` : ''}` : `<details class="acc__item">
             <summary>${esc(t('specimenTitle'))}${CHEV}</summary>
             <dl class="acc__body">
               <dt>${esc(t('sciLabel'))}</dt><dd>${S.sciNameHtml(p)}</dd>

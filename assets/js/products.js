@@ -216,6 +216,7 @@ window.PM_PRODUCTS = [
     if (r.habitat) p.habitat = r.habitat;  // 자생 환경 { ko, en, ja }
     if (r.climate) p.climate = r.climate;  // 자생 해발 · 주간/야간 기온 · 습도 (web17)
     if (r.specimen) p.specimen = r.specimen;   // 증식지 · 증식 방식 · 판매 형태 · 발근 · 크기 (web14)
+    if (r.spec && ((r.spec.rows && r.spec.rows.length) || r.spec.note)) p.spec = r.spec;   // 제품 정보 표 · 구매 전 참고 사항 (web37)
     if (r.stock != null) p.stock = r.stock;
     if (r.exact) p.exact = true;
     if (r.plain) p.plain = true;
