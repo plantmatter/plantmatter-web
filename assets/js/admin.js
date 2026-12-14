@@ -129,7 +129,7 @@
       <span class="adm-row__text">
         <a class="adm-row__name" href="/product/?id=${encodeURIComponent(p.id)}" target="_blank" rel="noopener">${esc((p.name && p.name.ko) || p.id)}</a>
         <span class="adm-row__sub">${secondLine(p)}</span>
-        <span class="adm-row__where">${esc(where(p))}${p.exact ? ' · 동일 개체 배송' : ''}</span>
+        <span class="adm-row__where">${esc(where(p))}${p.exact ? ' · 동일 개체 배송' : ''}${p.preorder_ship ? ` · 프리오더 ${esc(p.preorder_ship.slice(5).replace('-', '.'))} 발송${p.preorder_until ? ` (${esc(p.preorder_until.slice(5).replace('-', '.'))} 마감)` : ''}` : ''}</span>
       </span>
       <label class="adm-row__field"><span>가격 (원)</span><input name="price" inputmode="numeric" value="${p.price ?? ''}" placeholder="가격 문의"></label>
       <label class="adm-row__field"><span>재고</span><input name="stock" inputmode="numeric" value="${p.stock ?? ''}" placeholder="관리 안 함"></label>
@@ -271,6 +271,8 @@
       F.status.value = p.status || 'available';
       F.exact.checked = Boolean(p.exact);
       F.plain.checked = Boolean(p.plain);
+      F.pre_ship.value = p.preorder_ship || '';     // 프리오더 (supabase/web35)
+      F.pre_until.value = p.preorder_until || '';
       F.desc_ko.value = (p.description && p.description.ko) || '';
       F.desc_en.value = (p.description && p.description.en) || '';
       F.desc_ja.value = (p.description && p.description.ja) || '';
@@ -557,6 +559,8 @@
       climate[k] = mn === mx ? [mn] : [mn, mx];
     });
     if (plant && climateBad) { showFormErr(climateBad); btn.disabled = false; btn.textContent = '저장'; return; }
+    /* 프리오더: 마감일만 있고 발송 예정일이 없으면 저장하지 않음 */
+    if (F.pre_until.value && !F.pre_ship.value) { showFormErr('프리오더 주문 마감일을 쓰려면 발송 예정일도 넣어 주세요.'); F.pre_ship.focus(); btn.disabled = false; btn.textContent = '저장'; return; }
     const byLang = (k) => { const o = {}; ['ko', 'en', 'ja'].forEach((l) => { const v = F[`${k}_${l}`].value.trim(); if (v) o[l] = v.slice(0, 200); }); return Object.keys(o).length ? o : null; };
     const row = {
       id,
@@ -573,6 +577,8 @@
       status: F.status.value,
       exact: F.exact.checked,
       plain: F.plain.checked,
+      preorder_ship: F.pre_ship.value || null,      // 있으면 프리오더 상품 (supabase/web35)
+      preorder_until: F.pre_ship.value ? (F.pre_until.value || null) : null,
       description: Object.keys(desc).length ? desc : null,
       origin: byLang('origin'),
       habitat: byLang('habitat'),

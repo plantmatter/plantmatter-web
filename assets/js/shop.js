@@ -17,6 +17,13 @@
     shippingFee: 4500,       // 배송비(원). 0 이면 화면에 표시하지 않음 (사장님 지시 2026-12: 4,500원)
     freeShippingOver: 50000, // 상품 합계가 이 금액(원) 이상이면 배송비 무료. 쓰지 않으면 null
     maxQty: 9,               // 한 번에 살 수 있는 최대 수량 (식물별로 products.js 의 stock 이 있으면 그 수만큼)
+    /* 방문 수령 장소 (사장님 지시 2026-12-14 · 결제 화면 · 주문 메일 — 서버 shop-payment 의 PICKUP 과 같게)
+       방문 수령: 배송비 0원 · 주소 입력 없음 · 방문 일정은 결제 확인 후 연락드려 정함 */
+    pickup: {
+      ko: '경기도 용인시 수지구 용구대로2771번길 66, 상가동 지하1층 B04호',
+      en: 'B04, B1F, Commercial Bldg., 66 Yonggu-daero 2771beon-gil, Suji-gu, Yongin-si, Gyeonggi-do, Korea',
+      ja: 'B04, B1F, Commercial Bldg., 66 Yonggu-daero 2771beon-gil, Suji-gu, Yongin-si, Gyeonggi-do, Korea',
+    },
   };
 
   /* 택배사 (관리자 '발송 처리' · 마이페이지 배송 조회 · 고객 발송 메일) — 서버 supabase/functions/shop-payment/index.ts 의 COURIERS 와 같게
@@ -54,12 +61,31 @@
   };
   const category = (id) => (window.PM_CATEGORIES || []).find((c) => c.id === id) || null;
   const maxQty = (p) => Math.max(1, Math.min(config.maxQty, p && Number.isFinite(p.stock) ? p.stock : config.maxQty));
-  const shippingFor = (subtotal) =>
-    config.shippingFee > 0 && !(config.freeShippingOver != null && subtotal >= config.freeShippingOver) ? config.shippingFee : 0;
+  /* 배송비: 방문 수령(pickup)이면 0원 */
+  const shippingFor = (subtotal, pickup) =>
+    !pickup && config.shippingFee > 0 && !(config.freeShippingOver != null && subtotal >= config.freeShippingOver) ? config.shippingFee : 0;
+  /* ---------- 프리오더 (사장님 지시 2026-12-14 · supabase/web35) ----------
+     상품 p.pre = { ship: 'YYYY-MM-DD' 발송 예정일, until: 주문 마감일 | null, closed: 마감됨 } (products.js)
+     프리오더 상품은 일반 상품과 한 주문에 담을 수 없음 (장바구니 · 결제 화면 · 서버가 막음) */
+  const todayKst = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const isPre = (p) => Boolean(p && p.pre && p.pre.ship);
+  /* 날짜 'YYYY-MM-DD' → 2026년 12월 28일 · December 28, 2026 · 2026年12月28日 (short: 12월 28일 · Dec 28 · 12月28日) */
+  const dateText = (d, lang, short) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || ''));
+    if (!m) return String(d || '');
+    const loc = { ko: 'ko-KR', en: 'en-US', ja: 'ja-JP' }[lang] || 'ko-KR';
+    return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString(loc, short ? { timeZone: 'UTC', month: lang === 'en' ? 'short' : 'long', day: 'numeric' } : { timeZone: 'UTC', dateStyle: 'long' });
+  };
+  /* 주문 상품 [{ p }] 이 프리오더와 일반 상품을 섞었는지 · 가장 늦은 발송 예정일 */
+  const preMix = (lines) => { const n = lines.filter((l) => isPre(l.p)).length; return n > 0 && n < lines.length; };
+  const preShipOf = (lines) => lines.reduce((d, l) => (isPre(l.p) && l.p.pre.ship > d ? l.p.pre.ship : d), '');
+  /* 품절 문구: 마감된 프리오더면 '프리오더 마감' */
+  const soldLabel = (p, t) => t(p && p.pre && p.pre.closed ? 'preClosed' : 'soldOut');
   const isTest = () => config.payTest === true;
   /* 장바구니 · 주문/결제의 배송비 줄: 배송비 [5만원 이상 구매 시 무료]   ₩ 4,500 (무료면 ₩ 0)
      사장님 지시 2026-12: 배송비는 장바구니 · 결제에서만 보임 (제품 상세에는 없음) */
-  const shipRowHtml = (shipping, t) => {
+  const shipRowHtml = (shipping, t, pickup) => {
+    if (pickup) return `<div class="ship-row"><dt>${esc(t('shipFee'))} <span class="ship-badge">${esc(t('viaPickup'))}</span></dt><dd>${esc(won(0))}</dd></div>`;
     if (!(config.shippingFee > 0)) return '';
     const over = config.freeShippingOver;
     const lang = (window.PM && PM.getLang && PM.getLang()) || 'ko';
@@ -154,11 +180,12 @@
     return `<li class="card${sold ? ' is-soldout' : ''}" id="p-${esc(p.id)}">
       <a class="card__link" href="/product/?id=${encodeURIComponent(p.id)}">
         <span class="card__img${p.plain ? ' is-plain' : ''}"><img src="${esc(p.image)}" alt="${esc(name)}" width="750" height="1000" loading="lazy"></span>
-        ${sold ? `<span class="card__badge">${esc(t('soldOut'))}</span>` : ''}
+        ${sold ? `<span class="card__badge">${esc(soldLabel(p, t))}</span>` : ''}
         <span class="card__body">
           <span class="card__name">${esc(name)}</span>
           <span class="card__sci">${sciHtml(p)}</span>
           <span class="card__price">${esc(p.price == null ? t('priceAsk') : won(p.price))}</span>
+          ${isPre(p) && !sold ? `<span class="card__note card__note--pre">${esc(t('preCard', { date: dateText(p.pre.ship, lang, true) }))}</span>` : ''}
           ${p.exact ? `<span class="card__note">${esc(t('exactShip'))}</span>` : ''}
         </span>
       </a>
@@ -180,5 +207,6 @@
   const saveOrder = (o) => { try { sessionStorage.setItem(ORDER_KEY, JSON.stringify(o)); } catch (e) {} };
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
-  window.PM_SHOP = { config, esc, won, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, withRegion, regionName, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
+  window.PM_SHOP = { config, esc, won, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest,
+    isPre, preMix, preShipOf, dateText, soldLabel, todayKst, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, withRegion, regionName, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
 })();

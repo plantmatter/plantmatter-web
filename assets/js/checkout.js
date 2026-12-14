@@ -5,6 +5,8 @@
    로그인한 회원은 저장된 이름·휴대폰·배송지가 자동으로 채워집니다 (assets/js/auth.js). 비회원 주문도 됩니다.
    회원은 보유 적립금을 1원부터 바로 사용 (사장님 지시 2026-12 · 결제 금액까지 · 남는 금액은 0원이거나 1,000원 이상)
      → 0원이 되면 결제창 없이 바로 주문 완료 · 서버(shop-payment)와 DB(supabase/web30)가 잔액을 다시 확인하고 뺌
+   수령 방법: 택배 배송 · 방문 수령(배송비 0원 · 주소 입력 없음 · 장소는 shop.js config.pickup) — 사장님 지시 2026-12-14
+   프리오더: 발송 예정일 동의(필수) · 일반 상품과 섞이면 주문을 막음 (supabase/web35 · 서버도 확인)
    결제 설정(키, 배송비)은 assets/js/shop.js 에 있습니다. */
 /* 제품 목록(products.js → Supabase)을 다 읽은 뒤 시작 */
 (window.PM_PRODUCTS_READY || Promise.resolve()).then(() => {
@@ -59,10 +61,17 @@
   let ptsCapped = 0; // '전액 사용'을 눌렀는데 결제창 최소 금액 때문에 줄여 쓴 경우 그 금액
   const MIN_PAY = 1000;   // 결제창 최소 금액 (shop-payment MIN_PAY 와 같게)
   let orderName = '';
+  let pickup = false;   // 방문 수령 (배송비 0원)
+  let pre = false;      // 프리오더 주문
+  let preDate = '';     // 발송 예정일 (가장 늦은 날)
+  let mix = false;      // 프리오더 + 일반 상품 → 주문 불가
   const compute = () => {
     lines = getLines();
+    pre = lines.some((l) => S.isPre(l.p));
+    preDate = S.preShipOf(lines);
+    mix = S.preMix(lines);
     subtotal = lines.reduce((sum, l) => sum + l.p.price * l.qty, 0);
-    shipping = S.shippingFor(subtotal);
+    shipping = S.shippingFor(subtotal, pickup);
     total = subtotal + shipping;
     usePts = Math.max(0, Math.min(usePts, balance, total));
     amount = total - usePts;
@@ -111,17 +120,50 @@
         <span class="co-item__name">${esc(S.nameOf(p, lang))}</span>
         <span class="co-item__sci">${S.sciHtml(p)}</span>
         <span class="co-item__meta">${esc(t('qty'))} ${qty} · ${esc(won(p.price * qty))}</span>
+        ${S.isPre(p) ? `<span class="co-item__pre">${esc(t('preCard', { date: S.dateText(p.pre.ship, lang, true) }))}</span>` : ''}
       </span>
     </li>`).join('');
     sumEl.innerHTML = `
       <div><dt>${esc(t('subtotal'))}</dt><dd>${esc(won(subtotal))}</dd></div>
-      ${S.shipRowHtml(shipping, t)}
+      ${S.shipRowHtml(shipping, t, pickup)}
       ${usePts ? `<div class="co-sum__use"><dt>${esc(t('coPtsUsed'))}</dt><dd>− ${esc(won(usePts))}</dd></div>` : ''}
       <div class="co-sum__total"><dt>${esc(t('payTotal'))}</dt><dd>${esc(won(amount))}</dd></div>
       ${member ? `<div class="co-sum__pts"><dt>${esc(t('coPoints'))}${S.isTest && S.isTest() ? `<small>${esc(t('coPointsTest'))}</small>` : ''}</dt><dd>${esc(won(Math.floor(Math.max(0, subtotal - usePts) * POINT_RATE)))}</dd></div>` : ''}`;
     payBtn.textContent = amount === 0 && usePts ? t('payPointsBtn') : t('payBtn', { amount: won(amount) });
     syncPts();
+    syncPre();
   };
+  /* ---------- 프리오더: 발송 예정일 동의 (필수) · 일반 상품과 섞이면 막음 ---------- */
+  let preBox = null;   // 동의 칸 (결제 동의 위)
+  let mixEl = null;    // 섞였을 때 안내
+  function syncPre() {
+    const agree = form.querySelector('.co__agree:not(.co__agree--pre)');
+    if (!agree) return;
+    if (pre && !mix) {
+      if (!preBox) {
+        preBox = document.createElement('label');
+        preBox.className = 'check co__agree co__agree--pre';
+        preBox.innerHTML = '<input type="checkbox" name="preAgree"><span class="check__box" aria-hidden="true"></span><span data-pre-text></span>';
+        preBox.querySelector('input').addEventListener('change', (e) => { if (e.target.checked) showPayErr(''); });
+        agree.before(preBox);
+      }
+      preBox.querySelector('[data-pre-text]').textContent = t('coPreAgree', { date: S.dateText(preDate, PM.getLang()) });
+    }
+    if (preBox) preBox.hidden = !(pre && !mix);
+    if (mix && !mixEl) {
+      mixEl = document.createElement('p');
+      mixEl.className = 'co__err co__mix';
+      mixEl.setAttribute('role', 'alert');
+      agree.before(mixEl);
+    }
+    if (mixEl) { mixEl.hidden = !mix; mixEl.innerHTML = mix ? `${esc(t('preMixNote'))} <a href="#" data-cart-open-link>${esc(t('cart'))}</a>` : ''; }
+    payBtn.disabled = !lines.length || mix;
+  }
+  form.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-cart-open-link]')) return;
+    e.preventDefault();
+    if (C && C.open) C.open(); else location.href = '/';
+  });
 
   /* ---------- 적립금 사용 (회원만 · 결제 수단 위) ---------- */
   const ptsBad = () => amount > 0 && amount < MIN_PAY;   // 1~999원이 남음 → 결제할 수 없음
@@ -188,6 +230,53 @@
   PM.onLang(() => { if (form.hidden) showNone(); else renderSummary(); });
   renderSummary();
 
+  /* ---------- 수령 방법: 택배 배송 · 방문 수령 (배송지 칸 위) ---------- */
+  const shipSec = form.querySelector('[aria-labelledby="h-ship"]');
+  const shipH = document.getElementById('h-ship');
+  const memoLabel = form.querySelector('label[for="f-memo"]');
+  const addrFields = ['zip', 'addr', 'addr2'].map((n) => F[n] && F[n].closest('.field')).filter(Boolean);
+  const dlvSec = document.createElement('section');
+  dlvSec.className = 'co__sec co-dlv';
+  dlvSec.setAttribute('aria-labelledby', 'h-dlv');
+  const renderDlv = () => {
+    const lang = PM.getLang();
+    dlvSec.innerHTML = `
+      <h2 class="co__h" id="h-dlv">${esc(t('dlvTitle'))}</h2>
+      <div class="co-pay co-pay--2" role="radiogroup" aria-labelledby="h-dlv">
+        <label class="co-pay__opt"><input type="radio" name="delivery" value="ship"${pickup ? '' : ' checked'}><span>${esc(t('viaShip'))}</span></label>
+        <label class="co-pay__opt"><input type="radio" name="delivery" value="pickup"${pickup ? ' checked' : ''}><span>${esc(t('viaPickup'))}</span></label>
+      </div>
+      <div class="co-dlv__info" ${pickup ? '' : 'hidden'}>
+        <p class="co-dlv__at"><b>${esc(t('pickupAt'))}</b>${esc(S.config.pickup[lang] || S.config.pickup.ko)}</p>
+        <p class="co-pay__note">${esc(t('pickupNote'))}</p>
+      </div>`;
+  };
+  const syncDelivery = () => {
+    addrFields.forEach((f) => { f.hidden = pickup; });
+    if (pickupEl) pickupEl.hidden = pickup || !pickOpts.length;
+    F.zip.required = F.addr.required = !pickup;
+    if (pickup) ['zip', 'addr', 'addr2'].forEach((n) => check.setErr && check.setErr(F[n], null));
+    shipH.dataset.i18n = pickup ? 'pickupWho' : 'shipTo';
+    shipH.textContent = t(shipH.dataset.i18n);
+    if (memoLabel) { memoLabel.dataset.i18n = pickup ? 'fMemoPickup' : 'fMemo'; memoLabel.textContent = t(memoLabel.dataset.i18n); }
+    const info = dlvSec.querySelector('.co-dlv__info');
+    if (info) info.hidden = !pickup;
+  };
+  if (shipSec) {
+    renderDlv();
+    shipSec.before(dlvSec);
+    dlvSec.addEventListener('change', (e) => {
+      if (e.target.name !== 'delivery') return;
+      pickup = e.target.value === 'pickup';
+      syncDelivery();
+      showPayErr('');
+      compute();
+      renderSummary();
+    });
+    PM.onLang(() => { renderDlv(); syncDelivery(); });
+  }
+  let pickupEl = null;   // 회원 배송지 고르기 (아래에서 정함)
+
   /* ---------- 입력 칸 ---------- */
   const check = window.PM_FORM.bind(form);
   const syncSame = () => {
@@ -203,11 +292,14 @@
     fillEmpty({ buyerName: prev.buyer.name, buyerPhone: prev.buyer.phone, buyerEmail: prev.buyer.email,
       recvName: prev.ship.name, recvPhone: prev.ship.phone, zip: prev.ship.zip, addr: prev.ship.addr, addr2: prev.ship.addr2, memo: prev.ship.memo });
     sameBox.checked = prev.ship.same !== false;
+    if (prev.delivery === 'pickup' && shipSec) { pickup = true; renderDlv(); compute(); renderSummary(); }
   }
   syncSame();
+  if (shipSec) syncDelivery();
 
   /* 회원 배송지 고르기: [기본 배송지] [추가 배송지들] [새로 입력] — 추가 배송지가 있을 때만 보임 */
   const pickEl = document.querySelector('[data-addr-pick]');
+  pickupEl = pickEl;
   let pickOpts = [];
   let picked = '';
   const renderPick = () => {
@@ -243,7 +335,7 @@
     const match = pickOpts.find((o) => o.key !== 'new' && o.fill().zip === F.zip.value && o.fill().addr === F.addr.value.trim());
     picked = match ? match.key : '';
     renderPick();
-    pickEl.hidden = false;
+    pickEl.hidden = pickup;   // 방문 수령이면 배송지 고르기는 숨김
   };
 
   /* 회원: 저장된 정보로 채움 · 비회원: 로그인 안내 */
@@ -290,7 +382,7 @@
   const PC = window.PM_GALLERY === 'stack';   // PC 사이트 (layout.js) — 결제창 P_DEVICE_TYPE
   const proReady = () => Boolean(window.INIPayPro && typeof window.INIPayPro.requestPayment === 'function');
   if (agreeBox) agreeBox.addEventListener('change', () => { if (agreeBox.checked) showPayErr(''); });
-  payBtn.disabled = !lines.length;
+  payBtn.disabled = !lines.length || mix;
   /* 장바구니 주문: 이 화면을 연 채로 장바구니를 바꾸면 주문 상품·금액도 바로 바뀜 */
   if (fromCart && C) {
     C.onChange(() => {
@@ -304,6 +396,8 @@
     e.preventDefault();
     showPayErr('');
     if (!check.validate() || !lines.length) return;
+    if (mix) { showPayErr(t('preMixNote')); return; }
+    if (pre && preBox && !preBox.querySelector('input').checked) { showPayErr(t('coPreAgreeErr')); preBox.querySelector('input').focus(); return; }
     if (agreeBox && !agreeBox.checked) { showPayErr(t('payAgreeErr')); agreeBox.focus(); return; }
     if (ptsBad()) { showPayErr(t('coPtsMin')); return; }
     const byPoints = amount === 0 && usePts > 0;   // 적립금으로 전액 → 결제창 없음
@@ -317,7 +411,8 @@
       items: lines.map(({ p, qty }) => ({ id: p.id, name: S.nameOf(p, 'ko'), price: p.price, qty })),
       buyer,
       ship: { same, name: same ? buyer.name : F.recvName.value.trim(), phone: same ? buyer.phone : F.recvPhone.value,
-        zip: F.zip.value, addr: F.addr.value.trim(), addr2: F.addr2.value.trim(), memo: F.memo.value.trim() },
+        zip: pickup ? '' : F.zip.value, addr: pickup ? '' : F.addr.value.trim(), addr2: pickup ? '' : F.addr2.value.trim(), memo: F.memo.value.trim() },
+      delivery: pickup ? 'pickup' : 'ship', preorder: pre, shipFrom: pre ? preDate : null,
       member: (A && A.user() && A.user().id) || null,
       lang: PM.getLang(), createdAt: new Date().toISOString(),
     };
@@ -326,7 +421,8 @@
     let made;
     try {
       const token = A && A.accessToken ? await A.accessToken() : null;
-      made = await S.payCall({ action: 'create', items: order.items.map(({ id, qty }) => ({ id, qty })), buyer, ship: order.ship, lang: order.lang, method, points: usePts, site: PC ? 'pc' : 'm' }, token);
+      made = await S.payCall({ action: 'create', items: order.items.map(({ id, qty }) => ({ id, qty })), buyer, ship: order.ship, lang: order.lang, method, points: usePts, site: PC ? 'pc' : 'm',
+        delivery: order.delivery, ...(pre ? { preorderAgree: true } : {}) }, token);
     } catch (err) {
       console.error(err);
       payBtn.disabled = false;
@@ -339,6 +435,10 @@
       if (d.error === 'soldout') {
         const p = S.find(d.id);
         showPayErr(t('paySoldout', { name: p ? S.nameOf(p, PM.getLang()) : '' }));
+      } else if (d.error === 'preorder_mix') {
+        showPayErr(t('preMixNote'));
+      } else if (d.error === 'invalid' && (d.fields || []).includes('preorderAgree')) {
+        showPayErr(t('coPreAgreeErr'));
       } else if (d.error === 'invalid') {
         (d.fields || []).forEach((n) => { if (F[n] && check.setErr) check.setErr(F[n], 'errRequired'); });
         showPayErr(t('payInvalid'));
@@ -374,8 +474,8 @@
       showPayErr(t('payError', { msg: (err && err.message) || '' }));
       return;
     }
-    setTimeout(() => { payBtn.disabled = false; }, 5000);   // 결제창을 그냥 닫았을 때 다시 누를 수 있게
+    setTimeout(() => { payBtn.disabled = mix; }, 5000);   // 결제창을 그냥 닫았을 때 다시 누를 수 있게
   });
   /* 결제창에서 '뒤로'로 돌아온 경우 버튼 다시 켜기 */
-  window.addEventListener('pageshow', (e) => { if (e.persisted && lines.length) payBtn.disabled = false; });
+  window.addEventListener('pageshow', (e) => { if (e.persisted && lines.length && !mix) payBtn.disabled = false; });
 });

@@ -40,7 +40,13 @@
         if (va.dueDate) rows.push([t('vaDue'), esc(kdate(va.dueDate))]);
       }
       const s = (server && server.ship) || (mine && mine.ship) || {};
-      if (state !== 'fail' && state !== 'error' && s.addr) rows.push([t('shipTo'), `${esc(s.name)} · ${esc(s.phone)}<br>(${esc(s.zip)}) ${esc(s.addr)} ${esc(s.addr2 || '')}`]);
+      const dlv = (server && server.delivery) || (mine && mine.delivery) || 'ship';   // 수령 방법 (supabase/web35)
+      const preFrom = (server && server.preorder && server.shipFrom) || (mine && mine.preorder && mine.shipFrom) || '';
+      if (state !== 'fail' && state !== 'error' && preFrom) rows.push([t('preTag'), esc(t('preShip', { date: S.dateText(preFrom, PM.getLang()) }))]);
+      if (state !== 'fail' && state !== 'error' && dlv === 'pickup') {
+        rows.push([t('dlvTitle'), `${esc(t('viaPickup'))}${s.name ? ` · ${esc(s.name)} · ${esc(s.phone)}` : ''}<br>${esc(S.config.pickup[PM.getLang()] || S.config.pickup.ko)}<br><small>${esc(t('pickupNote'))}</small>`]);
+      }
+      if (state !== 'fail' && state !== 'error' && dlv !== 'pickup' && s.addr) rows.push([t('shipTo'), `${esc(s.name)} · ${esc(s.phone)}<br>(${esc(s.zip)}) ${esc(s.addr)} ${esc(s.addr2 || '')}`]);
       if (server && server.receiptUrl && /^https:\/\//.test(server.receiptUrl)) rows.push(['', `<a class="res__receipt" href="${esc(server.receiptUrl)}" target="_blank" rel="noopener">${esc(t('receiptView'))}</a>`]);
     } else if (q.get('amount')) {
       rows.push([t('paidAmount'), esc(won(Number(q.get('amount'))))]);

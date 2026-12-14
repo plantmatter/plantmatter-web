@@ -81,7 +81,7 @@
     out.innerHTML = `<article class="olk-card">
         <header class="olk-card__head">
           <p class="olk-card__no"><span>${esc(t('olkId'))}</span> <b>${esc(o.id)}</b>${o.test ? ' <span class="ord__test">TEST</span>' : ''}</p>
-          <span class="ord__st is-${esc(o.status)}">${esc(t(`ordSt_${o.status}`))}</span>
+          <span class="ord__st is-${esc(o.status)}">${esc(o.delivery === 'pickup' && o.status === 'delivered' ? t('ordSt_pickedUp') : t(`ordSt_${o.status}`))}</span>
         </header>
         <ul class="olk-items">${items}</ul>
         <dl class="olk-dl">
@@ -92,7 +92,10 @@
           ${row(t('ordTotal'), `<b>${esc(won(o.amount))}</b>`)}
           ${row(t('payMethod'), esc(o.method || ''))}
           ${va ? row(t('olkVa'), `${esc(va.bank)} ${esc(va.accountNumber)}${va.holder ? ` (${esc(va.holder)})` : ''}${va.dueDate ? `<br><small>${esc(t('olkVaDue'))} ${esc(when(va.dueDate))}</small>` : ''}`) : ''}
-          ${s.name ? row(t('olkShipTo'), `${esc(s.name)} · ${esc(phoneFmt(s.phone))}<br>(${esc(s.zip)}) ${esc(s.addr)} ${esc(s.addr2 || '')}${s.memo ? `<br><small>${esc(s.memo)}</small>` : ''}`) : ''}
+          ${o.preorder && o.ship_from ? row(t('preTag'), esc(t('preShip', { date: S.dateText(o.ship_from, lang) }))) : ''}
+          ${o.delivery === 'pickup'
+            ? row(t('dlvTitle'), `${esc(t('viaPickup'))}${s.name ? ` · ${esc(s.name)} · ${esc(phoneFmt(s.phone))}` : ''}<br>${esc(S.config.pickup[lang] || S.config.pickup.ko)}<br><small>${esc(t('pickupNote'))}${s.memo ? `<br>${esc(s.memo)}` : ''}</small>`)
+            : s.name ? row(t('olkShipTo'), `${esc(s.name)} · ${esc(phoneFmt(s.phone))}<br>(${esc(s.zip)}) ${esc(s.addr)} ${esc(s.addr2 || '')}${s.memo ? `<br><small>${esc(s.memo)}</small>` : ''}`) : ''}
           ${o.courier ? row(t('ordShipInfo'), `${esc(S.courierName(o.courier, lang))}${o.tracking_no ? ` ${esc(o.tracking_no)}` : ''}${track ? ` · <a href="${esc(track)}" target="_blank" rel="noopener">${esc(t('ordTrack'))}</a>` : ''}`) : ''}
         </dl>
         <div class="olk-act">${action}</div>

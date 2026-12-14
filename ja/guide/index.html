@@ -62,11 +62,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://qssrtzvipwvxcfszxomo.supabase.co" crossorigin>   <!-- 제품 목록(Supabase)을 빨리 읽도록 미리 연결 -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;0,700;0,800;1,300;1,700&family=Noto+Sans+KR:wght@300;700&family=Noto+Sans+JP:wght@300;700&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261214a">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261214b">
 </head>
 <body class="page-sub page-legal">
   <!-- 상단 바 · PLANT 메뉴 (공통: assets/js/layout.js) -->
-  <script src="/assets/js/layout.js?v=20261214a"></script>
+  <script src="/assets/js/layout.js?v=20261214b"></script>
   <script>PM_LAYOUT.top()</script>
 
   <!-- ───────── 배송 · 교환 · 환불 안내 (/guide/) — 상품 화면 '배송 · 교환 · 환불' · 결제 화면 · 하단 링크가 여기로 (사장님 지시 2026-12)
@@ -75,17 +75,35 @@
   <main class="legal" id="main">
     <h1 class="legal__title" data-i18n="guideTitle" data-page-title>배송 · 교환 · 환불 안내</h1>
     <p class="legal__note" data-i18n="legalNote"></p>
-    <p class="legal__meta">2026년 12월 10일 기준 · 자세한 내용은 <a href="/terms/">이용약관</a> 제12조 ~ 제16조</p>
+    <p class="legal__meta">2026년 12월 14일 기준 · 자세한 내용은 <a href="/terms/">이용약관</a> 제12조 ~ 제16조</p>
     <article class="legal__body">
       <h2 id="shipping">배송</h2>
       <ul>
-        <li>배송 방법: 택배</li>
+        <li>배송 방법: 택배 (배송비 없이 직접 받아 가시려면 아래 <a href="#pickup">방문 수령</a>)</li>
         <li>배송비: 4,500원 · 상품 금액 합계 50,000원 이상이면 무료</li>
         <li><b>발송 기간: 결제 확인 후 영업일 기준 1~3일 이내에 발송</b>합니다. 무통장입금(가상계좌)은 입금이 확인된 날부터 셉니다.</li>
         <li><b>살아 있는 식물은 월~목요일에만 발송</b>합니다. 주말 동안 택배 상자 안에 머물지 않도록 하기 위해서이며, 금요일부터 일요일 사이에 결제된 식물은 다음 주 월요일부터 순서대로 발송합니다.</li>
         <li>보통 발송 다음 날 도착하며, 제주 · 도서산간 지역은 1~2일 더 걸릴 수 있습니다.</li>
         <li>혹서기 · 혹한기 등 기상 상황이나 택배사 사정에 따라 식물을 보호하기 위해 발송일을 조정할 수 있으며, 이 경우 미리 알려 드립니다.</li>
         <li>발송하면 택배사와 송장번호를 이메일로 알려 드립니다. 회원은 마이페이지 › 주문 내역, 비회원은 <a href="/order/">주문 조회</a>에서 배송을 확인할 수 있습니다.</li>
+      </ul>
+
+      <h2 id="pickup">방문 수령</h2>
+      <ul>
+        <li>주문/결제 화면의 '수령 방법'에서 <b>방문 수령</b>을 고르면 배송비 없이 직접 받아 가실 수 있습니다. 배송지 주소는 입력하지 않습니다.</li>
+        <li>방문 장소: 경기도 용인시 수지구 용구대로2771번길 66, 상가동 지하1층 B04호</li>
+        <li>결제(무통장입금은 입금)가 확인되면 연락드려 방문 일정을 정합니다. 정한 날에 오시기 어려우면 미리 알려 주세요.</li>
+        <li>받아 가실 때 주문번호와 주문자(또는 수령인) 이름을 확인합니다. 받아 가신 날이 상품을 받은 날이 되며, 회원은 이때 적립금이 쌓입니다.</li>
+        <li>받아 가시기 전까지는 아래 '주문 취소'와 같은 방법으로 취소할 수 있습니다.</li>
+      </ul>
+
+      <h2 id="preorder">프리오더</h2>
+      <ul>
+        <li>프리오더는 들어올 예정이거나 준비 중인 상품을 미리 결제해 두고, 준비되는 대로 받는 방식입니다. 상품 화면에 <b>발송 예정일</b>(이 날부터 순서대로 발송)과, 정해져 있으면 주문 마감일이 적혀 있습니다.</li>
+        <li>결제 화면에서 발송 예정일을 확인하고 동의해 주셔야 주문할 수 있습니다. 프리오더 상품은 일반 상품과 함께 주문할 수 없어 따로 주문해 주셔야 합니다.</li>
+        <li><b>발송 전에는 언제든 취소</b>하실 수 있으며 전액 환불해 드립니다 (판매자가 확인한 주문은 '취소 요청'으로 접수되며, 발송 전이면 모두 받아 드립니다).</li>
+        <li>발송 예정일이 늦어지면 바로 사유와 새 예정일을 알려 드리며, 원하시면 취소하고 전액 환불받으실 수 있습니다. 상품을 보낼 수 없게 되면 알려 드리고 결제일(무통장입금은 입금일)로부터 3영업일 이내에 환불합니다.</li>
+        <li>받으신 뒤 교환 · 반품은 아래 일반 상품과 같습니다.</li>
       </ul>
 
       <h2 id="cancel">주문 취소</h2>
@@ -131,10 +149,10 @@
   <!-- 하단 · 검색 · 언어 창 (공통: assets/js/layout.js) -->
   <script>PM_LAYOUT.bottom()</script>
 
-  <script src="/assets/js/i18n.js?v=20261214a" defer></script>
-  <script src="/assets/js/main.js?v=20261214a" defer></script>
-  <script src="/assets/js/products.js?v=20261214a" defer></script>
-  <script src="/assets/js/shop.js?v=20261214a" defer></script>
-  <script src="/assets/js/cart.js?v=20261214a" defer></script>
+  <script src="/assets/js/i18n.js?v=20261214b" defer></script>
+  <script src="/assets/js/main.js?v=20261214b" defer></script>
+  <script src="/assets/js/products.js?v=20261214b" defer></script>
+  <script src="/assets/js/shop.js?v=20261214b" defer></script>
+  <script src="/assets/js/cart.js?v=20261214b" defer></script>
 </body>
 </html>

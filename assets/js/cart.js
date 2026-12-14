@@ -74,12 +74,13 @@
           <button class="qty__btn" type="button" data-cart-step="1" aria-label="${esc(t('qtyUp'))}"${qty >= max ? ' disabled' : ''}>${PLUS}</button>
         </div>`
       : `<span class="cart-item__one">${esc(t('qty'))} 1</span>`;
-    const price = !ok ? (p.status === 'soldout' ? t('soldOut') : t('priceAsk')) : won(p.price * qty);
+    const price = !ok ? (p.status === 'soldout' ? S.soldLabel(p, t) : t('priceAsk')) : won(p.price * qty);
     return `<li class="cart-item${ok ? '' : ' is-off'}" data-id="${esc(p.id)}">
       <a class="cart-item__img" href="${href}" tabindex="-1" aria-hidden="true"><img src="${esc(p.image)}" alt="" width="750" height="1000" loading="lazy"></a>
       <div class="cart-item__text">
         <a class="cart-item__name" href="${href}">${esc(name)}</a>
         <span class="cart-item__sci">${S.sciHtml(p)}</span>
+        ${ok && S.isPre(p) ? `<span class="cart-item__note cart-item__note--pre">${esc(t('preCard', { date: S.dateText(p.pre.ship, lang, true) }))}</span>` : ''}
         ${p.exact ? `<span class="cart-item__note">${esc(t('exactShip'))}</span>` : ''}
         ${ok ? '' : `<span class="cart-item__note">${esc(t('cartOffNote'))}</span>`}
         <div class="cart-item__row">${qtyHtml}<span class="cart-item__price">${esc(price)}</span></div>
@@ -119,6 +120,7 @@
       bodyEl.innerHTML = `<ul class="cart__list">${all.map((x) => itemHtml(x, lang)).join('')}</ul>`;
     }
     const ok = all.filter((x) => x.ok);
+    const mix = S.preMix(ok);   // 프리오더 + 일반 상품 → 주문 버튼을 막고 나눠 주문하라고 안내
     const subtotal = ok.reduce((s, x) => s + x.p.price * x.qty, 0);
     const shipping = ok.length ? S.shippingFor(subtotal) : 0;
     footEl.innerHTML = `
@@ -127,7 +129,8 @@
         ${S.shipRowHtml(shipping, t)}` : ''}
         <div class="cart-sum__total"><dt>${esc(t('cartTotal'))}</dt><dd>${esc(won(subtotal + shipping))}</dd></div>
       </dl>
-      ${ok.length
+      ${mix ? `<p class="cart__warn" role="alert">${esc(t('preMixNote'))}</p>` : ''}
+      ${ok.length && !mix
         ? `<a class="btn-buy" href="/checkout/?from=cart">${esc(t('cartOrder'))}</a>`
         : `<button class="btn-buy" type="button" disabled>${esc(t('cartOrder'))}</button>`}`;
     footEl.hidden = false;

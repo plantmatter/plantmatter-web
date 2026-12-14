@@ -345,7 +345,9 @@
      누르는 순간 다시 정함 (이 페이지에서 '장바구니에 담기'를 먼저 눌렀을 수도 있어서 — 아래 click) */
   const buyHref = () => {
     const C = window.PM_CART;
-    return C && C.orderable().length
+    /* 장바구니와 함께 결제 — 단, 프리오더 상품이거나 장바구니에 프리오더(또는 반대로 일반) 상품이 섞이면 이 상품만 따로 (프리오더는 따로 주문) */
+    const along = C && C.orderable().length && !S.isPre(p) && !C.orderable().some((x) => S.isPre(x.p));
+    return along
       ? `/checkout/?from=cart&add=${encodeURIComponent(p.id)}&qty=${qty}`
       : `/checkout/?id=${encodeURIComponent(p.id)}&qty=${qty}`;
   };
@@ -389,6 +391,7 @@
         <h1 class="pd__name">${esc(name)}</h1>
         <p class="pd__sci">${S.sciHtml(p)}</p>
         <p class="pd__price">${esc(p.price == null ? t('priceAsk') : won(p.price))}</p>
+        ${S.isPre(p) ? `<div class="pd__pre"><p class="pd__exact"><span>${esc(t(p.pre.closed ? 'preClosed' : 'preTag'))}</span>${esc(t('preShip', { date: S.dateText(p.pre.ship, lang) }))}${p.pre.until ? ` · ${esc(t('preUntil', { date: S.dateText(p.pre.until, lang, true) }))}` : ''}</p>${p.pre.closed ? '' : `<p class="pd__pre-text">${esc(t('preText'))}</p>`}</div>` : ''}
         ${p.exact ? `<p class="pd__exact"><span>${esc(t('exactShip'))}</span>${esc(t('exactShipText'))}</p>` : ''}
         ${desc ? `<p class="pd__desc">${esc(desc)}</p>` : ''}
         ${siblingsHtml(lang)}
@@ -406,9 +409,9 @@
         <div class="pd__total"><span>${esc(t('total'))}</span><span><strong data-total>${esc(won(p.price * qty))}</strong> <small data-pcs>${esc(pcs(qty))}</small></span></div>
         <div class="pd__cta">
           ${window.PM_CART ? `<button class="btn-buy btn-buy--line" type="button" data-cart-add="${esc(p.id)}" data-qty="${qty}">${esc(t('addToCart'))}</button>` : ''}
-          <a class="btn-buy" data-buy href="${buyHref()}">${esc(t('buyNow'))}</a>
+          <a class="btn-buy" data-buy href="${buyHref()}">${esc(t(S.isPre(p) ? 'preBuy' : 'buyNow'))}</a>
         </div>` : `
-        <div class="pd__cta"><button class="btn-buy" type="button" disabled>${esc(sold ? t('soldOut') : t('priceAsk'))}</button></div>`}
+        <div class="pd__cta"><button class="btn-buy" type="button" disabled>${esc(sold ? S.soldLabel(p, t) : t('priceAsk'))}</button></div>`}
         <div class="acc">
           ${p.sub || col ? `<details class="acc__item">
             <summary>${esc(t('infoTitle'))}${CHEV}</summary>
@@ -440,7 +443,7 @@
           <details class="acc__item">
             <summary>${esc(t('polTitle'))}${CHEV}</summary>
             <dl class="acc__body acc__pol">
-              <dt>${esc(t('polShip'))}</dt><dd>${esc(t(p.sub || col ? 'polShipGoods' : 'polShipPlant'))}</dd>
+              <dt>${esc(t('polShip'))}</dt><dd>${esc(S.isPre(p) ? t('polShipPre', { date: S.dateText(p.pre.ship, lang) }) : t(p.sub || col ? 'polShipGoods' : 'polShipPlant'))} ${esc(t('polPickup'))}</dd>
               <dt>${esc(t('polCancel'))}</dt><dd>${esc(t('polCancelText'))}</dd>
               <dt>${esc(t('polReturn'))}</dt><dd>${esc(t(p.sub || col ? 'polReturnGoods' : 'polReturnPlant'))}</dd>
               <dt>${esc(t('polRefund'))}</dt><dd>${esc(t('polRefundText'))} <a class="acc__more" href="/guide/">${esc(t('polMore'))}</a></dd>

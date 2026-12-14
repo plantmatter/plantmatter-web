@@ -173,9 +173,12 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
   const buyerIn = (b.buyer ?? {}) as Record<string, unknown>;
   const shipIn = (b.ship ?? {}) as Record<string, unknown>;
   const buyer = { name: text(buyerIn.name, 40), email: text(buyerIn.email, 120), phone: digits(buyerIn.phone).slice(0, 11) };
+  // 수령 방법: 택배 배송(ship) · 방문 수령(pickup — 주소 없음 · 배송비 0원 · 사장님 지시 2026-12-14)
+  const delivery = b.delivery === 'pickup' ? 'pickup' : 'ship';
+  const pickup = delivery === 'pickup';
   const ship = {
-    name: text(shipIn.name, 40), phone: digits(shipIn.phone).slice(0, 11), zip: digits(shipIn.zip).slice(0, 5),
-    addr: text(shipIn.addr, 200), addr2: text(shipIn.addr2, 100), memo: text(shipIn.memo, 200),
+    name: text(shipIn.name, 40), phone: digits(shipIn.phone).slice(0, 11), zip: pickup ? '' : digits(shipIn.zip).slice(0, 5),
+    addr: pickup ? '' : text(shipIn.addr, 200), addr2: pickup ? '' : text(shipIn.addr2, 100), memo: text(shipIn.memo, 200),
   };
   const bad: string[] = [];
   if (!buyer.name) bad.push('buyerName');
@@ -183,8 +186,8 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
   if (!/^01\d{8,9}$/.test(buyer.phone)) bad.push('buyerPhone');
   if (!ship.name) bad.push('recvName');
   if (!/^0\d{8,10}$/.test(ship.phone)) bad.push('recvPhone');
-  if (!/^\d{5}$/.test(ship.zip)) bad.push('zip');
-  if (!ship.addr) bad.push('addr');
+  if (!pickup && !/^\d{5}$/.test(ship.zip)) bad.push('zip');
+  if (!pickup && !ship.addr) bad.push('addr');
   if (bad.length) return json(req, 400, { error: 'invalid', fields: bad });
 
   const pointsIn = b.points == null || b.points === '' ? 0 : Number(b.points);
@@ -203,21 +206,31 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
 
   // DB 의 지금 가격 · 재고로 다시 계산
   const ids = [...want.keys()];
-  const pr = await api(`/rest/v1/shop_products?select=id,name,price,status,stock&id=in.(${ids.map(encodeURIComponent).join(',')})`);
+  const pr = await api(`/rest/v1/shop_products?select=id,name,price,status,stock,preorder_ship,preorder_until&id=in.(${ids.map(encodeURIComponent).join(',')})`);
   if (!pr.ok) return json(req, 500, { error: 'server' });
   const prods = new Map<string, Record<string, unknown>>((await pr.json()).map((p: Record<string, unknown>) => [p.id as string, p]));
   const items: { id: string; name: string; price: number; qty: number }[] = [];
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);   // 한국 날짜
+  let preCount = 0;
+  let shipFrom = '';   // 프리오더 발송 예정일 (상품 중 가장 늦은 날)
   for (const [id, qty] of want) {
     const p = prods.get(id);
     const price = Number(p?.price);
-    if (!p || p.status !== 'available' || !Number.isInteger(price) || price <= 0 || (p.stock != null && Number(p.stock) < qty)) {
-      return json(req, 409, { error: 'soldout', id, stock: p && p.stock != null ? Number(p.stock) : null });
+    const pre = p && typeof p.preorder_ship === 'string' ? p.preorder_ship as string : '';
+    const closed = !!pre && typeof p?.preorder_until === 'string' && (p.preorder_until as string) < today;   // 프리오더 마감
+    if (!p || p.status !== 'available' || !Number.isInteger(price) || price <= 0 || (p.stock != null && Number(p.stock) < qty) || closed) {
+      return json(req, 409, { error: 'soldout', id, stock: p && p.stock != null ? Number(p.stock) : null, ...(closed ? { closed: true } : {}) });
     }
+    if (pre) { preCount += 1; if (pre > shipFrom) shipFrom = pre; }
     const nm = (p.name ?? {}) as Record<string, string>;
     items.push({ id, name: String(nm.ko || nm.en || id).slice(0, 80), price, qty });
   }
+  // 프리오더 상품은 일반 상품과 따로 주문 · 발송 예정일에 동의해야 함 (전자상거래법 제15조 ① 공급 시기 약정)
+  if (preCount && preCount !== items.length) return json(req, 400, { error: 'preorder_mix' });
+  const preorder = preCount > 0;
+  if (preorder && b.preorderAgree !== true) return json(req, 400, { error: 'invalid', fields: ['preorderAgree'] });
   const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
-  const shipping = SHIPPING.fee > 0 && !(SHIPPING.freeOver != null && subtotal >= SHIPPING.freeOver) ? SHIPPING.fee : 0;
+  const shipping = pickup ? 0 : SHIPPING.fee > 0 && !(SHIPPING.freeOver != null && subtotal >= SHIPPING.freeOver) ? SHIPPING.fee : 0;
   const total = subtotal + shipping;
   // 적립금 (회원만 · 잔액은 재고를 잡을 때 DB 가 한 번 더 확인하고 뺌 — shop_order_reserve)
   const uid = await userIdOf(req);
@@ -246,6 +259,7 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
     body: JSON.stringify({
       id, user_id: uid, status: 'pending', test: TEST, order_name: orderName,
       amount, subtotal, shipping, points_used: points, items, buyer, ship, lang: text(b.lang, 5) || null, ip_hash: ipHash, view_key: viewKey,
+      delivery, preorder, ship_from: preorder ? shipFrom : null,
     }),
   });
   if (!ins.ok) { console.error('insert', ins.status, await ins.text()); return json(req, 500, { error: 'server' }); }
@@ -275,13 +289,13 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
       await rpc('shop_order_release', { p_id: id, p_status: 'failed', p_reason: 'save failed (points)' });
       return json(req, 500, { error: 'server' });
     }
-    const saved = (await getOrder(id)) ?? { id, status: 'paid', test: TEST, order_name: orderName, amount, subtotal, shipping, points_used: points, items, buyer, ship, user_id: uid, created_at: new Date().toISOString(), ...upd };
+    const saved = (await getOrder(id)) ?? { id, status: 'paid', test: TEST, order_name: orderName, amount, subtotal, shipping, points_used: points, items, buyer, ship, delivery, preorder, ship_from: preorder ? shipFrom : null, user_id: uid, created_at: new Date().toISOString(), ...upd };
     const [mailErr] = await Promise.all([
       notify(saved, '새 주문이 적립금으로 결제되었습니다.'),
       mailCustomer(saved, 'paid'),   // 고객: 주문 완료
     ]);
     if (mailErr) { console.error(mailErr); await patchOrder(id, { email_error: mailErr }); }
-    return json(req, 200, { ok: true, orderId: id, orderName, amount, subtotal, shipping, points, test: TEST, viewKey, paid: true });
+    return json(req, 200, { ok: true, orderId: id, orderName, amount, subtotal, shipping, points, delivery, preorder, shipFrom: preorder ? shipFrom : null, test: TEST, viewKey, paid: true });
   }
 
   // 이니시스 결제창 값 (INIpay PRO · manual.inicis.com/pay/pro.html) — P_DEVICE_TYPE · P_CLOSE_URL · P_LANG 은 사이트가 붙임
@@ -296,7 +310,7 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
     P_RESERVED: JSON.stringify({ email: buyer.email, phonenum: buyer.phone,
       ...(payType === 'VBANK' ? { vbank_dt: kstStamp(due).slice(0, 8), vbank_tm: '2359' } : {}) }),
   };
-  return json(req, 200, { ok: true, orderId: id, orderName, amount, subtotal, shipping, points, test: TEST, viewKey, pay });
+  return json(req, 200, { ok: true, orderId: id, orderName, amount, subtotal, shipping, points, delivery, preorder, shipFrom: preorder ? shipFrom : null, test: TEST, viewKey, pay });
 };
 
 /* 입금 기한이 지난 가상계좌 주문 → 취소 · 재고 되돌림 (주문을 만들 때마다 한 번씩 확인) */
@@ -318,6 +332,7 @@ const summary = (o: Record<string, any>) => ({
   ok: true, orderId: o.id, status: o.status, test: o.test, orderName: o.order_name, amount: o.amount, pointsUsed: o.points_used ?? 0,
   method: o.method, receiptUrl: o.receipt_url, virtualAccount: o.pay_info?.virtualAccount ?? null,
   ship: o.ship ? { name: o.ship.name, phone: o.ship.phone, zip: o.ship.zip, addr: o.ship.addr, addr2: o.ship.addr2 } : null,
+  delivery: o.delivery ?? 'ship', preorder: !!o.preorder, shipFrom: o.ship_from ?? null,
 });
 
 /* 운영자에게 주문 알림 메일 */
@@ -334,9 +349,11 @@ const notify = async (o: Record<string, any>, headline: string, tag?: string) =>
     ...(o.points_used ? [['적립금 사용', `${won(o.points_used)} (상품 + 배송비 ${won((o.subtotal ?? 0) + (o.shipping ?? 0))} 중)`] as [string, string]] : []),
     ['상품', (o.items ?? []).map((i: any) => `${i.name} × ${i.qty}  ${won(i.price * i.qty)}`).join('\n')],
     ['주문자', `${o.buyer?.name ?? ''} · ${o.buyer?.phone ?? ''}\n${o.buyer?.email ?? ''}`],
-    ['받는 분', `${o.ship?.name ?? ''} · ${o.ship?.phone ?? ''}`],
-    ['주소', `(${o.ship?.zip ?? ''}) ${o.ship?.addr ?? ''} ${o.ship?.addr2 ?? ''}`.trim()],
-    ...(o.ship?.memo ? [['배송 메모', o.ship.memo] as [string, string]] : []),
+    ...(o.preorder ? [['프리오더', `발송 예정 ${dateText(o.ship_from, 'ko')}부터 순차 발송`] as [string, string]] : []),
+    ['수령 방법', o.delivery === 'pickup' ? '방문 수령 (배송비 없음)' : '택배 배송'],
+    [o.delivery === 'pickup' ? '수령인' : '받는 분', `${o.ship?.name ?? ''} · ${o.ship?.phone ?? ''}`],
+    ...(o.delivery === 'pickup' ? [] : [['주소', `(${o.ship?.zip ?? ''}) ${o.ship?.addr ?? ''} ${o.ship?.addr2 ?? ''}`.trim()] as [string, string]]),
+    ...(o.ship?.memo ? [[o.delivery === 'pickup' ? '요청 사항' : '배송 메모', o.ship.memo] as [string, string]] : []),
     ...(va ? [['입금 계좌', `${va.bank} ${va.accountNumber} (기한 ${va.dueDate ? kst(new Date(va.dueDate)) : '-'})`] as [string, string]] : []),
     ...(o.cancel_reason ? [['취소 사유', o.cancel_reason] as [string, string]] : []),
     ['회원', o.user_id ? '회원 주문' : '비회원 주문'],
@@ -347,7 +364,8 @@ const notify = async (o: Record<string, any>, headline: string, tag?: string) =>
 <table style="border-collapse:collapse;width:100%;max-width:640px">${rows.map(([k, v]) =>
     `<tr><th style="text-align:left;vertical-align:top;width:120px;padding:10px 12px 10px 0;border-top:1px solid #e8e8e8;color:#777;font-weight:400">${esc(k)}</th><td style="padding:10px 0;border-top:1px solid #e8e8e8;white-space:pre-wrap">${esc(v)}</td></tr>`).join('')}</table>
 <p style="margin:16px 0 0;color:#777;font-size:12px">마이페이지 › 관리자 › 주문 관리(plantmatter.kr/account/#sales)에서도 볼 수 있습니다.${o.test ? ' 테스트 키로 받은 주문이라 실제 결제·재고 변화는 없습니다.' : ''}</p></div>`;
-  const subject = `${o.test ? '[테스트] ' : ''}[${tag ?? (o.status === 'waiting' ? '입금 대기' : '주문')}] ${o.order_name} · ${won(o.amount)}`;
+  const kinds = [o.preorder ? '프리오더' : '', o.delivery === 'pickup' ? '방문 수령' : ''].filter(Boolean).join(' · ');
+  const subject = `${o.test ? '[테스트] ' : ''}[${tag ?? (o.status === 'waiting' ? '입금 대기' : '주문')}${kinds ? ` · ${kinds}` : ''}] ${o.order_name} · ${won(o.amount)}`;
   try {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -378,6 +396,10 @@ const M: Record<Lang, Record<string, string>> = {
     canceled_l_unpaid: '{name}님, 주문이 취소되었습니다. 입금 전이라 결제된 금액은 없습니다.',
     canceled_l_expired: '{name}님, 입금 기한이 지나 주문이 자동으로 취소되었습니다. 다시 주문하시려면 사이트에서 새로 주문해 주세요.',
     canceled_l_manual: '{name}님, 주문이 취소되었습니다. 입금하신 금액은 확인 후 따로 연락드려 환불해 드리겠습니다.',
+    paid_l_pickup: '{name}님, PLANT MATTER에서 주문해 주셔서 감사합니다. 결제가 완료되었습니다. 방문 수령 준비가 되면 연락드려 방문 일정을 정하겠습니다.',
+    deposit_l_pickup: '{name}님, 입금이 확인되어 결제가 완료되었습니다. 방문 수령 준비가 되면 연락드려 방문 일정을 정하겠습니다.',
+    pre_note: '프리오더 주문으로, 상품은 {date}부터 순차적으로 준비됩니다.',
+    preorder: '프리오더', preShip: '{date}부터 순차 발송', delivery: '수령 방법', viaShip: '택배 배송', viaPickup: '방문 수령', pickupAt: '방문 장소', pickupNote: '방문 일정은 결제 확인 후 연락드려 정합니다.', recvPickup: '수령인', memoPickup: '요청 사항',
     orderId: '주문번호', date: '주문 일시', items: '상품', shipFee: '배송비', free: '무료', total: '결제 금액', method: '결제 수단', points: '적립금 사용', pointsBack: '돌려드린 적립금',
     vaBank: '입금 계좌', vaHolder: '예금주', vaDue: '입금 기한', courier: '택배사', trackNo: '송장번호', recv: '받는 분', addr: '배송지', memo: '배송 메모',
     reason: '취소 사유', btnTrack: '배송 조회', btnOrders: '주문 내역 보기', btnLookup: '주문 조회', btnReceipt: '영수증 보기',
@@ -397,6 +419,10 @@ const M: Record<Lang, Record<string, string>> = {
     canceled_l_unpaid: 'Dear {name}, your order has been canceled. No payment was made, as the transfer had not been received.',
     canceled_l_expired: 'Dear {name}, your order was canceled automatically because the transfer due date passed. Please place a new order on our site if you would still like it.',
     canceled_l_manual: 'Dear {name}, your order has been canceled. We will contact you to refund your transfer.',
+    paid_l_pickup: 'Dear {name}, thank you for ordering from PLANT MATTER. Your payment is complete. We will contact you to arrange a pickup time when your order is ready.',
+    deposit_l_pickup: 'Dear {name}, we have received your transfer and your payment is complete. We will contact you to arrange a pickup time when your order is ready.',
+    pre_note: 'This is a pre-order; items will be prepared in turn from {date}.',
+    preorder: 'Pre-order', preShip: 'Ships in turn from {date}', delivery: 'Delivery', viaShip: 'Courier delivery', viaPickup: 'In-store pickup', pickupAt: 'Pickup at', pickupNote: 'We will contact you to arrange a pickup time after confirming payment.', recvPickup: 'Picked up by', memoPickup: 'Request',
     orderId: 'Order number', date: 'Order date', items: 'Items', shipFee: 'Shipping', free: 'Free', total: 'Total', method: 'Payment method', points: 'Points used', pointsBack: 'Points returned',
     vaBank: 'Bank account', vaHolder: 'Account holder', vaDue: 'Due date', courier: 'Courier', trackNo: 'Tracking number', recv: 'Recipient', addr: 'Address', memo: 'Delivery note',
     reason: 'Reason', btnTrack: 'Track delivery', btnOrders: 'View my orders', btnLookup: 'Look up your order', btnReceipt: 'View receipt',
@@ -416,6 +442,10 @@ const M: Record<Lang, Record<string, string>> = {
     canceled_l_unpaid: '{name}様、ご注文がキャンセルされました。ご入金前のため、お支払いは発生していません。',
     canceled_l_expired: '{name}様、お振り込み期限を過ぎたため、ご注文は自動的にキャンセルされました。改めてサイトからご注文ください。',
     canceled_l_manual: '{name}様、ご注文がキャンセルされました。お振り込みいただいた金額は、確認のうえ別途ご連絡して返金いたします。',
+    paid_l_pickup: '{name}様、PLANT MATTERでご注文いただきありがとうございます。お支払いが完了しました。ご来店受け取りの準備ができましたら、ご連絡のうえ日時を調整いたします。',
+    deposit_l_pickup: '{name}様、ご入金を確認し、お支払いが完了しました。ご来店受け取りの準備ができましたら、ご連絡のうえ日時を調整いたします。',
+    pre_note: '予約注文のため、商品は{date}から順次ご用意いたします。',
+    preorder: '予約注文', preShip: '{date}から順次発送', delivery: '受け取り方法', viaShip: '宅配便', viaPickup: '店頭受け取り', pickupAt: '受け取り場所', pickupNote: 'お支払い確認後、ご連絡のうえ来店日時を調整いたします。', recvPickup: '受取人', memoPickup: 'ご要望',
     orderId: '注文番号', date: '注文日時', items: '商品', shipFee: '送料', free: '無料', total: 'お支払い金額', method: 'お支払い方法', points: 'ポイント利用', pointsBack: '返還したポイント',
     vaBank: '振込口座', vaHolder: '口座名義', vaDue: '振込期限', courier: '配送業者', trackNo: '送り状番号', recv: 'お届け先', addr: '住所', memo: '配送メモ',
     reason: 'キャンセル理由', btnTrack: '配送状況を確認', btnOrders: '注文履歴を見る', btnLookup: 'ご注文を照会', btnReceipt: '領収書を見る',
@@ -431,6 +461,18 @@ const telFmt = (v: unknown) => {
   return d;
 };
 const langOf = (o: Record<string, any>): Lang => (o.lang === 'en' || o.lang === 'ja' ? o.lang : 'ko');
+/* 날짜(YYYY-MM-DD) → 2026년 12월 28일 · December 28, 2026 · 2026年12月28日 */
+const dateText = (d: unknown, lang: Lang) => {
+  const s = String(d ?? '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  return new Date(`${s}T00:00:00Z`).toLocaleDateString({ ko: 'ko-KR', en: 'en-US', ja: 'ja-JP' }[lang], { timeZone: 'UTC', dateStyle: 'long' });
+};
+/* 방문 수령 장소 (사이트 shop.js config.pickup 과 같게 · 사업장 주소) */
+const PICKUP: Record<Lang, string> = {
+  ko: BIZ.addr,
+  en: 'B04, B1F, Commercial Bldg., 66 Yonggu-daero 2771beon-gil, Suji-gu, Yongin-si, Gyeonggi-do, Korea',
+  ja: 'B04, B1F, Commercial Bldg., 66 Yonggu-daero 2771beon-gil, Suji-gu, Yongin-si, Gyeonggi-do, Korea',
+};
 const when = (iso: string | null | undefined, lang: Lang) => {
   if (!iso) return '';
   const d = new Date(iso);
@@ -473,8 +515,9 @@ const mailCustomer = async (o: Record<string, any>, kind: MailKind,
     if (opts.edit) title = L.shipped_t_edit;
   } else if (kind === 'canceled') {
     lead = opts.expired ? L.canceled_l_expired : was.status === 'waiting' ? L.canceled_l_unpaid : vaPaid(was) ? L.canceled_l_manual : L.canceled_l;
-  } else lead = L[`${kind}_l`];
+  } else lead = (o.delivery === 'pickup' && L[`${kind}_l_pickup`]) || L[`${kind}_l`];
   lead = fill(lead);
+  if (o.preorder && o.ship_from && ['paid', 'waiting', 'deposit'].includes(kind)) lead += ` ${L.pre_note.replace('{date}', dateText(o.ship_from, lang))}`;
 
   const names = await itemNames(o, lang);
   const va = o.pay_info?.virtualAccount;
@@ -497,9 +540,12 @@ const mailCustomer = async (o: Record<string, any>, kind: MailKind,
     ...(kind === 'shipped' && courier ? [[L.courier, courier[lang]] as [string, string]] : []),
     ...(kind === 'shipped' && o.tracking_no ? [[L.trackNo, o.tracking_no] as [string, string]] : []),
     ...(kind === 'canceled' && o.cancel_reason ? [[L.reason, o.cancel_reason] as [string, string]] : []),
-    [L.recv, `${o.ship?.name ?? ''} · ${telFmt(o.ship?.phone)}`],
-    [L.addr, `(${o.ship?.zip ?? ''}) ${o.ship?.addr ?? ''} ${o.ship?.addr2 ?? ''}`.trim()],
-    ...(o.ship?.memo && kind !== 'canceled' ? [[L.memo, o.ship.memo] as [string, string]] : []),
+    ...(o.preorder && o.ship_from ? [[L.preorder, L.preShip.replace('{date}', dateText(o.ship_from, lang))] as [string, string]] : []),
+    [L.delivery, o.delivery === 'pickup' ? L.viaPickup : L.viaShip],
+    ...(o.delivery === 'pickup' && kind !== 'canceled' ? [[L.pickupAt, `${PICKUP[lang]}\n${L.pickupNote}`] as [string, string]] : []),
+    [o.delivery === 'pickup' ? L.recvPickup : L.recv, `${o.ship?.name ?? ''} · ${telFmt(o.ship?.phone)}`],
+    ...(o.delivery === 'pickup' ? [] : [[L.addr, `(${o.ship?.zip ?? ''}) ${o.ship?.addr ?? ''} ${o.ship?.addr2 ?? ''}`.trim()] as [string, string]]),
+    ...(o.ship?.memo && kind !== 'canceled' ? [[o.delivery === 'pickup' ? L.memoPickup : L.memo, o.ship.memo] as [string, string]] : []),
   ];
   const prefix = lang === 'ja' ? '/ja' : '';
   const buttons: [string, string][] = [
@@ -697,6 +743,7 @@ const lookupView = (o: Record<string, any>) => ({
   method: o.method, receipt_url: o.receipt_url, pay_info: o.pay_info ? { type: o.pay_info.type ?? null, virtualAccount: o.status === 'waiting' ? o.pay_info.virtualAccount ?? null : null } : null,
   ship: o.ship ? { name: o.ship.name, phone: o.ship.phone, zip: o.ship.zip, addr: o.ship.addr, addr2: o.ship.addr2, memo: o.ship.memo } : null,
   courier: o.courier, tracking_no: o.tracking_no, confirmed_at: o.confirmed_at,
+  delivery: o.delivery ?? 'ship', preorder: !!o.preorder, ship_from: o.ship_from ?? null,
   cancel_requested_at: o.cancel_requested_at, cancel_rejected_at: o.cancel_rejected_at, canceled_at: o.canceled_at,
   vbank_paid: o.status === 'paid' && !!o.pay_info?.virtualAccount,
 });
@@ -879,6 +926,7 @@ const handleShip = async (req: Request, b: Record<string, unknown>) => {
   let cond: string;
   let data: Record<string, unknown>;
   let edit = false;
+  if (o.delivery === 'pickup') return json(req, 409, { error: 'pickup' });   // 방문 수령 주문은 발송하지 않음 (관리자 화면 '수령 완료')
   if (o.status === 'paid') {
     if (o.cancel_requested_at) return json(req, 409, { error: 'cancel_requested' });
     cond = `status=eq.paid&cancel_requested_at=is.null`;

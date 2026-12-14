@@ -103,6 +103,8 @@
     ['shipped', '배송 중', (o) => o.status === 'shipped'],
     ['delivered', '배송 완료', (o) => o.status === 'delivered'],
     ['canceled', '취소', (o) => o.status === 'canceled'],
+    ['preorder', '프리오더', (o) => !!o.preorder && ['waiting', 'paid', 'shipped'].includes(o.status)],   // 진행 중인 프리오더 (supabase/web35)
+    ['pickup', '방문 수령', (o) => o.delivery === 'pickup' && ['waiting', 'paid'].includes(o.status)],     // 아직 안 받아 간 방문 수령
   ];
   const visible = () => (orders || []).filter((o) => withTest || !o.test);
   const matches = (o, q) => {
@@ -190,10 +192,13 @@
       const va = o.pay_info && o.pay_info.virtualAccount;
       const open = o.status === 'paid' || o.status === 'waiting';
       const req = open && !!o.cancel_requested_at;
+      const pick = o.delivery === 'pickup';   // 방문 수령 (supabase/web35)
       const vaPaid = o.status === 'paid' && !!va;   // 입금 끝난 가상계좌: 환불 계좌가 필요해 이니시스 가맹점관리자에서 직접 환불
-      return `<li class="adm-card" data-id="${esc(o.id)}">
+      return `<li class="adm-card" data-id="${esc(o.id)}"${pick ? ' data-pickup' : ''}>
         <p class="adm-card__top"><span>${esc(when(o.created_at))}</span><span class="adm-card__tags">
-          <span class="adm-status adm-status--${esc(o.status)}">${esc(ORDER_STATUS[o.status] || o.status)}</span>
+          <span class="adm-status adm-status--${esc(o.status)}">${esc(pick && o.status === 'delivered' ? '수령 완료' : ORDER_STATUS[o.status] || o.status)}</span>
+          ${o.preorder ? `<span class="adm-status adm-status--pre">프리오더${o.ship_from ? ` ${esc(o.ship_from.slice(5).replace('-', '.'))} 발송` : ''}</span>` : ''}
+          ${pick ? '<span class="adm-status adm-status--pickup">방문 수령</span>' : ''}
           ${req ? '<span class="adm-status adm-status--cancelreq">취소 요청</span>' : ''}
           ${o.status === 'paid' && o.confirmed_at && !req ? '<span class="adm-status adm-status--confirmed">결제 확인</span>' : ''}
           ${o.mail_log && Object.keys(o.mail_log).some((k) => /_error$/.test(k)) ? '<span class="adm-card__warn">고객 메일 실패</span>' : ''}
@@ -206,9 +211,11 @@
           <div><dt>결제 수단</dt><dd>${esc(o.method || '—')}${o.receipt_url && /^https:\/\//.test(o.receipt_url) ? ` · <a href="${esc(o.receipt_url)}" target="_blank" rel="noopener">영수증</a>` : ''}</dd></div>
           ${va ? `<div><dt>입금 계좌</dt><dd>${esc(va.bank)} ${esc(va.accountNumber)}${va.dueDate ? ` (기한 ${esc(when(va.dueDate))})` : ''}</dd></div>` : ''}
           <div><dt>주문자</dt><dd>${esc(b.name || '')} · <a href="tel:${esc(b.phone || '')}">${esc(phoneFmt(b.phone))}</a><br><a href="mailto:${esc(b.email || '')}">${esc(b.email || '')}</a>${o.user_id ? ' · 회원' : ' · 비회원'}</dd></div>
-          <div><dt>받는 분</dt><dd>${esc(s.name || '')} · <a href="tel:${esc(s.phone || '')}">${esc(phoneFmt(s.phone))}</a></dd></div>
-          <div><dt>주소</dt><dd>(${esc(s.zip || '')}) ${esc(s.addr || '')} ${esc(s.addr2 || '')}</dd></div>
-          ${s.memo ? `<div><dt>배송 메모</dt><dd class="adm-card__msg">${esc(s.memo)}</dd></div>` : ''}
+          ${o.preorder ? `<div><dt>프리오더</dt><dd>발송 예정 ${esc(o.ship_from || '—')}부터 순차 발송</dd></div>` : ''}
+          <div><dt>수령 방법</dt><dd>${pick ? '방문 수령 (배송비 없음) — 준비되면 고객에게 연락해 방문 일정을 정해 주세요' : '택배 배송'}</dd></div>
+          <div><dt>${pick ? '수령인' : '받는 분'}</dt><dd>${esc(s.name || '')} · <a href="tel:${esc(s.phone || '')}">${esc(phoneFmt(s.phone))}</a></dd></div>
+          ${pick ? '' : `<div><dt>주소</dt><dd>(${esc(s.zip || '')}) ${esc(s.addr || '')} ${esc(s.addr2 || '')}</dd></div>`}
+          ${s.memo ? `<div><dt>${pick ? '요청 사항' : '배송 메모'}</dt><dd class="adm-card__msg">${esc(s.memo)}</dd></div>` : ''}
           ${o.confirmed_at && o.status !== 'canceled' ? `<div><dt>결제 확인</dt><dd>${esc(when(o.confirmed_at))}</dd></div>` : ''}
           ${trackingHtml(o)}
           ${req ? `<div><dt>취소 요청</dt><dd class="adm-card__msg"><b>${esc(when(o.cancel_requested_at))}</b>\n${esc(o.cancel_reason || '')}${vaPaid ? '\n가상계좌 입금 주문 — 자동 환불이 되지 않습니다. 고객에게 환불 계좌를 받아 이니시스 가맹점관리자에서 먼저 환불한 뒤 수락해 주세요.' : ''}</dd></div>` : ''}
@@ -219,14 +226,16 @@
         <div class="adm-card__btns">
           ${req ? `<button class="btn-line" type="button" data-cancel-accept data-label="${vaPaid ? '취소 수락 (환불은 이니시스에서 직접)' : '취소 수락 (전액 환불)'}">${vaPaid ? '취소 수락 (환불은 이니시스에서 직접)' : '취소 수락 (전액 환불)'}</button><button class="btn-line" type="button" data-cancel-reject data-label="취소 거부 (그대로 발송)">취소 거부 (그대로 발송)</button>` : ''}
           ${o.status === 'paid' && !req && !o.confirmed_at ? '<button class="btn-line" type="button" data-confirm="1">결제 확인 (발주 확인)</button>' : ''}
-          ${o.status === 'paid' && !req ? '<button class="btn-line" type="button" data-ship-open>발송 처리 (송장번호 입력)</button>' : ''}
+          ${o.status === 'paid' && !req && !pick ? '<button class="btn-line" type="button" data-ship-open>발송 처리 (송장번호 입력)</button>' : ''}
+          ${o.status === 'paid' && !req && pick ? '<button class="btn-line" type="button" data-ship="delivered">수령 완료로 표시</button>' : ''}
           ${o.status === 'paid' && !req && o.confirmed_at ? '<button class="btn-line" type="button" data-confirm="0">결제 확인 되돌리기</button>' : ''}
           ${o.status === 'shipped' ? '<button class="btn-line" type="button" data-ship="delivered">배송 완료로 표시</button><button class="btn-line" type="button" data-ship-open>송장 수정</button><button class="btn-line" type="button" data-ship="paid">발송 전으로 되돌리기</button>' : ''}
-          ${o.status === 'delivered' ? '<button class="btn-line" type="button" data-ship-open>송장 수정</button><button class="btn-line" type="button" data-ship="shipped">배송 중으로 되돌리기</button>' : ''}
+          ${o.status === 'delivered' && !pick ? '<button class="btn-line" type="button" data-ship-open>송장 수정</button><button class="btn-line" type="button" data-ship="shipped">배송 중으로 되돌리기</button>' : ''}
+          ${o.status === 'delivered' && pick ? '<button class="btn-line" type="button" data-ship="paid">수령 전으로 되돌리기</button>' : ''}
           ${(o.status === 'waiting' || o.status === 'paid') && !req ? '<button class="btn-line adm-cx__open" type="button" data-admcx-open>주문 취소</button>' : ''}
         </div>
         ${(o.status === 'waiting' || o.status === 'paid') && !req ? adminCancelHtml(o, vaPaid) : ''}
-        ${(o.status === 'paid' && !req) || o.status === 'shipped' || o.status === 'delivered' ? shipFormHtml(o, o.status !== 'paid') : ''}
+        ${!pick && ((o.status === 'paid' && !req) || o.status === 'shipped' || o.status === 'delivered') ? shipFormHtml(o, o.status !== 'paid') : ''}
       </li>`;
     }).join('')}</ul>` : `<p class="adm__empty">${orders.length ? '조건에 맞는 주문이 없습니다.' : '아직 주문이 없습니다.'}</p>`;
   };
@@ -297,7 +306,7 @@
     if (error) { btn.disabled = false; PM.toast(`바꾸지 못했습니다: ${errText(error)}`); return; }
     if (!data || !data.length) { PM.toast('그 사이 주문 상태가 바뀌었습니다 (고객 취소 · 취소 요청). 목록을 새로 불러옵니다.'); loadOrders(); return; }
     PM.toast(reject ? '취소 요청을 거부했습니다. 그대로 발송해 주세요.' : conf ? (conf.dataset.confirm === '1' ? '결제를 확인했습니다. 이제 고객은 취소 요청만 할 수 있습니다.' : '결제 확인을 되돌렸습니다.')
-      : { shipped: '배송 중으로 표시했습니다.', delivered: '배송 완료로 표시했습니다.', paid: '발송 전으로 되돌렸습니다.' }[ship.dataset.ship] || '바꿨습니다.');
+      : (btn.closest('[data-pickup]') ? { delivered: '수령 완료로 표시했습니다. (회원이면 적립금이 쌓입니다)', paid: '수령 전으로 되돌렸습니다.' } : { shipped: '배송 중으로 표시했습니다.', delivered: '배송 완료로 표시했습니다.', paid: '발송 전으로 되돌렸습니다.' })[ship.dataset.ship] || '바꿨습니다.');
     loadOrders();
   });
 

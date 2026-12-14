@@ -221,6 +221,12 @@ window.PM_PRODUCTS = [
     if (r.plain) p.plain = true;
     if (r.images && r.images.length) p.images = r.images;
     if (r.description) p.desc = r.description;
+    /* 프리오더 (supabase/web35): 발송 예정일 · 마감일 — 마감일(한국 날짜)이 지나면 품절처럼 '프리오더 마감' */
+    if (r.preorder_ship) {
+      var today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+      p.pre = { ship: r.preorder_ship, until: r.preorder_until || null, closed: Boolean(r.preorder_until && r.preorder_until < today) };
+      if (p.pre.closed) p.status = 'soldout';
+    }
     return p;
   };
   var get = function (url) {

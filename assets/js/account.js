@@ -421,7 +421,17 @@
         return x.href ? `<a class="ord__img" href="${x.href}" tabindex="-1" aria-hidden="true">${img}</a>` : `<span class="ord__img">${img}</span>`;
       };
       const nameHtml = (x) => `<span class="ord__name">${x.href ? `<a href="${x.href}">${esc(x.name)}</a>` : esc(x.name)}</span>`;
-      const stHtml = (o) => `<span class="ord__st is-${esc(o.status)}">${esc(t(`ordSt_${o.status}`))}</span>`;
+      /* 상태 + 방문 수령 · 프리오더 표시 (supabase/web35) — 방문 수령을 받아 가면 '수령 완료' */
+      const stHtml = (o) => {
+        const S = window.PM_SHOP;
+        const pick = o.delivery === 'pickup';
+        const label = pick && o.status === 'delivered' ? t('ordSt_pickedUp') : t(`ordSt_${o.status}`);
+        const tags = [
+          o.preorder && o.ship_from && S && !['delivered', 'canceled'].includes(o.status) ? t('preCard', { date: S.dateText(o.ship_from, PM.getLang(), true) }) : '',
+          pick ? t('viaPickup') : '',
+        ].filter(Boolean);
+        return `<span class="ord__st is-${esc(o.status)}">${esc(label)}</span>${tags.map((x) => `<span class="ord__note ord__note--tag">${esc(x)}</span>`).join('')}`;
+      };
       const receipt = (o) => (o.receipt_url && /^https:\/\//.test(o.receipt_url) ? `<a class="ord__receipt" href="${esc(o.receipt_url)}" target="_blank" rel="noopener">${esc(t('receiptView'))}</a>` : '');
       const bank = (o) => {
         const va = o.status === 'waiting' && o.pay_info && o.pay_info.virtualAccount;
@@ -435,7 +445,7 @@
         return `${esc(t('ordShipInfo'))}: ${esc(S.courierName(o.courier, PM.getLang()))}${o.tracking_no ? ` ${esc(o.tracking_no)}` : ''}${url ? ` · <a class="ord__track" href="${esc(url)}" target="_blank" rel="noopener">${esc(t('ordTrack'))}</a>` : ''}`;
       };
       const prog = (o) => {
-        if (o.status === 'delivered') return '';   // 배송 완료는 진행 막대 없이 상태만 (사장님 지시 2026-12)
+        if (o.status === 'delivered' || o.delivery === 'pickup') return '';   // 배송 완료 · 방문 수령은 진행 막대 없이 상태만 (사장님 지시 2026-12)
         const k = PROG.indexOf(o.status);
         return k < 0 ? '' : `<ol class="ord__prog">${PROG.map((st, i) => `<li class="${i < k ? 'is-done' : i === k ? 'is-now' : ''}">${esc(t(`ordSt_${st}`))}</li>`).join('')}</ol>`;
       };
@@ -605,7 +615,7 @@
         if (!c || !u) { ordMsg.textContent = t('ordLoadFail'); return; }
         try {
           const { data, error } = await c.from('shop_orders')
-            .select('id,status,test,amount,shipping,points_used,items,receipt_url,pay_info,created_at,confirmed_at,cancel_requested_at,cancel_rejected_at,courier,tracking_no')
+            .select('id,status,test,amount,shipping,points_used,items,receipt_url,pay_info,created_at,confirmed_at,cancel_requested_at,cancel_rejected_at,courier,tracking_no,delivery,preorder,ship_from')
             .eq('user_id', u.id).in('status', SHOWN)
             .order('created_at', { ascending: false }).limit(100);
           if (error) throw error;
