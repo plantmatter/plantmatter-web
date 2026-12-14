@@ -157,9 +157,16 @@
        (예: …/staurogyne-subglabra-3.jpg?v=5#white · …/ficus-murung-raya-2.jpg?v=2#grad)
      첫 장 (대표 3:4 사진): 모바일 1:1 틀에서는 가운데를 잘라 보임 · 주소 끝 #y84 처럼 쓰면 위에서 84% 지점을 기준으로 자름
        (0 = 맨 위 · 50 = 가운데 · 100 = 맨 아래 — 피사체가 가운데가 아닌 사진용. PC 3:4 틀에서는 사진 전체가 보여 영향 없음) */
+  /* 주소 끝 표시는 여러 개 붙일 수 있음 (예: …-2.jpg?v=1#tall#grad)
+     #tall = 이 사진은 세로 3:4 틀 (PC · 사장님 지시 2026-12-14 — 이번 부케팔란드라처럼 모든 사진을 3:4 로 올릴 때)
+             모바일(옆으로 넘김)은 모든 사진이 #tall 일 때만 3:4 틀 (넘길 때 높이가 안 바뀌게) */
+  const MARKS_RE = /(#(?:white|grad|tall|y\d{1,3}))+$/;
+  const marksOf = (raw) => ((String(raw).match(MARKS_RE) || [''])[0]).split('#').filter(Boolean);
+  const isTall = (raw) => marksOf(raw).includes('tall');
   const figureHtml = (raw, i, name, lazy) => {
-    const mark = (String(raw).match(/#(white|grad|y\d{1,3})$/) || [])[1] || '';
-    const src = String(raw).replace(/#(white|grad|y\d{1,3})$/, '');
+    const marks = marksOf(raw);
+    const mark = marks.find((m) => m !== 'tall') || '';
+    const src = String(raw).replace(MARKS_RE, '');
     const posY = /^y\d+$/.test(mark) ? Math.min(100, Number(mark.slice(1))) : null;   // #y84 → 1:1 틀에서 자르는 높이
     let cls = '';
     if (p.plain) cls = ' is-plain';
@@ -168,7 +175,7 @@
     else if (mark === 'white') cls = ' is-plain';
     else if (mark === 'grad') cls = '';
     else cls = ' is-tone';
-    if (!i && MAIN_TALL) cls += ' is-main';   // 대표 사진 3:4 틀 (style.css .pd__img.is-main) — PC 만, 모든 제품 · 모바일은 1:1
+    if ((!i && MAIN_TALL) || (GALLERY === 'stack' && marks.includes('tall'))) cls += ' is-main';   // 3:4 틀 (style.css .pd__img.is-main) — PC: 대표 사진 + #tall 사진 · 모바일은 아래 is-tall
     return `<figure class="pd__img${cls}"><img src="${esc(src)}" alt="${i ? '' : esc(name)}" width="750" height="1000"${posY === null ? '' : ` style="object-position: 50% ${posY}%"`}${i && lazy ? ' loading="lazy"' : ''}></figure>`;
   };
   const mediaHtml = (images, name) => {
@@ -179,7 +186,7 @@
         : '';
       return `<div class="pd__media">${images.map((src, i) => figureHtml(src, i, name, true)).join('')}${vdots}</div>`;
     }
-    return `<div class="pd__media is-slide${MAIN_TALL ? ' is-tall' : ''}" data-gal>
+    return `<div class="pd__media is-slide${MAIN_TALL || images.every(isTall) ? ' is-tall' : ''}" data-gal>
         <div class="pd-gal">
           <div class="pd-gal__track" data-gal-track tabindex="0" role="group" aria-roledescription="carousel" aria-label="${esc(t('galLabel', { n: images.length }))}">${images.map((src, i) => figureHtml(src, i, name, false)).join('')}</div>
           <div class="pd-gal__dots" role="group" aria-label="${esc(t('galPick'))}">${images.map((_, i) => `<button class="pd-dot${i ? '' : ' is-active'}" type="button" data-gal-bar="${i}" aria-label="${esc(t('galGo', { n: i + 1, total: images.length }))}" aria-current="${i ? 'false' : 'true'}"><span class="pd-dot__timer"></span></button>`).join('')}</div>
