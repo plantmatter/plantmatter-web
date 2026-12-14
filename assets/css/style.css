@@ -1451,3 +1451,25 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .list__sale input:checked + .check__box::after { width: 7px; height: 4px; }
 .list__sale input:focus-visible + .check__box { outline: 1px solid var(--text); outline-offset: 2px; }
 .list__top .list__tools .list__count { min-width: 64px; }
+
+/* ---------- 제품 상세 · 재입고 알림 (사장님 지시 2026-12-14 · product.js · 품절 상품: [품절] [재입고 알림 신청]) ---------- */
+.pd-rs { margin-top: 14px; padding: 20px 20px 12px; border: 1px solid var(--line); }
+.pd-rs__title { margin: 0 0 6px; font-size: 14px; letter-spacing: .03em; }
+.pd-rs__text { margin: 0 0 14px; font-size: 13px; line-height: 1.7; color: var(--mid); }
+.pd-rs__row { display: flex; gap: 8px; }
+.pd-rs__input {
+  flex: 1 1 auto; min-width: 0; height: 48px; padding: 0 14px; border: 1px solid #d6d6d6; border-radius: 0; background: #fff;
+  font-size: 15px; font-weight: 300; outline: none; -webkit-appearance: none; appearance: none; transition: border-color .2s;
+}
+.pd-rs__input::placeholder { color: #b5b5b5; }
+.pd-rs__input:focus { border-color: var(--text); }
+.pd-rs__agree { margin-top: 8px; }
+.pd-rs__agree .check { flex: 1 1 auto; min-width: 0; align-items: flex-start; margin: 0; font-size: 13px; line-height: 1.6; }
+.pd-rs__agree .check__box { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+.pd-rs__err { margin: 2px 0 8px; font-size: 12px; color: #b3261e; }
+.pd-rs__err:empty { display: none; }
+.pd-rs__done { padding-bottom: 8px; }
+.pd-rs__done .pd-rs__text { margin-bottom: 8px; color: var(--text); }
+.pd-rs__cancel { padding: 0; border: 0; background: none; cursor: pointer; font-size: 12px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.pd__cta [data-rs-open] { padding: 0 12px; line-height: 1.3; }
+.adm-row__rs { font-weight: 400; color: var(--text); }   /* 관리자 제품 목록: 재입고 알림 신청 수 (admin.js) */

@@ -57,6 +57,15 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - PLANT · PRODUCT · COLLAB(협업사별) 목록의 개수 옆 체크 — shop.js `mountSaleToggle` · `onSale` (plant.js · group.js) · COLLAB 전체(협업사 카드) · MATTER 에는 없음
   판매 중 = 품절 아님 · 가격 있음 ('가격 문의' 제외 · 마감 안 된 프리오더는 포함) · 선택은 기기에 기억 (localStorage `pm-onsale`) · 다 빠지면 i18n `onSaleNone`
 
+## 재입고 알림 (사장님 지시 2026-12-14)
+
+- 품절 상품 화면: [품절] 옆 **[재입고 알림 신청]** → 이메일 + 개인정보 동의(필수) → 결제 서버 shop-payment `action=restock_sub` (product.js · i18n `rs*`)
+  품절일 때만 받음 · 같은 상품 · 같은 이메일은 한 번 · 같은 곳(IP) 1시간 10건 · 회원은 이메일을 채워 두고 기기가 달라도 신청 상태 · 취소가 이어짐 · 비회원 취소 token 은 그 기기에만 (localStorage `pm-restock`)
+- **다시 판매 중이 되면 자동으로 메일 한 번** (ko · en · ja · 신청한 쪽 PC/모바일 상품 링크): 표 `restock_alerts` · 트리거 `shop_products_restock` → pg_net → `action=restock_send` (supabase/web36)
+  관리자가 재고 · 상태를 바꾸든, 주문 취소 · 결제 실패로 재고가 돌아오든 같음 · 판매 중 = SQL `shop_product_on_sale` = 서버 `onSaleRow` (상태 판매 중 · 재고 0 아님 · 프리오더 마감 아님 — 두 곳 같게)
+  못 보낸 메일은 다시 기다리는 신청으로 (`mail_error`) · 관리자 페이지 제품 목록에 '재입고 알림 N명'
+- 보관: 보낸 날부터 30일 · 입고 안 되면 신청일부터 1년 · 취소하면 바로 삭제 — 개인정보처리방침 (2026-12-14 개정 · 공지사항 '개인정보처리방침 개정 안내 — 재입고 알림')
+
 ## 주문 · 배송 · 취소 규정 (사장님 지시 2026-12)
 
 - **발송**: 결제(무통장입금은 입금) 확인 후 영업일 기준 1~3일 이내 · **살아 있는 식물은 월~목요일만 발송** (금~일 결제분은 다음 주 월요일부터) — 이용약관 제13조 ① · 바꾸면 아래 모두 같게

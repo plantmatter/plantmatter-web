@@ -23,6 +23,7 @@
 //                          결제 취소(환불) → 재고 · 적립금 되돌림 → canceled → 고객 메일 · 입금된 가상계좌는 환불을 이니시스에서 직접
 //   action=ship    : 관리자 '발송 처리' — 택배사 · 송장번호 저장 → 배송 중(shipped) → 고객에게 발송 안내 메일 (supabase/web23_order_tracking.sql)
 //                    이미 발송한 주문이면 송장만 고침 (notify 면 고객에게 다시 알림)
+//   action=restock_sub · restock_state · restock_unsub · restock_send : 재입고 알림 (supabase/web36_restock.sql · 아래 '재입고 알림')
 //
 // ▸ 고객 메일 (주문자 이메일로, 주문할 때 고른 언어 ko · en · ja): 주문 완료 · 입금 안내(가상계좌) · 입금 확인 · 발송 · 취소
 //   보낸 기록은 shop_orders.mail_log (같은 메일을 두 번 보내지 않음 · 실패하면 '<종류>_error' 에 이유)
@@ -954,6 +955,185 @@ const handleShip = async (req: Request, b: Record<string, unknown>) => {
   return json(req, 200, { ok: true, status: cur.status, courier: cur.courier, trackingNo: cur.tracking_no, mail });
 };
 
+/* ---------- 재입고 알림 (사장님 지시 2026-12-14 · supabase/web36_restock.sql) ----------
+   restock_sub   : 품절 상품 화면에서 신청 (이메일 + 개인정보 동의) — 품절일 때만 · 같은 상품 · 같은 이메일은 한 번 · 같은 곳(IP) 1시간 10건
+   restock_state : 이 기기(신청 때 받은 token) 또는 로그인한 회원의 신청이 기다리는 중인지
+   restock_unsub : 신청 취소 (token 또는 회원)
+   restock_send  : 다시 판매 중이면 기다리는 신청에 메일 — DB 트리거(shop_products_restock)가 재고 · 상태가 바뀔 때 부름
+                   판매 중인지는 여기서 DB 로 다시 확인하고, 아직 안 보낸 것만 먼저 표시(notified_at)한 뒤 보내므로 누가 몇 번 불러도 한 번만 감 */
+const RESTOCK_PER_HOUR = 10;
+const RESTOCK_SENT_KEEP_DAYS = 30;     // 알림을 보낸 기록 보관 (개인정보처리방침)
+const RESTOCK_WAIT_KEEP_DAYS = 365;    // 보내지 못한 신청 보관
+const todayKst = () => kstParts().slice(0, 10);
+/* 판매 중 — SQL public.shop_product_on_sale 과 같게 */
+const onSaleRow = (p: Record<string, any> | null) => Boolean(p) && p!.status === 'available' && (p!.stock == null || p!.stock > 0)
+  && !(p!.preorder_until && String(p!.preorder_until) < todayKst());
+const RS: Record<Lang, Record<string, string>> = {
+  ko: { title: '재입고 알림', lead: '신청하신 상품이 다시 입고되었습니다. 수량이 적어 먼저 주문하신 분께 판매되니, 원하시면 서둘러 확인해 주세요.',
+    pre: '프리오더', priceAsk: '가격 문의', btn: '상품 보러 가기', note: '이 메일은 재입고 알림을 신청하신 분께 한 번만 보내 드립니다. 신청 정보(이메일)는 보낸 날부터 30일 뒤 지웁니다.',
+    price: '가격', product: '상품' },
+  en: { title: 'Back in stock', lead: 'The item you asked about is back in stock. Quantities are limited and go to whoever orders first, so take a look soon if you\'d like it.',
+    pre: 'Pre-order', priceAsk: 'Price on request', btn: 'View the item', note: 'We send this email only once, to people who signed up for a restock alert. Your email address is deleted 30 days after this message.',
+    price: 'Price', product: 'Item' },
+  ja: { title: '再入荷のお知らせ', lead: 'お申し込みいただいた商品が再入荷しました。数量が限られており、先にご注文いただいた方に販売しますので、お早めにご確認ください。',
+    pre: '予約注文', priceAsk: '価格はお問い合わせ', btn: '商品を見る', note: 'このメールは再入荷のお知らせにお申し込みいただいた方に一度だけお送りしています。メールアドレスは送信日から30日後に削除します。',
+    price: '価格', product: '商品' },
+};
+const rsName = (p: Record<string, any>, lang: Lang) => {
+  const n = String(p?.name?.[lang] || p?.name?.ko || p?.id || '');
+  const t = p?.taxon ?? {};
+  const v = (k: string) => String(t[k] ?? '').trim();
+  const en = String(p?.origin?.en ?? '').trim();   // sp. 뒤 유통명이 없으면 (from 원산지) — 사이트 shop.js regionName 과 같게
+  if (p?.sub || !en || v('qualifier') !== 'sp.' || v('epithet') || v('ident')) return n;
+  return n.replace(/\bsp\.(\s*#\S+)?\s*$/, (_m, tag) => `sp. (from ${en})${tag || ''}`);
+};
+const absImg = (src: unknown) => {
+  const s = String(src ?? '').split('#')[0];
+  if (!s) return '';
+  return /^https:\/\//.test(s) ? s : `${SITES.pc}/${s.replace(/^\/+/, '')}`;
+};
+const maskEmail = (e: string) => {
+  const [u, d] = e.split('@');
+  return `${u.slice(0, Math.min(2, Math.max(1, u.length - 1)))}${'*'.repeat(Math.max(2, Math.min(6, u.length - 2)))}@${d}`;
+};
+const getProduct = async (id: string) => {
+  const r = await api(`/rest/v1/shop_products?id=eq.${encodeURIComponent(id)}&select=id,name,price,status,stock,image,preorder_ship,preorder_until,taxon,origin,sub`);
+  return r.ok ? ((await r.json())[0] ?? null) : null;
+};
+
+const mailRestock = async (a: Record<string, any>, p: Record<string, any>) => {
+  const resend = Deno.env.get('RESEND_API_KEY') ?? '';
+  if (!resend) return 'mail not set up';
+  const lang: Lang = a.lang === 'en' || a.lang === 'ja' ? a.lang : 'ko';
+  const L = RS[lang];
+  const name = rsName(p, lang);
+  const site = SITES[a.site === 'm' ? 'm' : 'pc'];
+  const link = `${site}${lang === 'ja' ? '/ja' : ''}/product/?id=${encodeURIComponent(p.id)}`;
+  const img = absImg(p.image);
+  const price = p.price == null ? L.priceAsk : won(p.price);
+  const font = "-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Hiragino Sans',sans-serif";
+  const html = `<div style="background:#ffffff;padding:32px 16px;font-family:${font};color:#171717;font-size:14px;line-height:1.7">
+<div style="max-width:560px;margin:0 auto">
+<p style="margin:0 0 28px;font-size:15px;font-weight:700;letter-spacing:.18em">PLANT MATTER</p>
+<p style="margin:0 0 12px;font-size:20px;font-weight:700">${esc(L.title)}</p>
+<p style="margin:0 0 24px;color:#444">${esc(L.lead)}</p>
+${img ? `<a href="${esc(link)}" style="display:block;margin:0 0 16px"><img src="${esc(img)}" alt="${esc(name)}" width="240" style="display:block;width:240px;max-width:100%;height:auto;border:0;background:#f5f5f5"></a>` : ''}
+<table role="presentation" style="border-collapse:collapse;width:100%">
+<tr><th style="text-align:left;vertical-align:top;width:110px;padding:10px 12px 10px 0;border-top:1px solid #e8e8e8;color:#777;font-weight:400;font-size:13px">${esc(L.product)}</th><td style="padding:10px 0;border-top:1px solid #e8e8e8">${esc(name)}${p.preorder_ship ? ` (${esc(L.pre)})` : ''}</td></tr>
+<tr><th style="text-align:left;vertical-align:top;width:110px;padding:10px 12px 10px 0;border-top:1px solid #e8e8e8;color:#777;font-weight:400;font-size:13px">${esc(L.price)}</th><td style="padding:10px 0;border-top:1px solid #e8e8e8">${esc(price)}</td></tr>
+<tr><td colspan="2" style="border-top:1px solid #e8e8e8;font-size:0;line-height:0">&nbsp;</td></tr></table>
+<p style="margin:24px 0 0"><a href="${esc(link)}" style="display:inline-block;padding:11px 20px;border:1px solid #171717;background:#171717;color:#ffffff;text-decoration:none;font-size:13px">${esc(L.btn)}</a></p>
+<p style="margin:32px 0 0;color:#777;font-size:12px">${esc(L.note)}<br>${esc(M[lang].contact)}: <a href="mailto:${esc(BIZ.email)}" style="color:#777">${esc(BIZ.email)}</a> · ${esc(BIZ.phone)}</p>
+<p style="margin:16px 0 0;padding-top:16px;border-top:1px solid #e8e8e8;color:#999;font-size:11px;line-height:1.6">${esc(BIZ.name)} | ${esc(M[lang].ceo)} ${esc(BIZ.ceo)} | ${esc(M[lang].bizNo)} ${esc(BIZ.bizNo)} | ${esc(M[lang].mailOrder)} ${esc(BIZ.mailOrderNo)}<br>${esc(BIZ.addr)}</p>
+</div></div>`;
+  const textBody = [L.title, '', L.lead, '', `${L.product}: ${name}`, `${L.price}: ${price}`, '', `${L.btn}: ${link}`, '', L.note].join('\n');
+  try {
+    const r = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${resend}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: FROM, to: [a.email], reply_to: BIZ.email, subject: `[PLANT MATTER] ${L.title} — ${name}`.slice(0, 150), html, text: textBody }),
+    });
+    return r.ok ? '' : `resend ${r.status}: ${(await r.text()).slice(0, 250)}`;
+  } catch (e) { return `resend: ${String(e).slice(0, 250)}`; }
+};
+
+const sendRestock = async (id: string) => {
+  const p = await getProduct(id);
+  if (!onSaleRow(p)) return { sent: 0, failed: 0, onSale: false };
+  const now = new Date().toISOString();
+  // 아직 안 보낸 신청을 먼저 '보냄'으로 표시하며 가져옴 → 동시에 불려도 같은 신청을 두 번 잡지 않음
+  const cr = await api(`/rest/v1/restock_alerts?product_id=eq.${encodeURIComponent(id)}&notified_at=is.null&select=id,email,lang,site`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
+    body: JSON.stringify({ notified_at: now, mail_error: null }),
+  });
+  if (!cr.ok) { console.error('restock claim', cr.status, await cr.text()); return { sent: 0, failed: 0, onSale: true }; }
+  const rows = await cr.json() as Record<string, any>[];
+  let sent = 0, failed = 0;
+  for (const a of rows) {
+    const err = await mailRestock(a, p!);
+    if (err) {   // 못 보냈으면 다시 기다리는 신청으로 (다음에 재고가 바뀔 때 또 시도)
+      failed++;
+      console.error('restock mail', a.id, err);
+      await api(`/rest/v1/restock_alerts?id=eq.${a.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify({ notified_at: null, mail_error: err.slice(0, 300) }) });
+    } else sent++;
+  }
+  return { sent, failed, onSale: true };
+};
+
+const handleRestockSub = async (req: Request, b: Record<string, unknown>) => {
+  const id = String(b.id ?? '');
+  const email = text(b.email, 200).toLowerCase();
+  const bad: string[] = [];
+  if (!ID_RE.test(id)) bad.push('id');
+  if (!EMAIL_RE.test(email)) bad.push('email');
+  if (b.agree !== true) bad.push('agree');
+  if (bad.length) return json(req, 400, { error: 'invalid', fields: bad });
+  const p = await getProduct(id);
+  if (!p || p.status === 'hidden') return json(req, 404, { error: 'notfound' });
+  if (onSaleRow(p)) return json(req, 409, { error: 'available' });   // 지금 살 수 있음 — 신청 받지 않음
+  const ipHash = await ipHashOf(req);
+  if (ipHash) {
+    const since = new Date(Date.now() - 3600e3).toISOString();
+    const r = await api(`/rest/v1/restock_alerts?select=id&ip_hash=eq.${ipHash}&created_at=gte.${since}&limit=${RESTOCK_PER_HOUR}`);
+    if (r.ok && (await r.json()).length >= RESTOCK_PER_HOUR) return json(req, 429, { error: 'rate' });
+  }
+  // 보관 기간이 지난 신청 · 보낸 기록 지우기
+  const sentCut = new Date(Date.now() - RESTOCK_SENT_KEEP_DAYS * 864e5).toISOString();
+  const waitCut = new Date(Date.now() - RESTOCK_WAIT_KEEP_DAYS * 864e5).toISOString();
+  await api(`/rest/v1/restock_alerts?or=(notified_at.lt."${sentCut}",and(notified_at.is.null,created_at.lt."${waitCut}"))`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+
+  const userId = await userIdOf(req);
+  const token = Array.from(crypto.getRandomValues(new Uint8Array(18)), (x) => x.toString(16).padStart(2, '0')).join('');
+  const lang = b.lang === 'en' || b.lang === 'ja' ? b.lang : 'ko';
+  const r = await api('/rest/v1/restock_alerts', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify({ product_id: id, email, user_id: userId, lang, site: b.site === 'm' ? 'm' : 'pc', token, ip_hash: ipHash, consent_at: new Date().toISOString() }),
+  });
+  if (r.status === 409) {   // 같은 상품 · 같은 이메일로 이미 기다리는 중 — 회원 본인 것이면 회원으로 이어 둠
+    if (userId) await api(`/rest/v1/restock_alerts?product_id=eq.${encodeURIComponent(id)}&email=eq.${encodeURIComponent(email)}&notified_at=is.null&user_id=is.null`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ user_id: userId }) });
+    return json(req, 200, { ok: true, dup: true, email: maskEmail(email) });
+  }
+  if (!r.ok) { console.error('restock sub', r.status, await r.text()); return json(req, 500, { error: 'server' }); }
+  // 신청하는 사이에 다시 판매 중이 됐으면 바로 보냄
+  const again = await getProduct(id);
+  if (onSaleRow(again)) await sendRestock(id);
+  return json(req, 200, { ok: true, token, email: maskEmail(email) });
+};
+
+/* token(이 기기) 또는 로그인한 회원으로 이 상품의 기다리는 신청 찾기 */
+const restockFilter = async (req: Request, b: Record<string, unknown>) => {
+  const id = String(b.id ?? '');
+  if (!ID_RE.test(id)) return null;
+  const token = String(b.token ?? '');
+  const ors: string[] = [];
+  if (/^[a-f0-9]{36}$/.test(token)) ors.push(`token.eq.${token}`);
+  const userId = await userIdOf(req);
+  if (userId) ors.push(`user_id.eq.${userId}`);
+  if (!ors.length) return '';
+  return `product_id=eq.${encodeURIComponent(id)}&notified_at=is.null&or=(${ors.join(',')})`;
+};
+const handleRestockState = async (req: Request, b: Record<string, unknown>) => {
+  const f = await restockFilter(req, b);
+  if (f === null) return json(req, 400, { error: 'invalid' });
+  if (!f) return json(req, 200, { ok: true, pending: false });
+  const r = await api(`/rest/v1/restock_alerts?${f}&select=email&limit=1`);
+  const rows = r.ok ? await r.json() : [];
+  return json(req, 200, { ok: true, pending: rows.length > 0, email: rows[0] ? maskEmail(rows[0].email) : '' });
+};
+const handleRestockUnsub = async (req: Request, b: Record<string, unknown>) => {
+  const f = await restockFilter(req, b);
+  if (f === null) return json(req, 400, { error: 'invalid' });
+  if (f) await api(`/rest/v1/restock_alerts?${f}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+  return json(req, 200, { ok: true });
+};
+const handleRestockSend = async (req: Request, b: Record<string, unknown>) => {
+  const id = String(b.id ?? '');
+  if (!ID_RE.test(id)) return json(req, 400, { error: 'invalid' });
+  return json(req, 200, { ok: true, ...(await sendRestock(id)) });
+};
+
 
 Deno.serve(async (req) => {
   const url = new URL(req.url);
@@ -977,6 +1157,10 @@ Deno.serve(async (req) => {
     if (b.action === 'cancel_accept') return await handleCancelAccept(req, b);
     if (b.action === 'admin_cancel') return await handleAdminCancel(req, b);
     if (b.action === 'ship') return await handleShip(req, b);
+    if (b.action === 'restock_sub') return await handleRestockSub(req, b);
+    if (b.action === 'restock_state') return await handleRestockState(req, b);
+    if (b.action === 'restock_unsub') return await handleRestockUnsub(req, b);
+    if (b.action === 'restock_send') return await handleRestockSend(req, b);
     return json(req, 400, { error: 'invalid' });
   } catch (e) {
     console.error(e);

@@ -368,6 +368,147 @@
     if (add) add.dataset.qty = qty;
   };
 
+
+  /* ---------- 재입고 알림 (사장님 지시 2026-12-14 · supabase/web36_restock.sql) ----------
+     품절 상품: [품절] 옆 [재입고 알림 신청] → 이메일 + 개인정보 동의 → 결제 서버 action=restock_sub
+     다시 판매 중이 되면 서버가 메일을 한 번 보냄 (DB 트리거) · 신청 취소용 token 은 이 기기에만 (localStorage pm-restock)
+     로그인한 회원은 이메일을 채워 두고, 다른 기기에서도 신청 상태 · 취소가 이어짐 */
+  const RS_KEY = 'pm-restock';
+  const rsLocal = () => { try { return JSON.parse(localStorage.getItem(RS_KEY) || '{}') || {}; } catch (e) { return {}; } };
+  const rsSave = (id, v) => {
+    try {
+      const all = rsLocal();
+      if (v) all[id] = v; else delete all[id];
+      localStorage.setItem(RS_KEY, JSON.stringify(all));
+    } catch (e) { /* 저장 못 해도 신청은 됨 */ }
+  };
+  const rsState = {};   // 상품 id → { pending, email } (서버에서 확인한 상태)
+  let rsOpen = false;
+  const rsSite = () => (/^m\./.test(location.hostname) ? 'm' : 'pc');
+  const rsToken = async () => {
+    const A = window.PM_AUTH;
+    if (!A || !A.available()) return null;
+    try { await A.ready; return await A.accessToken(); } catch (e) { return null; }
+  };
+  const restockHtml = () => `
+        <div class="pd-rs" data-rs hidden>
+          <p class="pd-rs__title">${esc(t('rsTitle'))}</p>
+          <form class="pd-rs__form" data-rs-form novalidate>
+            <p class="pd-rs__text">${esc(t('rsText'))}</p>
+            <div class="pd-rs__row">
+              <input class="pd-rs__input" type="email" name="email" autocomplete="email" inputmode="email" maxlength="200" placeholder="${esc(t('rsEmail'))}" aria-label="${esc(t('rsEmail'))}">
+              <button class="btn-line pd-rs__go" type="submit">${esc(t('rsGo'))}</button>
+            </div>
+            <div class="agree__row pd-rs__agree">
+              <label class="check"><input type="checkbox" name="agree"><span class="check__box" aria-hidden="true"></span><span>${esc(t('rsAgree'))}</span></label>
+              <button class="agree__view" type="button" data-rs-view aria-expanded="false">${esc(t('view'))}</button>
+              <p class="agree__text" data-rs-terms hidden>${esc(t('rsAgreeText'))}</p>
+              <a class="agree__text agree__full" href="/privacy/" target="_blank" rel="noopener" data-rs-terms hidden>${esc(t('privacyFull'))}</a>
+            </div>
+            <p class="pd-rs__err" role="alert"></p>
+          </form>
+          <div class="pd-rs__done" data-rs-done hidden>
+            <p class="pd-rs__text" data-rs-done-text></p>
+            <button class="pd-rs__cancel" type="button" data-rs-cancel>${esc(t('rsCancel'))}</button>
+          </div>
+        </div>`;
+  /* 상태에 맞게 버튼 글자 · 칸 보이기 */
+  const paintRestock = () => {
+    const box = main.querySelector('[data-rs]');
+    if (!box || !p) return;
+    const st = rsState[p.id] || {};
+    const on = Boolean(st.pending);
+    const openBtn = main.querySelector('[data-rs-open]');
+    if (openBtn) {
+      openBtn.textContent = t(on ? 'rsBtnOn' : 'rsBtn');
+      openBtn.classList.toggle('is-on', on);
+      openBtn.setAttribute('aria-expanded', String(rsOpen));
+    }
+    box.hidden = !rsOpen;
+    box.querySelector('[data-rs-form]').hidden = on;
+    box.querySelector('[data-rs-done]').hidden = !on;
+    if (on) box.querySelector('[data-rs-done-text]').textContent = t('rsDone', { email: st.email || '' });
+  };
+  const setupRestock = () => {
+    if (!main.querySelector('[data-rs]') || !p) return;
+    const id = p.id;
+    paintRestock();
+    /* 회원이면 이메일 채우기 */
+    const A = window.PM_AUTH;
+    if (A && A.available()) A.ready.then((u) => {
+      const input = main.querySelector('[data-rs-form] input[name="email"]');
+      if (u && u.email && input && !input.value && p && p.id === id) input.value = u.email;
+    }).catch(() => {});
+    if (rsState[id]) return;
+    const local = rsLocal()[id];
+    (async () => {
+      const auth = await rsToken();
+      if (!local && !auth) { rsState[id] = { pending: false }; return; }
+      const r = await S.payCall({ action: 'restock_state', id, token: local && local.token }, auth).catch(() => null);
+      if (!r || !r.ok) return;
+      rsState[id] = { pending: Boolean(r.data.pending), email: r.data.email || '' };
+      if (!r.data.pending && local) rsSave(id, null);   // 이미 보냈거나 취소됨
+      if (p && p.id === id) paintRestock();
+    })();
+  };
+  main.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-rs-open]')) {
+      rsOpen = !rsOpen;
+      paintRestock();
+      if (rsOpen) {
+        const box = main.querySelector('[data-rs]');
+        const input = box.querySelector('input[name="email"]');
+        if (input && !box.querySelector('[data-rs-form]').hidden) input.focus({ preventScroll: true });
+        box.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
+      }
+      return;
+    }
+    const view = e.target.closest('[data-rs-view]');
+    if (view) {
+      const open = view.getAttribute('aria-expanded') !== 'true';
+      view.setAttribute('aria-expanded', String(open));
+      main.querySelectorAll('[data-rs-terms]').forEach((x) => { x.hidden = !open; });
+      return;
+    }
+    const cancel = e.target.closest('[data-rs-cancel]');
+    if (cancel && p) {
+      const id = p.id;
+      cancel.disabled = true;
+      const local = rsLocal()[id];
+      const r = await S.payCall({ action: 'restock_unsub', id, token: local && local.token }, await rsToken()).catch(() => null);
+      cancel.disabled = false;
+      if (!r || !r.ok) { PM.toast(t('rsErr')); return; }
+      rsSave(id, null);
+      rsState[id] = { pending: false };
+      if (p && p.id === id) paintRestock();
+      PM.toast(t('rsCanceled'));
+    }
+  });
+  main.addEventListener('submit', async (e) => {
+    const form = e.target.closest('[data-rs-form]');
+    if (!form || !p) return;
+    e.preventDefault();
+    const id = p.id;
+    const err = form.querySelector('.pd-rs__err');
+    const email = form.email.value.trim();
+    err.textContent = '';
+    form.classList.remove('is-invalid');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { err.textContent = t('rsErrEmail'); form.email.focus(); return; }
+    if (!form.agree.checked) { err.textContent = t('rsErrAgree'); return; }
+    const btn = form.querySelector('[type="submit"]');
+    btn.disabled = true;
+    const r = await S.payCall({ action: 'restock_sub', id, email, agree: true, lang: PM.getLang(), site: rsSite() }, await rsToken()).catch(() => null);
+    btn.disabled = false;
+    if (!r || !r.ok) {
+      const code = r && r.data && r.data.error;
+      err.textContent = t(code === 'rate' ? 'rsErrRate' : code === 'available' ? 'rsErrAvail' : code === 'invalid' && (r.data.fields || []).includes('email') ? 'rsErrEmail' : 'rsErr');
+      return;
+    }
+    if (r.data.token) rsSave(id, { token: r.data.token });
+    rsState[id] = { pending: true, email: r.data.email || email };
+    if (p && p.id === id) paintRestock();
+  });
+
   const render = () => {
     const lang = PM.getLang();
     if (!p) {
@@ -411,7 +552,8 @@
           ${window.PM_CART ? `<button class="btn-buy btn-buy--line" type="button" data-cart-add="${esc(p.id)}" data-qty="${qty}">${esc(t('addToCart'))}</button>` : ''}
           <a class="btn-buy" data-buy href="${buyHref()}">${esc(t(S.isPre(p) ? 'preBuy' : 'buyNow'))}</a>
         </div>` : `
-        <div class="pd__cta"><button class="btn-buy" type="button" disabled>${esc(sold ? S.soldLabel(p, t) : t('priceAsk'))}</button></div>`}
+        <div class="pd__cta"><button class="btn-buy" type="button" disabled>${esc(sold ? S.soldLabel(p, t) : t('priceAsk'))}</button>${sold ? `<button class="btn-buy btn-buy--line" type="button" data-rs-open aria-expanded="false">${esc(t('rsBtn'))}</button>` : ''}</div>
+        ${sold ? restockHtml() : ''}`}
         <div class="acc">
           ${p.sub || col ? `<details class="acc__item">
             <summary>${esc(t('infoTitle'))}${CHEV}</summary>
@@ -458,6 +600,7 @@
       + `<span aria-hidden="true">/</span><span aria-current="page">${esc(name)}</span>`;
     if (canBuy) update();
     setupGallery();
+    setupRestock();
     setupStackDots();
     /* 가로 사진(예: 16:9): stack 이면 제 비율로, slide 면 같은 틀 가운데에 (.pd__img.is-wide) */
     main.querySelectorAll('.pd__img img').forEach((img) => {
@@ -530,6 +673,7 @@
       await Promise.all([wait(230), preload(firstImage(next))]);
     }
     p = next;
+    rsOpen = false;   // 다른 식물로 넘어가면 재입고 알림 칸은 닫힘
     max = S.maxQty(p);
     qty = 1;
     if (push) history.pushState({ pmProduct: p.id }, '', `/product/?id=${encodeURIComponent(p.id)}`);

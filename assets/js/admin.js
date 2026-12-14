@@ -117,10 +117,15 @@
 
   /* ---------- 제품 목록 ---------- */
   const listEl = $('[data-adm-products]');
+  let restockWait = new Map();   // 상품 id → 재입고 알림 신청 수
   const loadProducts = async () => {
     const { data, error } = await db.from('shop_products').select('*').order('sort', { ascending: true }).order('id', { ascending: true });
     if (error) { listEl.innerHTML = `<p class="adm__err">제품을 불러오지 못했습니다. ${esc(errText(error))}</p>`; return; }
     products = data || [];
+    /* 재입고 알림을 기다리는 사람 수 (supabase/web36 · 관리자만 읽힘 · 못 읽어도 목록은 그대로) */
+    restockWait = new Map();
+    const rs = await db.from('restock_alerts').select('product_id').is('notified_at', null).limit(5000);
+    if (!rs.error) (rs.data || []).forEach((x) => restockWait.set(x.product_id, (restockWait.get(x.product_id) || 0) + 1));
     productsLoaded = true;
     renderProducts();
   };
@@ -129,7 +134,7 @@
       <span class="adm-row__text">
         <a class="adm-row__name" href="/product/?id=${encodeURIComponent(p.id)}" target="_blank" rel="noopener">${esc((p.name && p.name.ko) || p.id)}</a>
         <span class="adm-row__sub">${secondLine(p)}</span>
-        <span class="adm-row__where">${esc(where(p))}${p.exact ? ' · 동일 개체 배송' : ''}${p.preorder_ship ? ` · 프리오더 ${esc(p.preorder_ship.slice(5).replace('-', '.'))} 발송${p.preorder_until ? ` (${esc(p.preorder_until.slice(5).replace('-', '.'))} 마감)` : ''}` : ''}</span>
+        <span class="adm-row__where">${esc(where(p))}${p.exact ? ' · 동일 개체 배송' : ''}${p.preorder_ship ? ` · 프리오더 ${esc(p.preorder_ship.slice(5).replace('-', '.'))} 발송${p.preorder_until ? ` (${esc(p.preorder_until.slice(5).replace('-', '.'))} 마감)` : ''}` : ''}${restockWait.get(p.id) ? ` · <b class="adm-row__rs">재입고 알림 ${restockWait.get(p.id)}명</b>` : ''}</span>
       </span>
       <label class="adm-row__field"><span>가격 (원)</span><input name="price" inputmode="numeric" value="${p.price ?? ''}" placeholder="가격 문의"></label>
       <label class="adm-row__field"><span>재고</span><input name="stock" inputmode="numeric" value="${p.stock ?? ''}" placeholder="관리 안 함"></label>
