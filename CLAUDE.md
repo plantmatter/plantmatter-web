@@ -52,6 +52,11 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - 제품 상세 페이지(상품)에는 배송비를 넣지 않음.
 - 금액: 4,500원, 상품 합계 50,000원 이상 무료 — shop.js `shippingFee` · `freeShippingOver` = 함수 `SHIPPING` (세 곳 같게)
 
+## 상품 목록 '판매 중인 상품만 보기' (사장님 지시 2026-12-14)
+
+- PLANT · PRODUCT · COLLAB(협업사별) 목록의 개수 옆 체크 — shop.js `mountSaleToggle` · `onSale` (plant.js · group.js) · COLLAB 전체(협업사 카드) · MATTER 에는 없음
+  판매 중 = 품절 아님 · 가격 있음 ('가격 문의' 제외 · 마감 안 된 프리오더는 포함) · 선택은 기기에 기억 (localStorage `pm-onsale`) · 다 빠지면 i18n `onSaleNone`
+
 ## 주문 · 배송 · 취소 규정 (사장님 지시 2026-12)
 
 - **발송**: 결제(무통장입금은 입금) 확인 후 영업일 기준 1~3일 이내 · **살아 있는 식물은 월~목요일만 발송** (금~일 결제분은 다음 주 월요일부터) — 이용약관 제13조 ① · 바꾸면 아래 모두 같게

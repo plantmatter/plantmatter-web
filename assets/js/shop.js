@@ -79,6 +79,33 @@
   /* 주문 상품 [{ p }] 이 프리오더와 일반 상품을 섞었는지 · 가장 늦은 발송 예정일 */
   const preMix = (lines) => { const n = lines.filter((l) => isPre(l.p)).length; return n > 0 && n < lines.length; };
   const preShipOf = (lines) => lines.reduce((d, l) => (isPre(l.p) && l.p.pre.ship > d ? l.p.pre.ship : d), '');
+  /* ---------- '판매 중인 상품만 보기' (사장님 지시 2026-12-14 · PLANT · PRODUCT · COLLAB 목록) ----------
+     판매 중 = 품절 아님 · 가격 있음 (진행 중인 프리오더 포함 · 마감된 프리오더 · 가격 문의 제외)
+     고른 값은 이 기기에 기억 (localStorage pm-onsale — 목록 세 곳이 같이 씀) */
+  const SALE_KEY = 'pm-onsale';
+  const onSale = (p) => Boolean(p) && p.status !== 'soldout' && p.price != null;
+  const saleOnly = () => { try { return localStorage.getItem(SALE_KEY) === '1'; } catch (e) { return false; } };
+  /* 목록 개수 글씨(countEl) 옆에 체크 칸을 붙임 → onChange(체크 여부) · 돌려주는 show(false) 로 숨김 */
+  const mountSaleToggle = (countEl, onChange) => {
+    if (!countEl || countEl.closest('.list__tools')) return null;
+    const wrap = document.createElement('div');
+    wrap.className = 'list__tools';
+    countEl.before(wrap);
+    const label = document.createElement('label');
+    label.className = 'check list__sale';
+    label.innerHTML = '<input type="checkbox" data-onsale><span class="check__box" aria-hidden="true"></span><span data-onsale-text></span>';
+    wrap.append(label, countEl);
+    const input = label.querySelector('input');
+    const fill = () => { label.querySelector('[data-onsale-text]').textContent = window.PM.t('onSaleOnly'); };
+    fill();
+    window.PM.onLang(fill);
+    input.checked = saleOnly();
+    input.addEventListener('change', () => {
+      try { localStorage.setItem(SALE_KEY, input.checked ? '1' : '0'); } catch (e) { /* 저장 못 해도 이 화면에서는 적용 */ }
+      onChange(input.checked);
+    });
+    return { input, on: () => input.checked && !label.hidden, show: (v) => { label.hidden = !v; } };
+  };
   /* 품절 문구: 마감된 프리오더면 '프리오더 마감' */
   const soldLabel = (p, t) => t(p && p.pre && p.pre.closed ? 'preClosed' : 'soldOut');
   const isTest = () => config.payTest === true;
@@ -208,5 +235,5 @@
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
   window.PM_SHOP = { config, esc, won, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest,
-    isPre, preMix, preShipOf, dateText, soldLabel, todayKst, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, withRegion, regionName, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
+    isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, mountSaleToggle, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, withRegion, regionName, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
 })();

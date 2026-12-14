@@ -30,6 +30,12 @@
   const pills = [...pillsEl.querySelectorAll('.pill')];
   if (window.PM_TITLE_FOLLOW) window.PM_TITLE_FOLLOW(titleEl.closest('.list__head'), document.querySelector('.list__bar'));   // 제목 길이에 맞춰 탭이 따라 움직임 (layout.js)
 
+  /* '판매 중인 상품만 보기' 체크 (shop.js mountSaleToggle) · 체크했는데 판매 중인 상품이 없을 때 안내 */
+  const sale = window.PM_SHOP.mountSaleToggle(countEl, () => renderContent());
+  const noneEl = document.createElement('p');
+  noneEl.className = 'list__empty';
+  noneEl.hidden = true;
+  if (emptyEl) emptyEl.after(noneEl);
   /* 상품 칸은 assets/js/shop.js 의 cardHtml (COLLABORATION 페이지와 같은 모양) */
   const card = (p, lang) => window.PM_SHOP.cardHtml(p, lang);
 
@@ -47,10 +53,13 @@
     const label = c ? c.name : 'ALL';
     titleEl.textContent = label;
     document.title = `${label} — PLANT MATTER`;
-    const list = PRODUCTS.filter((p) => (cat === 'all' ? CATS.some((c) => c.id === p.category) : p.category === cat));   // 식물만 (협업 화분 등은 COLLABORATION 페이지에)
+    const all = PRODUCTS.filter((p) => (cat === 'all' ? CATS.some((c) => c.id === p.category) : p.category === cat));   // 식물만 (협업 화분 등은 COLLABORATION 페이지에)
+    const list = sale && sale.on() ? all.filter(window.PM_SHOP.onSale) : all;
     countEl.textContent = list.length === 1 ? t('countOne') : t('count', { n: list.length });
     gridEl.innerHTML = list.map((p) => card(p, lang)).join('');
-    emptyEl.hidden = list.length > 0;
+    emptyEl.hidden = all.length > 0;
+    noneEl.hidden = !(all.length && !list.length);
+    noneEl.textContent = t('onSaleNone');
   };
   const render = () => { renderPills(); renderContent(); };
 
