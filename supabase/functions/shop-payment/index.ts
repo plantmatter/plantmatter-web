@@ -26,6 +26,7 @@
 //   action=restock_sub · restock_state · restock_unsub · restock_send : 재입고 알림 (supabase/web36_restock.sql · 아래 '재입고 알림')
 //
 // ▸ 고객 메일 (주문자 이메일로, 주문할 때 고른 언어 ko · en · ja): 주문 완료 · 입금 안내(가상계좌) · 입금 확인 · 발송 · 취소
+//   결제가 끝난 메일(주문 완료 · 입금 확인)은 구매 영수증 칸을 함께 (receiptBlock · 사장님 지시 2026-12-14) — 판매자 · 결제 일시 · 결제 수단 · 승인 번호 · 품목 · 합계 · 카드 매출전표 링크
 //   보낸 기록은 shop_orders.mail_log (같은 메일을 두 번 보내지 않음 · 실패하면 '<종류>_error' 에 이유)
 //
 // ▸ 비밀값은 코드에 넣지 않습니다. Supabase 대시보드 > Edge Functions > Secrets
@@ -406,6 +407,10 @@ const M: Record<Lang, Record<string, string>> = {
     reason: '취소 사유', btnTrack: '배송 조회', btnOrders: '주문 내역 보기', btnLookup: '주문 조회', btnReceipt: '영수증 보기',
     contact: '문의', bizNo: '사업자등록번호', ceo: '대표자', mailOrder: '통신판매업신고',
     auto: '이 메일은 주문 안내를 위해 보내 드렸습니다. 답장하시면 PLANT MATTER로 전달됩니다.',
+    receipt: '구매 영수증', paidAt: '결제 일시', unit: '단가', qty: '수량', amount: '금액', subtotal: '상품 금액', seller: '판매자', addrLbl: '주소', tel: '연락처',
+    lump: '일시불', months: '{n}개월', checkCard: '체크카드', applNo: '승인 번호', cashReceipt: '현금영수증', cashPersonal: '소득공제용 발급', cashBiz: '지출증빙용 발급',
+    receiptNote: '이 메일은 구매 영수증으로 보관하실 수 있습니다.', cardSlipNote: '카드사 매출전표는 아래 \'카드 매출전표\'에서 볼 수 있습니다.',
+    btnCardSlip: '카드 매출전표', pointsPay: '적립금',
   },
   en: {
     test: '[TEST] ',
@@ -429,6 +434,10 @@ const M: Record<Lang, Record<string, string>> = {
     reason: 'Reason', btnTrack: 'Track delivery', btnOrders: 'View my orders', btnLookup: 'Look up your order', btnReceipt: 'View receipt',
     contact: 'Contact', bizNo: 'Business registration no.', ceo: 'CEO', mailOrder: 'Mail-order business no.',
     auto: 'This email was sent about your order. Replies go to PLANT MATTER.',
+    receipt: 'Receipt', paidAt: 'Paid on', unit: 'Unit price', qty: 'Qty', amount: 'Amount', subtotal: 'Subtotal', seller: 'Seller', addrLbl: 'Address', tel: 'Phone',
+    lump: 'single payment', months: '{n} months', checkCard: 'debit card', applNo: 'Approval no.', cashReceipt: 'Cash receipt', cashPersonal: 'issued (personal)', cashBiz: 'issued (business)',
+    receiptNote: 'You can keep this email as your receipt.', cardSlipNote: 'The card company slip is under "Card slip" below.',
+    btnCardSlip: 'Card slip', pointsPay: 'Points',
   },
   ja: {
     test: '[テスト] ',
@@ -452,6 +461,10 @@ const M: Record<Lang, Record<string, string>> = {
     reason: 'キャンセル理由', btnTrack: '配送状況を確認', btnOrders: '注文履歴を見る', btnLookup: 'ご注文を照会', btnReceipt: '領収書を見る',
     contact: 'お問い合わせ', bizNo: '事業者登録番号', ceo: '代表者', mailOrder: '通信販売業届出番号',
     auto: 'このメールはご注文のご案内としてお送りしています。ご返信はPLANT MATTERに届きます。',
+    receipt: '購入領収書', paidAt: 'お支払い日時', unit: '単価', qty: '数量', amount: '金額', subtotal: '商品金額', seller: '販売者', addrLbl: '住所', tel: '電話番号',
+    lump: '一括払い', months: '{n}回払い', checkCard: 'デビットカード', applNo: '承認番号', cashReceipt: '現金領収証', cashPersonal: '所得控除用に発行', cashBiz: '支出証憑用に発行',
+    receiptNote: 'このメールは購入領収書として保管いただけます。', cardSlipNote: 'カード会社の売上票は、下の「カード売上票」からご覧いただけます。',
+    btnCardSlip: 'カード売上票', pointsPay: 'ポイント',
   },
 };
 const telFmt = (v: unknown) => {
@@ -491,10 +504,84 @@ const itemNames = async (o: Record<string, any>, lang: Lang) => {
   } catch { /* 한국어 그대로 */ }
   return out;
 };
+/* 구매 영수증: 상품 이름(메일 언어) + 모델명(sub) — 못 읽으면 주문에 저장된 한국어 이름 */
+const itemLabels = async (o: Record<string, any>, lang: Lang) => {
+  const ids = (o.items ?? []).map((i: any) => String(i.id)).filter((id: string) => ID_RE.test(id));
+  const out = new Map<string, { name: string; sub: string }>();
+  if (!ids.length) return out;
+  try {
+    const r = await api(`/rest/v1/shop_products?select=id,name,sub,taxon,origin&id=in.(${ids.map(encodeURIComponent).join(',')})`);
+    if (r.ok) for (const p of await r.json()) out.set(p.id, { name: rsName(p, lang), sub: String(p.sub ?? '') });
+  } catch { /* 저장된 이름 그대로 */ }
+  return out;
+};
 const mailMark = async (id: string, key: string, val: string, onlyNew: boolean) => {
   const r = await rpc('shop_order_mail_mark', { p_id: id, p_key: key, p_val: val, p_only_new: onlyNew });
   if (!r.ok) { console.error('mail_mark', r.status, await r.text()); return false; }
   return (await r.json()) === true;
+};
+
+/* 구매 영수증 칸 (결제 완료 · 입금 확인 메일) — 판매자 · 주문번호 · 결제 일시 · 결제 수단(카드 · 할부 · 승인 번호) · 품목(단가 × 수량) · 합계
+   부가세는 따로 적지 않음 (식물은 면세 · 제품은 과세라 섞일 수 있음 — 세금 증빙은 카드 매출전표 · 현금영수증) */
+const receiptBlock = async (o: Record<string, any>, lang: Lang) => {
+  const L = M[lang];
+  const labels = await itemLabels(o, lang);
+  const pi = o.pay_info ?? {};
+  const free = Number(o.amount) === 0 || pi.type === 'POINTS';
+  const PAY_LABEL: Record<string, Record<Lang, string>> = {
+    CARD: { ko: '카드', en: 'Card', ja: 'カード' }, BANK: { ko: '계좌이체', en: 'Bank transfer', ja: '口座振替' }, VBANK: { ko: '가상계좌', en: 'Virtual account', ja: 'バーチャル口座' },
+  };
+  const pay = free ? L.pointsPay : [
+    ...(PAY_LABEL[pi.type] ? [PAY_LABEL[pi.type][lang], pi.card || pi.bank || (pi.type === 'BANK' ? String(o.method ?? '').split(' · ')[1] ?? '' : '')] : [o.method || '']),
+    pi.type === 'VBANK' && pi.virtualAccount?.bank ? pi.virtualAccount.bank : '',
+    pi.cardLast4 ? `····${pi.cardLast4}` : '',
+    pi.type === 'CARD' ? (pi.quota > 1 ? L.months.replace('{n}', String(pi.quota)) : L.lump) : '',
+    pi.cardKind === 1 ? L.checkCard : '',
+  ].filter(Boolean).join(' · ');
+  const meta: [string, string][] = [
+    [L.orderId, o.id],
+    [L.date, when(o.created_at, lang)],
+    ...(o.approved_at ? [[L.paidAt, when(o.approved_at, lang)] as [string, string]] : []),
+    [L.method, pay],
+    ...(pi.applNo ? [[L.applNo, String(pi.applNo)] as [string, string]] : []),
+    ...(pi.cashReceipt ? [[L.cashReceipt, `${pi.cashReceipt.type === 'biz' ? L.cashBiz : L.cashPersonal}${pi.cashReceipt.authNo ? ` · ${pi.cashReceipt.authNo}` : ''}`] as [string, string]] : []),
+  ];
+  const items = (o.items ?? []).map((i: any) => {
+    const lb = labels.get(i.id);
+    return { name: lb?.name || i.name, sub: lb?.sub || '', price: Number(i.price), qty: Number(i.qty) };
+  });
+  const subtotal = o.subtotal != null ? Number(o.subtotal) : items.reduce((t: number, i: any) => t + i.price * i.qty, 0);
+  const sums: [string, string][] = [
+    [L.subtotal, won(subtotal)],
+    ...(o.shipping != null ? [[L.shipFee, Number(o.shipping) ? won(o.shipping) : L.free] as [string, string]] : []),
+    ...(o.points_used ? [[L.points, `− ${won(o.points_used)}`] as [string, string]] : []),
+  ];
+  const addr = lang === 'ko' ? BIZ.addr : PICKUP[lang];
+  const sellerLines = [
+    `${BIZ.name} · ${L.ceo} ${BIZ.ceo}`,
+    `${L.bizNo} ${BIZ.bizNo} · ${L.mailOrder} ${BIZ.mailOrderNo}`,
+    `${L.addrLbl} ${addr}`,
+    `${L.tel} ${BIZ.phone} · ${BIZ.email}`,
+  ];
+  const card = pi.type === 'CARD' && o.receipt_url;
+  const cell = 'padding:5px 0;font-size:13px;vertical-align:top';
+  const line = 'border-top:1px solid #e8e8e8';
+  const html = `<table role="presentation" style="width:100%;border-collapse:collapse;border:1px solid #171717;margin:0 0 28px">
+<tr><td style="padding:18px 20px 4px"><p style="margin:0;font-size:11px;letter-spacing:.2em;color:#777">RECEIPT</p><p style="margin:2px 0 0;font-size:17px;font-weight:700">${esc(L.receipt)}</p></td></tr>
+<tr><td style="padding:10px 20px 4px"><table role="presentation" style="width:100%;border-collapse:collapse">${meta.map(([k, v]) =>
+    `<tr><td style="${cell};color:#777;width:96px">${esc(k)}</td><td style="${cell};text-align:right">${esc(v)}</td></tr>`).join('')}</table></td></tr>
+<tr><td style="padding:10px 20px 0"><table role="presentation" style="width:100%;border-collapse:collapse">${items.map((i: any) =>
+    `<tr><td style="padding:10px 12px 10px 0;${line};font-size:13px;vertical-align:top">${esc(i.name)}${i.sub ? `<br><span style="color:#777;font-size:12px">${esc(i.sub)}</span>` : ''}<br><span style="color:#777;font-size:12px">${esc(L.unit)} ${esc(won(i.price))} × ${esc(String(i.qty))}</span></td><td style="padding:10px 0;${line};font-size:13px;text-align:right;vertical-align:top;white-space:nowrap">${esc(won(i.price * i.qty))}</td></tr>`).join('')}
+<tr><td colspan="2" style="${line};padding:6px 0 0;font-size:0;line-height:0">&nbsp;</td></tr>
+${sums.map(([k, v]) => `<tr><td style="${cell};color:#777">${esc(k)}</td><td style="${cell};text-align:right">${esc(v)}</td></tr>`).join('')}
+<tr><td style="padding:12px 0 4px;border-top:1px solid #171717;font-size:14px;font-weight:700">${esc(L.total)}</td><td style="padding:12px 0 4px;border-top:1px solid #171717;font-size:17px;font-weight:700;text-align:right;white-space:nowrap">${esc(won(o.amount))}</td></tr></table></td></tr>
+<tr><td style="padding:14px 20px 16px"><p style="margin:0;padding-top:12px;border-top:1px dashed #cfcfcf;color:#777;font-size:12px;line-height:1.7"><span style="color:#171717">${esc(L.seller)}</span><br>${sellerLines.map(esc).join('<br>')}</p>
+<p style="margin:10px 0 0;color:#777;font-size:12px;line-height:1.7">${esc(L.receiptNote)}${card ? ` ${esc(L.cardSlipNote)}` : ''}</p></td></tr></table>`;
+  const text = [`[${L.receipt}]`, ...meta.map(([k, v]) => `${k}: ${v}`), '',
+    ...items.map((i: any) => `${i.name}${i.sub ? ` (${i.sub})` : ''}  ${won(i.price)} × ${i.qty} = ${won(i.price * i.qty)}`), '',
+    ...sums.map(([k, v]) => `${k}: ${v}`), `${L.total}: ${won(o.amount)}`, '',
+    `${L.seller}: ${sellerLines.join(' / ')}`, `${L.receiptNote}${card ? ` ${L.cardSlipNote}` : ''}`].join('\n');
+  return { html, text };
 };
 
 /* opts.was: 취소 직전 주문 (입금 전 · 기한 지남 · 입금된 가상계좌 환불 안내를 고르려고) · opts.expired · opts.edit (송장만 고침) */
@@ -524,15 +611,18 @@ const mailCustomer = async (o: Record<string, any>, kind: MailKind,
   const va = o.pay_info?.virtualAccount;
   const courier = COURIERS[o.courier as string];
   const track = kind === 'shipped' ? trackUrl(o.courier, o.tracking_no ?? '') : '';
+  const isReceipt = kind === 'paid' || kind === 'deposit';   // 결제가 끝난 메일 = 구매 영수증 (사장님 지시 2026-12-14)
   const rows: [string, string][] = [
-    [L.orderId, o.id],
-    [L.date, when(o.created_at, lang)],
-    [L.items, (o.items ?? []).map((i: any) => `${names.get(i.id) ?? i.name} × ${i.qty}   ${won(i.price * i.qty)}`).join('\n')],
-    ...(o.shipping != null && o.subtotal != null ? [[L.shipFee, o.shipping ? won(o.shipping) : L.free] as [string, string]] : []),
-    ...(o.points_used ? [[L.points, `− ${won(o.points_used)}`] as [string, string]] : []),
-    [L.total, won(o.amount)],
+    ...(isReceipt ? [] : [
+      [L.orderId, o.id] as [string, string],
+      [L.date, when(o.created_at, lang)] as [string, string],
+      [L.items, (o.items ?? []).map((i: any) => `${names.get(i.id) ?? i.name} × ${i.qty}   ${won(i.price * i.qty)}`).join('\n')] as [string, string],
+      ...(o.shipping != null && o.subtotal != null ? [[L.shipFee, o.shipping ? won(o.shipping) : L.free] as [string, string]] : []),
+      ...(o.points_used ? [[L.points, `− ${won(o.points_used)}`] as [string, string]] : []),
+      [L.total, won(o.amount)] as [string, string],
+    ]),
     ...(kind === 'canceled' && o.points_used && !o.test ? [[L.pointsBack, won(o.points_used)] as [string, string]] : []),
-    ...(o.method && kind !== 'waiting' ? [[L.method, o.method] as [string, string]] : []),
+    ...(o.method && kind !== 'waiting' && !isReceipt ? [[L.method, o.method] as [string, string]] : []),
     ...(kind === 'waiting' && va ? [
       [L.vaBank, `${va.bank} ${va.accountNumber}`] as [string, string],
       ...(va.holder ? [[L.vaHolder, va.holder] as [string, string]] : []),
@@ -548,12 +638,13 @@ const mailCustomer = async (o: Record<string, any>, kind: MailKind,
     ...(o.delivery === 'pickup' ? [] : [[L.addr, `(${o.ship?.zip ?? ''}) ${o.ship?.addr ?? ''} ${o.ship?.addr2 ?? ''}`.trim()] as [string, string]]),
     ...(o.ship?.memo && kind !== 'canceled' ? [[o.delivery === 'pickup' ? L.memoPickup : L.memo, o.ship.memo] as [string, string]] : []),
   ];
+  const rc = isReceipt ? await receiptBlock(o, lang) : null;
   const prefix = lang === 'ja' ? '/ja' : '';
   const buttons: [string, string][] = [
     ...(track ? [[L.btnTrack, track] as [string, string]] : []),
     ...(o.user_id && kind !== 'canceled' ? [[L.btnOrders, `${SITES.pc}${prefix}/account/#orders`] as [string, string]] : []),
     ...(!o.user_id && kind !== 'canceled' ? [[L.btnLookup, `${SITES.pc}${prefix}/order/?id=${encodeURIComponent(o.id)}`] as [string, string]] : []),   // 비회원: 주문번호 + 이메일로 주문 조회
-    ...(o.receipt_url && ['paid', 'deposit'].includes(kind) ? [[L.btnReceipt, String(o.receipt_url)] as [string, string]] : []),
+    ...(o.receipt_url && isReceipt ? [[o.pay_info?.type === 'CARD' ? L.btnCardSlip : L.btnReceipt, String(o.receipt_url)] as [string, string]] : []),
   ];
   const font = "-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Hiragino Sans',sans-serif";
   const html = `<div style="background:#ffffff;padding:32px 16px;font-family:${font};color:#171717;font-size:14px;line-height:1.7">
@@ -561,6 +652,7 @@ const mailCustomer = async (o: Record<string, any>, kind: MailKind,
 <p style="margin:0 0 28px;font-size:15px;font-weight:700;letter-spacing:.18em">PLANT MATTER</p>
 <p style="margin:0 0 12px;font-size:20px;font-weight:700">${o.test ? esc(L.test) : ''}${esc(title)}</p>
 <p style="margin:0 0 24px;color:#444">${esc(lead)}</p>
+${rc ? rc.html : ''}
 <table role="presentation" style="border-collapse:collapse;width:100%">${rows.map(([k, v]) =>
     `<tr><th style="text-align:left;vertical-align:top;width:110px;padding:10px 12px 10px 0;border-top:1px solid #e8e8e8;color:#777;font-weight:400;font-size:13px">${esc(k)}</th><td style="padding:10px 0;border-top:1px solid #e8e8e8;white-space:pre-wrap">${esc(v)}</td></tr>`).join('')}
 <tr><td colspan="2" style="border-top:1px solid #e8e8e8;font-size:0;line-height:0">&nbsp;</td></tr></table>
@@ -569,9 +661,9 @@ ${buttons.length ? `<p style="margin:24px 0 0">${buttons.map(([label, href]) =>
 <p style="margin:32px 0 0;color:#777;font-size:12px">${esc(L.contact)}: <a href="mailto:${esc(BIZ.email)}" style="color:#777">${esc(BIZ.email)}</a> · ${esc(BIZ.phone)} (${esc(lang === 'ko' ? BIZ.hours : 'Mon–Fri 10:00–18:00 KST')})<br>${esc(L.auto)}</p>
 <p style="margin:16px 0 0;padding-top:16px;border-top:1px solid #e8e8e8;color:#999;font-size:11px;line-height:1.6">${esc(BIZ.name)} | ${esc(L.ceo)} ${esc(BIZ.ceo)} | ${esc(L.bizNo)} ${esc(BIZ.bizNo)} | ${esc(L.mailOrder)} ${esc(BIZ.mailOrderNo)}<br>${esc(BIZ.addr)}</p>
 </div></div>`;
-  const textBody = [`${o.test ? L.test : ''}${title}`, '', lead, '', ...rows.map(([k, v]) => `${k}: ${v}`), '',
+  const textBody = [`${o.test ? L.test : ''}${title}`, '', lead, '', ...(rc ? [rc.text, ''] : []), ...rows.map(([k, v]) => `${k}: ${v}`), '',
     ...buttons.map(([label, href]) => `${label}: ${href}`), '', `${L.contact}: ${BIZ.email} · ${BIZ.phone}`].join('\n');
-  const subject = `${o.test ? L.test : ''}[PLANT MATTER] ${title} (${o.id})`;
+  const subject = `${o.test ? L.test : ''}[PLANT MATTER] ${title}${isReceipt ? ` · ${L.receipt}` : ''} (${o.id})`;
   let err = '';
   try {
     const r = await fetch('https://api.resend.com/emails', {
@@ -617,10 +709,21 @@ const fromInicis = (a: Record<string, string>) => {
     payment_key: a.P_APPL_TID || a.P_TID || a.P_AUTH_TID,   // 승인 TID (취소할 때 씀)
     method: [label, type === 'VBANK' ? '' : fn].filter(Boolean).join(' · ') || null,
     approved_at: type === 'VBANK' ? null : dt,
-    receipt_url: null,
-    pay_info: { type, ...(vact ? { virtualAccount: vact } : {}), ...(type === 'CARD' && fn ? { card: fn } : {}) },
+    receipt_url: type === 'CARD' && (a.P_APPL_TID || a.P_TID) ? cardReceiptUrl(a.P_APPL_TID || a.P_TID) : null,
+    pay_info: {
+      type, ...(vact ? { virtualAccount: vact } : {}), ...(type === 'CARD' && fn ? { card: fn } : {}),
+      ...(type === 'BANK' && fn ? { bank: fn } : {}),
+      /* 구매 영수증 메일에 쓰는 값 (이니시스 승인 결과 · manual.inicis.com/pay/pro.html) */
+      ...(a.P_APPL_NO ? { applNo: String(a.P_APPL_NO).slice(0, 20) } : {}),
+      ...(type === 'CARD' && /\d{4}$/.test(a.P_CARD_NUM || '') ? { cardLast4: String(a.P_CARD_NUM).slice(-4) } : {}),   // 카드번호는 끝 4자리만
+      ...(type === 'CARD' && /^\d{1,2}$/.test(a.P_CARD_QUOTA || '') ? { quota: Number(a.P_CARD_QUOTA) } : {}),
+      ...(type === 'CARD' && /^[012]$/.test(a.P_CARD_CHECKFLAG || '') ? { cardKind: Number(a.P_CARD_CHECKFLAG) } : {}),
+      ...(a.P_CSHR_CODE === '0000' ? { cashReceipt: { type: a.P_CSHR_TYPE === '1' ? 'biz' : 'personal', authNo: String(a.P_CSHR_AUTH_NO || '').slice(0, 20) || null } } : {}),
+    },
   };
 };
+/* 카드 매출전표 (이니시스 영수증 화면 · 승인 TID) */
+const cardReceiptUrl = (tid: string) => `https://iniweb.inicis.com/DefaultWebApp/mall/cr/cm/mCmReceipt_head.jsp?noTid=${encodeURIComponent(tid)}&noMethod=1`;
 
 const handleNext = async (req: Request) => {
   const p = new URLSearchParams(await req.text());
