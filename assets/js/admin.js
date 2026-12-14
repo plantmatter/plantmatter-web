@@ -162,7 +162,50 @@
     $('[data-adm-count]').textContent = `${NOUN[tab]} ${list.length}개 · 판매 중 ${selling}${fixed ? ' · 최근 올린 순 (사이트와 같음)' : ''}`;
     $('[data-adm-new]').textContent = `+ 새 ${NOUN[tab]}`;
     listEl.innerHTML = list.length ? `<ul class="adm-list">${list.map((p, i) => rowHtml(p, i, list.length, fixed)).join('')}</ul>` : `<p class="adm__empty">등록된 ${NOUN[tab]}이 없습니다.</p>`;
+    /* 저장하지 않은 값은 다시 그려도 그대로 (다른 줄을 저장하거나 탭을 오가도 사라지지 않게) */
+    listEl.querySelectorAll('.adm-row').forEach((li) => {
+      const v = pending.get(li.dataset.id);
+      if (!v) return;
+      ['price', 'stock', 'status'].forEach((k) => { li.querySelector(`[name=${k}]`).value = v[k]; });
+      li.classList.add('is-dirty');
+      li.querySelector('[data-save]').hidden = false;
+    });
+    updateBulk();
   };
+  /* ---------- 여러 줄 한꺼번에 저장 (사장님 지시 2026-12-14) ----------
+     가격 · 재고 · 상태를 고친 줄은 pending 에 모아 두고, 목록 아래 막대의 [모두 저장] 으로 한 번에 · 줄마다 [저장] 도 그대로 */
+  const pending = new Map();   // 상품 id → { price, stock, status } (칸에 적힌 그대로의 글자)
+  const bulkEl = $('[data-adm-bulk]');
+  const rowValues = (li) => ({ price: li.querySelector('[name=price]').value, stock: li.querySelector('[name=stock]').value, status: li.querySelector('[name=status]').value });
+  const patchOf = (v) => ({ price: numOrNull(v.price), stock: numOrNull(v.stock), status: v.status });
+  const sameAsSaved = (p, v) => { const x = patchOf(v); return x.price === (p.price ?? null) && x.stock === (p.stock ?? null) && x.status === p.status; };
+  function updateBulk() {
+    if (!bulkEl) return;
+    bulkEl.hidden = pending.size === 0;
+    const here = [...pending.keys()].filter((id) => { const p = products.find((x) => x.id === id); return p && tabOf(p) === tab; }).length;
+    bulkEl.querySelector('[data-adm-bulk-text]').textContent = `저장하지 않은 변경 ${pending.size}개${pending.size > here ? ` (다른 탭 ${pending.size - here}개 포함)` : ''}`;
+  }
+  const savePending = async (ids, btn) => {
+    const jobs = ids.map((id) => ({ id, p: products.find((x) => x.id === id), patch: patchOf(pending.get(id)) })).filter((j) => j.p);
+    if (!jobs.length) return;
+    if (btn) btn.disabled = true;
+    const results = await Promise.all(jobs.map((j) => db.from('shop_products').update(j.patch).eq('id', j.id)));
+    if (btn) btn.disabled = false;
+    let ok = 0;
+    const bad = [];
+    results.forEach((r, k) => {
+      const j = jobs[k];
+      if (r.error) { bad.push(`${(j.p.name && j.p.name.ko) || j.id}: ${errText(r.error)}`); return; }
+      Object.assign(j.p, j.patch); pending.delete(j.id); ok += 1;
+    });
+    PM.toast(bad.length ? `${ok}개 저장 · ${bad.length}개 저장하지 못했습니다 (${bad[0]}${bad.length > 1 ? ' 외' : ''})` : ok > 1 ? `${ok}개를 저장했습니다` : '저장했습니다');
+    renderProducts();
+  };
+  if (bulkEl) {
+    bulkEl.querySelector('[data-adm-bulk-save]').addEventListener('click', (e) => savePending([...pending.keys()], e.currentTarget));
+    bulkEl.querySelector('[data-adm-bulk-undo]').addEventListener('click', () => { pending.clear(); renderProducts(); });
+  }
+  window.addEventListener('beforeunload', (e) => { if (pending.size) { e.preventDefault(); e.returnValue = ''; } });   // 저장 안 한 채 나가려 하면 확인
   const numOrNull = (v) => { const d = String(v).replace(/[^\d]/g, ''); return d === '' ? null : Number(d); };
 
   /* 칸을 바꾸면 그 줄에 '저장' 버튼 */
@@ -173,9 +216,19 @@
       const d = e.target.value.replace(/[^\d]/g, '');
       if (d !== e.target.value) e.target.value = d;
     }
-    li.querySelector('[data-save]').hidden = false;
+    markDirty(li);
   });
-  listEl.addEventListener('change', (e) => { const li = e.target.closest('.adm-row'); if (li) li.querySelector('[data-save]').hidden = false; });
+  listEl.addEventListener('change', (e) => { const li = e.target.closest('.adm-row'); if (li && e.target.matches('[name=price], [name=stock], [name=status]')) markDirty(li); });
+  function markDirty(li) {
+    const p = products.find((x) => x.id === li.dataset.id);
+    if (!p) return;
+    const v = rowValues(li);
+    if (sameAsSaved(p, v)) pending.delete(p.id); else pending.set(p.id, v);   // 원래 값으로 되돌리면 변경에서 빠짐
+    const dirty = pending.has(p.id);
+    li.classList.toggle('is-dirty', dirty);
+    li.querySelector('[data-save]').hidden = !dirty;
+    updateBulk();
+  }
   listEl.addEventListener('click', async (e) => {
     const li = e.target.closest('.adm-row');
     if (!li) return;
@@ -183,15 +236,8 @@
     if (!p) return;
     if (e.target.closest('[data-edit]')) { openEditor(p); return; }
     if (e.target.closest('[data-save]')) {
-      const btn = e.target.closest('[data-save]');
-      const patch = { price: numOrNull(li.querySelector('[name=price]').value), stock: numOrNull(li.querySelector('[name=stock]').value), status: li.querySelector('[name=status]').value };
-      btn.disabled = true;
-      const { error } = await db.from('shop_products').update(patch).eq('id', p.id);
-      btn.disabled = false;
-      if (error) { PM.toast(`저장하지 못했습니다: ${errText(error)}`); return; }
-      Object.assign(p, patch);
-      PM.toast('저장했습니다');
-      renderProducts();
+      pending.set(p.id, rowValues(li));
+      await savePending([p.id], e.target.closest('[data-save]'));
       return;
     }
     const mv = e.target.closest('[data-move]');
