@@ -1095,8 +1095,9 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .adm-editor__del { display: block; margin: 18px auto 0; padding: 8px; border: 0; background: none; color: #b3261e; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .adm-row__btns { justify-content: flex-end; }
 
-/* COLLABORATION 메뉴 긴 이름: 한 줄로 두고 넘치면 옆으로 흐름 (layout.js setupMarquee) */
+/* COLLAB · MATTER 메뉴 긴 이름: 한 줄로 두고 넘치면 옆으로 흐름 (layout.js setupMarquee) */
 .mega__name.is-marquee { overflow: hidden; white-space: nowrap; }
+#menu-collab .mega__item, #menu-matter .mega__item { width: 192px; }   /* COLLAB · MATTER 메뉴는 사진을 조금 크게 — 긴 이름(RAINFOREST MEMORIES 등)도 한 줄 (사장님 지시 2026-12-14) */
 .mega__track { display: inline-block; white-space: nowrap; will-change: transform; }
 .mega__dup { padding-left: 2.5em; }   /* 이어 붙는 두 번째 이름과의 간격 */
 .mega__item:hover .mega__name.is-marquee { text-decoration: none; }

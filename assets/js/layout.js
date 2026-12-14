@@ -192,7 +192,8 @@ window.PM_TITLE_FOLLOW = function (headEl, barEl) {
   var cartCls = cartN ? ' has-items' : '';
   var cartText = cartN > 99 ? '99+' : cartN ? String(cartN) : '';
 
-  /* marquee: 이름이 칸보다 길면 두 줄로 내려가지 않고 한 줄로 옆으로 흐름 (COLLABORATION 메뉴만 — 아래 setupMarquee) */
+  /* marquee: 이름이 칸보다 길면 두 줄로 내려가지 않고 한 줄로 옆으로 흐름 (COLLAB · MATTER 메뉴 — 아래 setupMarquee)
+     두 메뉴는 칸(사진)을 조금 넓혀(style.css 192px) 지금 이름은 모두 한 줄에 들어감 (사장님 지시 2026-12-14) */
   var megaList = function (items, base, marquee) {
     return items.map(function (c) {
       return '        <li><a class="mega__item" href="' + base + '?c=' + escC(c.id) + '"><span class="mega__img">' +
@@ -202,7 +203,7 @@ window.PM_TITLE_FOLLOW = function (headEl, barEl) {
   };
   var megaItems = megaList(CATEGORIES, '/plant/');
   var collabItems = megaList(COLLABS, '/collaboration/', true);
-  var matterItems = megaList(MATTERS, '/matter/');
+  var matterItems = megaList(MATTERS, '/matter/', true);
   var productItems = megaList(PRODUCT_LINES, '/products/');
 
   /* 로고(PLANT MATTER 워드마크) — 아이콘처럼 SVG 로 넣어 글자색(currentColor)을 따름: 어두운 첫 화면에서 흰색
@@ -406,10 +407,11 @@ ${collabItems}
      뒤에 같은 이름을 하나 더 이어 붙여 끊김 없이 돌고, 한 바퀴마다 처음 자리에서 잠깐 멈춤
      PC(마우스) 는 그 이름에 마우스를 올렸을 때만, 모바일(터치) 은 메뉴가 열려 있는 동안 항상.
      '동작 줄이기' 설정이면 움직이지 않고 끝을 … 으로 줄임 (style.css) */
-  function setupMarquee() {
+  function setupMarquee() { ['menu-collab', 'menu-matter'].forEach(setupMarqueeIn); }
+  function setupMarqueeIn(menuId) {
     var hover = window.matchMedia('(hover: hover)').matches;
     var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
-    var menu = document.getElementById('menu-collab');
+    var menu = document.getElementById(menuId);
     if (!menu || !Element.prototype.animate) return;
     var boxes = Array.prototype.slice.call(menu.querySelectorAll('.mega__name.is-marquee'));
     var runs = boxes.map(function (box) {
@@ -460,7 +462,7 @@ ${collabItems}
   else setTimeout(setupMarquee, 0);
   /* 하위 카테고리가 바뀌면 (PM_SET_CATEGORIES) 내려오는 메뉴 4개를 다시 그림 */
   redrawCats = function () {
-    [['plant', CATEGORIES, '/plant/'], ['product', PRODUCT_LINES, '/products/'], ['collab', COLLABS, '/collaboration/', true], ['matter', MATTERS, '/matter/']].forEach(function (m) {
+    [['plant', CATEGORIES, '/plant/'], ['product', PRODUCT_LINES, '/products/'], ['collab', COLLABS, '/collaboration/', true], ['matter', MATTERS, '/matter/', true]].forEach(function (m) {
       var ul = document.querySelector('#menu-' + m[0] + ' .mega__list');
       if (ul) ul.innerHTML = megaList(m[1], m[2], m[3]);
     });
