@@ -1477,6 +1477,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 
 /* CONTACT › CUSTOMER SUPPORT (맨 앞 탭 · 사장님 지시 2026-12-14): 1:1 문의 양식 (inquiry.js) — B2B · COLLAB 양식과 같은 간격 */
 .ct .inq__guest { max-width: none; margin: 14px 0 0; }
-.ct .inq__form, .ct .inq-done { max-width: none; margin-top: 40px; padding-top: 0; border-top: 0; }
+.ct .inq__form { max-width: none; margin-top: 40px; padding-top: 0; border-top: 0; }
+.ct .inq-done { max-width: none; margin-top: 40px; padding: 44px 32px; border: 1px solid var(--line); }   /* 접수 완료 상자: B2B · COLLAB 과 같은 네 변 테두리 */
 .ct .inq__guest:not([hidden]) + .inq__form { margin-top: 28px; }
 .ct .inq-hist { max-width: none; margin-top: 64px; }
