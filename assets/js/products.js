@@ -204,6 +204,7 @@ window.PM_PRODUCTS = [
   var fromRow = function (r) {
     var p = { id: r.id, name: r.name || {}, price: r.price, status: r.stock === 0 ? 'soldout' : r.status, image: r.image };
     if (r.category) p.category = r.category;
+    if (r.created_at) p.created = r.created_at;   // 올린 때 — 식물 NEW 표시(3일 · shop.js isNew) · PLANT 목록 순서
     if (r.collab) p.collab = r.collab;
     if (r.line) p.line = r.line;
     if (r.matter) p.matter = r.matter;

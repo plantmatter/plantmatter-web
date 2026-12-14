@@ -193,7 +193,9 @@ button, input, select { font: inherit; color: inherit; }
 .card__sci i { font-style: italic; }
 .card__price { display: block; margin-top: 10px; font-size: 14px; letter-spacing: .02em; }
 .card__note { display: block; margin-top: 4px; font-size: 12px; letter-spacing: .02em; color: var(--muted); }
-.card__badge { position: absolute; top: 14px; left: 14px; padding: 4px 8px; background: #fff; font-size: 10px; letter-spacing: .16em; }
+.card__tag { display: block; margin: 0 0 4px; font-size: 11px; line-height: 1.5; letter-spacing: .16em; }   /* 이름 위 작은 글씨: NEW(초록 · 새 식물 3일) · SOLD OUT(회색) — 사장님 지시 2026-12-14 */
+.card__tag--new { color: #5f7d52; }
+.card__tag--sold { color: var(--muted); }
 .card.is-soldout .card__img img { opacity: .55; }
 .card__cart {
   position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; padding: 0;

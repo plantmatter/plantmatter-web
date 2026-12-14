@@ -199,6 +199,10 @@
   };
   /* 목록 카드 (PLANT 목록 · COLLABORATION 페이지 공통): 사진 · 이름 · 둘째 줄 · 가격 · 동일 개체 배송 · 가방 버튼 */
   const BAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 8.5h15l-1.2 12h-12.6z"/><path d="M8.5 8.5V7a3.5 3.5 0 0 1 7 0v1.5"/></svg>';
+  /* NEW: 새로 올린 식물은 올린 때부터 3일(72시간) 동안 이름 위에 작은 초록 'NEW' (사장님 지시 2026-12-14 · 품절이면 SOLD OUT 만)
+     SOLD OUT 도 사진 위가 아니라 같은 자리(이름 위 작은 글씨)에 — products.js 가 created_at 을 p.created 로 넘김 */
+  const NEW_HOURS = 72;
+  const isNew = (p) => Boolean(p && p.category && p.created) && Date.now() - Date.parse(p.created) < NEW_HOURS * 3600e3;
   const cardHtml = (p, lang) => {
     const t = window.PM.t;
     const name = nameOf(p, lang);
@@ -207,8 +211,8 @@
     return `<li class="card${sold ? ' is-soldout' : ''}" id="p-${esc(p.id)}">
       <a class="card__link" href="/product/?id=${encodeURIComponent(p.id)}">
         <span class="card__img${p.plain ? ' is-plain' : ''}"><img src="${esc(p.image)}" alt="${esc(name)}" width="750" height="1000" loading="lazy"></span>
-        ${sold ? `<span class="card__badge">${esc(soldLabel(p, t))}</span>` : ''}
         <span class="card__body">
+          ${sold ? `<span class="card__tag card__tag--sold">${esc(soldLabel(p, t))}</span>` : isNew(p) ? `<span class="card__tag card__tag--new">${esc(t('newTag'))}</span>` : ''}
           <span class="card__name">${esc(name)}</span>
           <span class="card__sci">${sciHtml(p)}</span>
           <span class="card__price">${esc(p.price == null ? t('priceAsk') : won(p.price))}</span>
@@ -235,5 +239,5 @@
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
   window.PM_SHOP = { config, esc, won, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest,
-    isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, mountSaleToggle, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, withRegion, regionName, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
+    isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, withRegion, regionName, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
 })();

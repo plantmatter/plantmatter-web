@@ -62,6 +62,8 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 
 - **식물(PLANT)은 최근 올린 순** (shop_products.created_at · 같은 때 올린 것은 sort 순) — products.js `plantsNewestFirst` · 관리자 PLANT 탭도 같은 순서로 보이고 순서 ↑↓ 없음 (admin.js `fixed`)
 - 제품(PRODUCT) · 협업 제품(COLLAB)은 지금처럼 관리자에서 정한 순서(sort · ↑↓)
+- **NEW 표시** (사장님 지시 2026-12-14 · 시안 B): 새로 올린 식물은 올린 때(created_at)부터 3일(72시간) 동안 목록 카드 이름 위에 작은 초록 'NEW' — shop.js `isNew` · `NEW_HOURS` · i18n `newTag` · style.css `.card__tag--new`
+  **SOLD OUT 도 사진 위 라벨이 아니라 같은 자리**(이름 위 작은 회색 글씨 · `.card__tag--sold`) · 품절이면 NEW 대신 SOLD OUT 만 · 제품 · 협업은 NEW 없음
 
 ## 상품 목록 '판매 중인 상품만 보기' (사장님 지시 2026-12-14)
 

@@ -52,6 +52,7 @@ window.PM_I18N = {
     empty: '이 분류의 식물을 준비하고 있습니다.',
     addToCart: '장바구니에 담기',
     soldOut: 'SOLD OUT',
+    newTag: 'NEW',   // 새로 올린 식물 3일 (shop.js isNew)
     footLang: 'VIEW IN KOREAN',
     langTitle: '언어 설정',
     langApply: '적용하기',
@@ -636,6 +637,7 @@ window.PM_I18N = {
     empty: 'Plants in this category are coming soon.',
     addToCart: 'ADD TO CART',
     soldOut: 'SOLD OUT',
+    newTag: 'NEW',   // 새로 올린 식물 3일 (shop.js isNew)
     footLang: 'VIEW IN ENGLISH',
     langTitle: 'Language',
     langApply: 'Apply',
@@ -1220,6 +1222,7 @@ window.PM_I18N = {
     empty: 'このカテゴリーの植物は準備中です。',
     addToCart: 'カートに入れる',
     soldOut: 'SOLD OUT',
+    newTag: 'NEW',   // 새로 올린 식물 3일 (shop.js isNew)
     footLang: 'VIEW IN JAPANESE',
     langTitle: '言語設定',
     langApply: '適用する',
