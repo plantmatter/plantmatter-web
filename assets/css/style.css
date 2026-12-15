@@ -278,7 +278,7 @@ button, input, select { font: inherit; color: inherit; }
 .pd-sib { margin-top: 28px; }
 .pd-sib__label { margin: 0 0 12px; font-size: 13px; color: var(--mid); }
 .pd-sib__label i { font-style: italic; color: var(--muted); }
-.pd-sib__list { position: relative; display: flex; gap: 8px; margin: 0; padding: 0 0 4px; list-style: none; overflow-x: auto; scrollbar-width: none; }
+.pd-sib__list { position: relative; display: flex; gap: 8px; margin: -2px -2px 0; padding: 2px 2px 4px; list-style: none; overflow-x: auto; scrollbar-width: none; }   /* 안쪽 2px 여백 (바깥 −2px 로 자리는 그대로) — 옆으로 넘기는 줄의 가장자리에 테두리가 닿으면 화면 배율에 따라 마우스를 올릴 때 위 테두리가 잘려 보임 (사장님 지적 2026-12-15) */
 .pd-sib__list::-webkit-scrollbar { display: none; }
 .pd-sib__list li { flex: 0 0 auto; }
 .pd-sib__item { display: block; width: 92px; color: var(--mid); }
