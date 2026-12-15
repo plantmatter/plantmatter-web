@@ -163,7 +163,7 @@
   const MARKS_RE = /(#(?:white|grad|tall|y\d{1,3}))+$/;
   const marksOf = (raw) => ((String(raw).match(MARKS_RE) || [''])[0]).split('#').filter(Boolean);
   const isTall = (raw) => marksOf(raw).includes('tall');
-  const figureHtml = (raw, i, name, lazy) => {
+  const figureHtml = (raw, i, name, lazy, solo) => {
     const marks = marksOf(raw);
     const mark = marks.find((m) => m !== 'tall') || '';
     const src = String(raw).replace(MARKS_RE, '');
@@ -175,7 +175,7 @@
     else if (mark === 'white') cls = ' is-plain';
     else if (mark === 'grad') cls = '';
     else cls = ' is-tone';
-    if ((!i && MAIN_TALL) || (GALLERY === 'stack' && marks.includes('tall'))) cls += ' is-main';   // 3:4 틀 (style.css .pd__img.is-main) — PC: 대표 사진 + #tall 사진 · 모바일은 아래 is-tall
+    if ((!i && MAIN_TALL) || ((GALLERY === 'stack' || solo) && marks.includes('tall'))) cls += ' is-main';   // 3:4 틀 (style.css .pd__img.is-main) — PC: 대표 사진 + #tall 사진 · 모바일은 아래 is-tall · 사진이 한 장(solo)이면 모바일도 #tall 이면 3:4 (소네릴라 에렉타 · 2026-12-15)
     return `<figure class="pd__img${cls}"><img src="${esc(src)}" alt="${i ? '' : esc(name)}" width="750" height="1000"${posY === null ? '' : ` style="object-position: 50% ${posY}%"`}${i && lazy ? ' loading="lazy"' : ''}></figure>`;
   };
   const mediaHtml = (images, name) => {
@@ -184,7 +184,7 @@
       const vdots = GALLERY === 'stack' && images.length > 1
         ? `<nav class="pd-vdots" data-vdots aria-label="${esc(t('galPick'))}"><div class="pd-vdots__list">${images.map((_, i) => `<button class="pd-vdot${i ? '' : ' is-active'}" type="button" data-vdot="${i}" aria-label="${esc(t('galGo', { n: i + 1, total: images.length }))}" aria-current="${i ? 'false' : 'true'}"></button>`).join('')}</div></nav>`
         : '';
-      return `<div class="pd__media">${images.map((src, i) => figureHtml(src, i, name, true)).join('')}${vdots}</div>`;
+      return `<div class="pd__media">${images.map((src, i) => figureHtml(src, i, name, true, images.length < 2)).join('')}${vdots}</div>`;
     }
     return `<div class="pd__media is-slide${MAIN_TALL || images.every(isTall) ? ' is-tall' : ''}" data-gal>
         <div class="pd-gal">
