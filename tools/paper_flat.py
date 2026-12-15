@@ -8,6 +8,7 @@ PLANT MATTER 상품 사진 보정의 기본 방법 — CLAUDE.md '상품 사진 
 """
 import sys
 import numpy as np
+import cv2
 from PIL import Image
 
 src, dst = sys.argv[1], sys.argv[2]
@@ -30,7 +31,8 @@ terms = [np.ones_like(X), X, Y, X * X, X * Y, Y * Y, X ** 3, X * X * Y, X * Y * 
 A = np.stack([t.ravel() for t in terms], 1)
 lo = small.min(-1)
 sat = small.max(-1) - lo
-cand = ((sat < 14) & (lo > 185)).ravel()          # 종이일 수 있는 곳 (밝고 색 없음)
+cand = ((sat < 14) & (lo > 185)).astype(np.uint8)  # 종이일 수 있는 곳 (밝고 색 없음)
+cand = cv2.erode(cand, np.ones((5, 5), np.uint8)).ravel().astype(bool)   # 넓게 트인 종이만 — 잎의 반짝이는 흰 빛 반사(작은 점)는 빼기 (2026-12-15)
 fit = np.zeros((h * w, 3))
 for c in range(3):
     v = small[..., c].ravel()
@@ -41,6 +43,22 @@ for c in range(3):
         m = cand & (v > f - 2.5)
     fit[:, c] = f
 paper_s = fit.reshape(h, w, 3)
+# 종이가 안 보이는 곳(식물 · 손이 넓게 찬 곳)은 다항식을 멀리 뻗지 않고 가까운 종이 값을 부드럽게 이어 씀
+# — 멀리 뻗은 면은 채널마다 달라 잎 · 손이 밝아지거나 푸른 기가 더해짐 (잎 색은 그대로라는 규칙 · 2026-12-15 스트로징 sp.)
+rel = cv2.dilate(cand.reshape(h, w).astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))).astype(np.float32)
+if rel.mean() > 0.02:
+    hole = rel < 0.5
+    filled = paper_s.copy()
+    done = ~hole
+    for sg in (6, 15, 40):
+        den = cv2.GaussianBlur(rel, (0, 0), sg)
+        take = hole & ~done & (den > 1e-4)
+        for c in range(3):
+            num = cv2.GaussianBlur((paper_s[..., c] * rel).astype(np.float32), (0, 0), sg)
+            filled[..., c] = np.where(take, num / np.maximum(den, 1e-6), filled[..., c])
+        done |= take
+    wrel = cv2.GaussianBlur(rel, (0, 0), 2)[..., None]
+    paper_s = paper_s * wrel + filled * (1 - wrel)
 paper = np.stack([np.asarray(Image.fromarray(paper_s[..., c].astype(np.float32), mode='F').resize((W, H), Image.BICUBIC)) for c in range(3)], -1)
 paper = np.clip(paper, 120, 255)
 out = a / paper * 255.0 * gain
