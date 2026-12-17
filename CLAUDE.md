@@ -166,6 +166,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
   shop_orders.amount = 실제 결제 금액(상품 + 배송비 − 적립금) · points_used = 사용 적립금 · 배송 완료 적립은 (상품 금액 − 사용 적립금) × 1% — supabase/web30_points_use.sql · 이용약관 제16조의2 ③ ④
 - 마이페이지 › 적립금 = **탬버린즈 적립금 화면 참고** (사장님 지시 2026-12-18): 적립금 현황(현재 적립금 · 사용한 적립금 · 적립 예정) · 적립금 이용 내역(오른쪽 [전체 · 적립 · 사용] · 적용일자 · 내용 · 적립금 표) · 적립금 사용기준 및 사용기한(글 · '결제 1% 기본 적립률' 줄) — 단위 P · PC 는 첫 소제목이 제목(.pts) · PC 너비 684px (좌우 1cm씩 줄임)
   결제 화면 '적립 예정' 줄 (회원만) — account.js `loadPoints` · checkout.js
+- 마이페이지 주문 메뉴 · 제목 = **'주문 및 배송'** (i18n `myNavOrders` · `ordersTitle` · 사장님 지시 2026-12-18) · PC 칸 너비: 주문 및 배송 774px · 적립금 684px (원래보다 10% 좁게, 좌우 같은 폭씩)
 - 수동 조정: 관리자 페이지 › POINTS — 회원 찾기(아이디 · 이메일 · 휴대폰) → 지급(+) / 차감(−) · 금액 · 사유(회원 마이페이지에 그대로 보임) · 차감은 보유액까지 — supabase/web27_points_admin.sql (`admin_points_members` · `admin_adjust_points`, 조정한 관리자 `created_by`)
 - 적립률을 바꾸면 세 곳을 같게: SQL `shop_points_rate()` · account.js `POINT_RATE` · checkout.js `POINT_RATE` · 이용약관 제16조의2 · i18n `ptsRule2` / `coPoints`
 

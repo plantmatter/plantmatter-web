@@ -567,6 +567,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .ords__count b { font-weight: 500; color: var(--text); }
 .ords__links { display: flex; gap: 16px; margin: 0; }
 .ords__links button { padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: var(--mid); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.my-panel.ords { max-width: 774px; margin-left: 43px; }   /* 주문 및 배송: 860px 에서 적립금과 같은 비율(10%)로 좌우 43px씩 줄임 (사장님 지시 2026-12-18) */
 .ords > .my__ptitle { margin-bottom: 16px; }   /* 제목 바로 아래 배송 현황 표 */
 .ords__none { margin: 0; text-align: center; color: var(--muted); border-top: 1px solid var(--text); border-bottom: 1px solid var(--line); }
 .ords__empty { text-align: center; }
