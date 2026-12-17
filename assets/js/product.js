@@ -193,27 +193,24 @@
         </div>
       </div>`;
   };
-  /* ---------- 원산지 지도 (사장님 지시 2026-12-17 · 테스트) — 이름 · 학명 · 가격 줄 오른쪽에 녹색 섬 모양 + 자생지 점
-     상품의 origin_map = { shape: 'borneo', lat, lon, label: { ko, en, ja } } (supabase/web40) · 모양은 assets/maps/<shape>.json (Natural Earth 50m 를 그린 것)
-     모양을 처음 볼 때 한 번만 읽고 기억 · 못 읽으면 지도 칸을 뺌 */
+  /* ---------- 원산지 지도 (사장님 지시 2026-12-17) — 이름 · 학명 · 가격 줄 오른쪽에 원산지 모양(섬 · 나라 · 지역)만 녹색으로 (위치 점 · 지명 없음)
+     상품의 origin_map = { shape: 'borneo' } (supabase/web40) · 모양은 assets/maps/<shape>.json (Natural Earth 50m 를 그린 것 · tools 는 CLAUDE.md)
+     모양을 처음 볼 때 한 번만 읽고 기억 · 못 읽으면 지도 칸을 뺌 · 세로로 긴 모양(태국 등)은 같은 높이 안에서 좁게 */
   const MAPS = {};
-  const loadMap = (shape) => (MAPS[shape] = MAPS[shape] || fetch(`/assets/maps/${encodeURIComponent(shape)}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
-  const mapSvg = (m, om, label) => {
-    const x = Math.round((om.lon - m.x0) * m.k * m.sc * 10) / 10;
-    const y = Math.round((m.y1 - om.lat) * m.sc * 10) / 10;
-    return `<svg viewBox="0 0 ${m.w} ${m.h}" role="img" aria-label="${esc(label)}"><path class="pd-map__land" d="${m.d}"/><circle class="pd-map__ring" cx="${x}" cy="${y}" r="10"/><circle class="pd-map__dot" cx="${x}" cy="${y}" r="4.2"/></svg>`;
-  };
-  const mapLabel = (lang) => (p.originMap.label && (p.originMap.label[lang] || p.originMap.label.ko)) || '';
-  const mapHtml = (lang) => (p && p.originMap ? `<figure class="pd-map" data-pd-map><span class="pd-map__box" data-pd-map-box></span>${mapLabel(lang) ? `<figcaption class="pd-map__label">${esc(mapLabel(lang))}</figcaption>` : ''}</figure>` : '');
+  const loadMap = (shape) => (MAPS[shape] = MAPS[shape] || fetch(`/assets/maps/${encodeURIComponent(shape)}.json?v=1`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  const mapHtml = () => (p && p.originMap ? '<figure class="pd-map" data-pd-map><span class="pd-map__box" data-pd-map-box></span></figure>' : '');
   const fillMap = (lang) => {
     const fig = main.querySelector('[data-pd-map]');
     if (!fig || !p.originMap) return;
-    const om = p.originMap; const id = p.id;
-    loadMap(om.shape).then((m) => {
+    const id = p.id;
+    loadMap(p.originMap.shape).then((m) => {
       if (!p || p.id !== id || !fig.isConnected) return;
       if (!m || !m.d) { fig.closest('.pd__head').classList.remove('has-map'); fig.remove(); return; }
-      const box = fig.querySelector('[data-pd-map-box]'); box.style.aspectRatio = `${m.w} / ${m.h}`;
-      box.innerHTML = mapSvg(m, om, `${t('mapLabel')}: ${(S.textOf(p.origin, lang) || '')}${mapLabel(lang) ? ` · ${mapLabel(lang)}` : ''}`);
+      const box = fig.querySelector('[data-pd-map-box]');
+      box.style.aspectRatio = `${m.w} / ${m.h}`;
+      box.style.width = `${Math.round((100 * m.w) / Math.max(m.w, m.h))}%`;
+      const label = `${t('mapLabel')}${S.textOf(p.origin, lang) ? `: ${S.textOf(p.origin, lang)}` : ''}`;
+      box.innerHTML = `<svg viewBox="0 0 ${m.w} ${m.h}" role="img" aria-label="${esc(label)}"><path class="pd-map__land" d="${m.d}"/></svg>`;
     });
   };
   const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -569,7 +566,7 @@
         <h1 class="pd__name">${esc(name)}</h1>
         <p class="pd__sci">${S.sciHtml(p)}</p>
         <p class="pd__price">${esc(p.price == null ? t('priceAsk') : S.money(p.price, lang))}</p>
-        </div>${mapHtml(lang)}</div>
+        </div>${mapHtml()}</div>
         ${S.isPre(p) ? `<div class="pd__pre"><p class="pd__exact"><span>${esc(t(p.pre.closed ? 'preClosed' : 'preTag'))}</span>${esc(t('preShip', { date: S.dateText(p.pre.ship, lang) }))}${p.pre.until ? ` · ${esc(t('preUntil', { date: S.dateText(p.pre.until, lang, true) }))}` : ''}</p>${p.pre.closed ? '' : `<p class="pd__pre-text">${esc(t('preText'))}</p>`}</div>` : ''}
         ${p.exact ? `<p class="pd__exact"><span>${esc(t('exactShip'))}</span>${esc(t('exactShipText'))}</p>` : ''}
         ${desc ? `<p class="pd__desc">${esc(desc)}</p>` : ''}

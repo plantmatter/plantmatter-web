@@ -66,12 +66,13 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
   **매일 16:30 UTC(한국 새벽 1:30) 자동 갱신** (pg_cron `fx-rates-daily` → pg_net) · 6시간 안에 고쳤으면 그대로 · 이상한 값(정상 범위 밖)은 버림 · 사이트는 products.js 가 읽어 `window.PM_FX`
 - 국가는 접속 위치(IP)가 아니라 **사이트 언어**로 정함 (방문자 IP 를 외부에 보내지 않음 → 개인정보처리방침 변경 없음)
 
-## 원산지 지도 (사장님 지시 2026-12-17 · 테스트 중)
+## 원산지 지도 (사장님 지시 2026-12-17)
 
-- 상품 화면 이름 · 학명 · 가격 줄 **오른쪽에 녹색 섬 모양 + 자생지 점 + 지명** (PC 너비 132px · 모바일 96px) — product.js `mapHtml` · `fillMap` · style.css `.pd-map`
-- 상품마다 `shop_products.origin_map` = `{ "shape": "borneo", "lat": 위도, "lon": 경도, "label": { ko, en, ja } }` (supabase/web40) · 비어 있으면 지도 없음 (예전 모양 그대로)
-- 모양 = `assets/maps/<shape>.json` (Natural Earth 50m 땅 윤곽을 SVG 로 · 투영값 x0 · y1 · k · sc 로 위도 · 경도 → 점 위치) — 지금은 borneo 하나
-- 지금 켠 상품: 피커스 sp. '무룽 라야' (무룽 라야 군 가운데쯤 -0.15, 114.3)
+- 상품 화면 이름 · 학명 · 가격 줄 **오른쪽에 원산지 모양(섬 · 나라 · 지역)만 녹색으로** — 위치 점 · 지명은 넣지 않음 ("두 개는 필요 없어")
+  PC 132px · 모바일 96px 칸 안에 맞춤 (세로로 긴 태국 등은 좁게) · product.js `mapHtml` · `fillMap` · style.css `.pd-map` (같은 색 얇은 테두리로 나라 경계 틈을 메움)
+- 상품마다 `shop_products.origin_map` = `{ "shape": "<모양>" }` (supabase/web40 · web40b) · 비어 있으면 지도 없음 (원산지를 모르는 sp. 등)
+- 모양 = `assets/maps/<shape>.json` (Natural Earth 50m · tools/make_origin_maps.js 로 만듦) — borneo · malay-peninsula · malaysia · thailand · ecuador · madagascar · gabon-eq-guinea · se-asia · se-asia-taiwan · se-asia-pacific · s-se-asia(인도 + 중국 남부 + 동남아) · latin-america(멕시코 남부 + 중남미)
+  새 원산지가 생기면 tools/make_origin_maps.js 의 SHAPES 에 나라 이름(Natural Earth 영어 이름)을 더해 만들고 두 저장소에 복사 → origin_map 지정
 
 ## 배송비 표시 (사장님 지시 2026-12)
 
