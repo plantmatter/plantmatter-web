@@ -578,6 +578,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .ords__empty { padding: 72px 0 16px; }
 .ords__empty p { margin: 0 0 30px; font-size: 13px; }
 .ords__empty .btn-buy { width: min(100%, 430px); margin: 0 auto; border-radius: 999px; }   /* '쇼핑하러 가기' — 목록 분류 탭처럼 둥글게 (사장님 지시 2026-12-17) */
+.my-main :is(.btn-buy, .btn-line, .ord__cancel), .ocx :is(.btn-buy, .btn-line) { border-radius: 999px; }   /* 마이페이지 안 모든 칸(회원 정보 · 주소록 · 비밀번호 · 적립금 · 주문 · 관리자 칸)과 그 창(주문 취소 · 회원 탈퇴)의 버튼 = 둥글게 — 왼쪽 메뉴는 그대로 (사장님 지시 2026-12-17) */
 /* PC 주문 표 — 주문일자 · 상품 정보 · 수량 · 상품 금액 · 주문 상태 (한 주문의 상품이 여러 개면 주문일자 · 상태 칸을 합침) */
 .ord-scroll { overflow-x: auto; }
 .ord-table { width: 100%; min-width: 760px; border-collapse: collapse; table-layout: fixed; font-size: 12px; line-height: 1.6; }
