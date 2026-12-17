@@ -183,6 +183,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
   사이트는 layout.js 기본 목록 → 저장해 둔 목록(`pm-cats`) → products.js 가 DB 를 읽어 바뀌면 `PM_SET_CATEGORIES` 로 메뉴 · 분류 탭을 다시 그림 (layout.js 기본 목록도 가끔 DB 와 맞춰 둘 것)
   PC 상단 내려오는 메뉴: COLLAB · MATTER 는 칸(사진)을 192px 로 조금 크게 — 이름이 한 줄 (넘치면 옆으로 흐름 · layout.js setupMarquee · 사장님 지시 2026-12-14) · PLANT · PRODUCT 는 160px
   MATTER 썸네일은 A2 포스터 비율 1:√2 (사장님 지시 2026-12-14): 행사 목록 카드 · 상단 MATTER 메뉴 · 행사 상세 회차 줄 · 관리자 행사 목록 · 포스터 칸 (style.css `420 / 594`) — 다른 메뉴는 3:4
+  MATTER 행사 상세의 '장소'는 글자만 — 네이버 지도 링크(PC '지도 보기' · 모바일 장소 글자 링크) 없앰 (사장님 지시 2026-12-18 · events.js) · 관리자 행사 편집의 '지도 링크' 칸은 숨김 (예전 값은 표 matter_event_extras.map_url 에 그대로)
   그 아래 그 메뉴의 상품 (PLANT = category · PRODUCT = line · COLLAB = collab) · MATTER 는 상품 없이 행사 소식만 (사장님 지시 2026-12-12) · CONTACT = 도매 문의 · 협업 제안 · NOTICE = 공지사항 · 예전 주소 ?t=orders → 주문 관리
 - **주문 관리** (사장님 지시 2026-12-10): 기간(7 · 30 · 90일) · '매출 · 통계에 테스트 결제 포함'(한눈에 · 제품 통계 · 매출 숫자만 — **주문 목록에는 테스트 주문도 늘 보임**, 카드에 '테스트' · 사장님 지시 2026-12-17) → 한눈에(오늘 주문 · 기간 매출 · 발송 대기 · 취소 요청) · 주문(상태별 칸 · 찾기 · 결제 확인 · 발송 · 취소 처리 — 예전 ORDERS 그대로)
   · 제품 통계(많이 본 제품 · 구매율 높은 제품 · 많이 팔린 제품 + 표: 조회 · 본 사람 · 주문 · 판매 수량 · 매출 · 구매율) · 매출(14일 막대) — supabase/web33 `admin_sales_stats`

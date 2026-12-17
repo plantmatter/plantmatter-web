@@ -7,8 +7,7 @@
    - 포스터는 자르지 않고 전체가 보이게 (세로 포스터 그대로)
    - 회차 줄 (상세 · 사장님 지시 2026-12): 같은 묶음(THE BOTANICAL 등)의 행사가 둘 이상이면 식물의 '같은 속' 줄처럼 포스터 썸네일 + VOL.02 …
      를 최신 회차부터(왼쪽) 나란히 · 행사 설명은 부제 바로 아래 — 누르면 새로고침 없이 그 회차로 넘어감 (식물과 같은 옆으로 밀리는 효과 · style.css .page-ev)
-   - [지도] 버튼 (PC · 모바일은 장소 글자 자체가 링크 — layout.js PM_VENUE_LINK): 관리자가 넣은 지도 링크(사이트 전용 표 matter_event_extras · supabase/web11_event_map.sql)가 있으면 그 주소,
-     없으면 장소의 주소 부분('·' 뒤)으로 네이버 지도 검색
+   - 장소는 글자만 (네이버 지도 링크 · [지도 보기] 없앰 — 사장님 지시 2026-12-18) · 예전에 넣은 지도 링크(matter_event_extras.map_url)는 표에 그대로 둠
    PC(plantmatter-web)와 모바일(plantmatter-mobile) 저장소에 같은 파일이 있으니 둘 다 고쳐 주세요. */
 (() => {
   const PM = window.PM;
@@ -59,14 +58,6 @@
     return m ? `https://map.naver.com/p/entry/place/${m[1]}` : u.slice(0, 500);
   };
   const extrasOf = (e) => { const x = e && e.matter_event_extras; return (Array.isArray(x) ? x[0] : x) || {}; };
-  const mapUrl = (e) => {
-    const own = cleanMap(extrasOf(e).map_url);
-    if (own) return own;
-    const venue = String((e && e.venue) || '').trim();
-    if (!venue) return '';
-    const addr = venue.includes('·') ? venue.split('·').pop().trim() : venue;   // '풀집 PULLZIP · 서울 구로구 …' → 주소 부분
-    return `https://map.naver.com/p/search/${encodeURIComponent(addr.replace(/,?\s*\d+층.*$/, '') || venue)}`;
-  };
   /* 참여 업체 · 스폰서 (사이트 전용 표 matter_event_extras.vendors / sponsors · supabase/web20) — [{ name, ig }]
      관리자 입력: 한 줄에 한 곳 '이름 @인스타그램아이디' (인스타그램 주소를 붙여 넣어도 됨 · 아이디 없이 이름만도 됨) */
   const igHandle = (h) => (/^[A-Za-z0-9._]{1,30}$/.test(String(h || '')) ? String(h) : '');
@@ -99,7 +90,7 @@
       <div class="ev__people ev__fold-body">${html}</div>
     </details>`;
   };
-  window.PM_EVENTS = { posterUrl, stateOf, dateRange, todayKst, seriesOf, cleanMap, extrasOf, mapUrl, igHandle, parsePeople, peopleText };
+  window.PM_EVENTS = { posterUrl, stateOf, dateRange, todayKst, seriesOf, cleanMap, extrasOf, igHandle, parsePeople, peopleText };
 
   /* ---------- 목록 (/matter/) ---------- */
   const listMain = document.querySelector('[data-events]');
@@ -319,13 +310,6 @@
       }
       document.title = `${ev.title} — PLANT MATTER`;
       const posters = ev.poster_paths || [];
-      const map = ev.venue ? mapUrl(ev) : '';
-      /* 장소: PC 는 '장소 [지도 보기]' · 모바일은 장소 글자 자체가 지도 링크 (사장님 지시 2026-12 · layout.js PM_VENUE_LINK) */
-      const venueHtml = (venue, url) => {
-        if (!url) return esc(venue);
-        if (window.PM_VENUE_LINK === true) return `<a class="ev__venue" href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(`${venue} — ${t('evMap')}`)}">${esc(venue)}</a>`;
-        return `${esc(venue)} <a class="ev__map" href="${esc(url)}" target="_blank" rel="noopener">${esc(t('evMap'))}</a>`;
-      };
       const link = /^https?:\/\//i.test(ev.link_url || '') ? ev.link_url : '';
       const n = posters.length;
       const X = extrasOf(ev);
@@ -350,7 +334,7 @@
             ${ev.description ? `<p class="pd__desc ev__desc">${esc(ev.description)}</p>` : ''}
             <dl class="ev__dl">
               <div><dt>${esc(t('evWhen'))}</dt><dd>${esc(dateRange(ev, lang))}</dd></div>
-              ${ev.venue ? `<div><dt>${esc(t('evWhere'))}</dt><dd>${venueHtml(ev.venue, map)}</dd></div>` : ''}
+              ${ev.venue ? `<div><dt>${esc(t('evWhere'))}</dt><dd>${esc(ev.venue)}</dd></div>` : ''}
             </dl>
             ${vendors}${sponsors}
             ${editionsHtml()}
