@@ -21,8 +21,10 @@
 //   action=cancel_accept : 관리자가 취소 요청 수락 → 위와 같이 취소 (거부 · 결제 확인은 관리자 화면이 표에 바로 저장)
 //   action=admin_cancel  : 관리자가 주문 내역에서 직접 취소 (사장님 지시 2026-12) — 입금 대기 · 결제 완료(발송 전)만
 //                          결제 취소(환불) → 재고 · 적립금 되돌림 → canceled → 고객 메일 · 입금된 가상계좌는 환불을 이니시스에서 직접
-//   action=ship    : 관리자 '발송 처리' — 택배사 · 송장번호 저장 → 배송 중(shipped) → 고객에게 발송 안내 메일 (supabase/web23_order_tracking.sql)
+//   action=ship    : 관리자 '배송 중으로 변경' — 택배사 · 송장번호 저장 → 배송 중(shipped) → 고객에게 발송 안내 메일 (supabase/web23_order_tracking.sql)
+//                    송장번호는 비워 두고 나중에 넣어도 됨 (사장님 지시 2026-12-17) — 그때 처음으로 발송 안내 메일
 //                    이미 발송한 주문이면 송장만 고침 (notify 면 고객에게 다시 알림)
+//   action=track   : 배송 추적 (마이페이지 · 주문 조회 · 관리자) — 아래 '배송 추적' · ?hook=track : 딜리버리트래커 웹훅 · action=track_cron : 매일 (pg_cron)
 //   action=restock_sub · restock_state · restock_unsub · restock_send : 재입고 알림 (supabase/web36_restock.sql · 아래 '재입고 알림')
 //
 // ▸ 고객 메일 (주문자 이메일로, 주문할 때 고른 언어 ko · en · ja): 주문 완료 · 입금 안내(가상계좌) · 입금 확인 · 발송 · 취소
@@ -37,6 +39,7 @@
 //     INICIS_API_KEY  : 가맹점관리자 ▶ 상점정보 ▶ 계약정보 ▶ KEY 정보 ▶ 'INIAPI Key' — 결제 취소(환불)에 필요
 //     ORDER_TO        : (선택) 주문 알림을 받을 이메일. 없으면 WHOLESALE_TO
 //     RESEND_API_KEY  : 메일 발송 (문의 메일과 같은 키)
+//     TRACKER_CLIENT_ID · TRACKER_CLIENT_SECRET : (선택) 배송 추적 — 딜리버리트래커 콘솔 › 프로젝트 › Credentials. 없으면 택배사 조회 링크만
 // ▸ 테스트 상점(INIpayTest)으로 받은 주문은 test = true 로 저장하고 재고는 확인만 (줄이지 않음). 메일 제목에 [테스트]
 // ▸ 배송비는 사이트 assets/js/shop.js 의 config 와 아래 SHIPPING 을 같게 맞춰 주세요
 // ▸ 배포: verify_jwt = false (비회원 주문 · 이니시스가 부르는 주소). 로그인한 회원이면 사이트가 보내는 토큰으로 회원 주문으로 저장
@@ -871,7 +874,7 @@ const lookupView = (o: Record<string, any>) => ({
   amount: o.amount, subtotal: o.subtotal, shipping: o.shipping, points_used: o.points_used ?? 0,
   method: o.method, receipt_url: o.receipt_url, pay_info: o.pay_info ? { type: o.pay_info.type ?? null, virtualAccount: o.status === 'waiting' ? o.pay_info.virtualAccount ?? null : null } : null,
   ship: o.ship ? { name: o.ship.name, phone: o.ship.phone, zip: o.ship.zip, addr: o.ship.addr, addr2: o.ship.addr2, memo: o.ship.memo } : null,
-  courier: o.courier, tracking_no: o.tracking_no, confirmed_at: o.confirmed_at,
+  courier: o.courier, tracking_no: o.tracking_no, confirmed_at: o.confirmed_at, tracking: o.tracking ?? null,
   delivery: o.delivery ?? 'ship', preorder: !!o.preorder, ship_from: o.ship_from ?? null,
   cancel_requested_at: o.cancel_requested_at, cancel_rejected_at: o.cancel_rejected_at, canceled_at: o.canceled_at,
   vbank_paid: o.status === 'paid' && !!o.pay_info?.virtualAccount,
@@ -1045,7 +1048,7 @@ const handleShip = async (req: Request, b: Record<string, unknown>) => {
   if (!ORDER_RE.test(orderId)) return json(req, 400, { error: 'invalid' });
   const bad: string[] = [];
   if (!COURIERS[courier]) bad.push('courier');
-  if (no ? !TRACK_RE.test(no) : courier !== 'direct') bad.push('trackingNo');   // 직접 배송만 송장 없이
+  if (no && !TRACK_RE.test(no)) bad.push('trackingNo');   // 송장번호는 나중에 넣어도 됨 (사장님 지시 2026-12-17 · 배송 중으로 먼저 바꾸고 송장은 뒤에)
   if (bad.length) return json(req, 400, { error: 'invalid', fields: bad });
   const uid = await userIdOf(req);
   if (!uid || !(await isAdmin(uid))) return json(req, 403, { error: 'forbidden' });
@@ -1078,9 +1081,161 @@ const handleShip = async (req: Request, b: Record<string, unknown>) => {
   const cur = rows[0];
   const changed = o.courier !== courier || (o.tracking_no ?? '') !== no;
   const sentBefore = !!o.mail_log?.shipped;   // '발송 전으로 되돌리기' 뒤 다시 발송: 송장이 바뀌었을 때만 다시 알림
-  const mail = !edit && !sentBefore ? await mailCustomer(cur, 'shipped')
-    : changed && (b.notify === true || !edit) ? await mailCustomer(cur, 'shipped', { force: true, edit: true }) : 'none';
-  return json(req, 200, { ok: true, status: cur.status, courier: cur.courier, trackingNo: cur.tracking_no, mail });
+  const ready = !!no || courier === 'direct';   // 송장번호가 없으면 고객 메일은 송장을 넣을 때 (직접 배송은 송장 없이 알림)
+  const firstNo = !o.tracking_no && !!no;      // 송장번호를 처음 넣음 → 송장 변경 안내가 아니라 발송 안내
+  const mail = !ready || (edit && b.notify !== true) ? 'none'
+    : !sentBefore ? await mailCustomer(cur, 'shipped')
+    : firstNo ? await mailCustomer(cur, 'shipped', { force: true })
+    : changed ? await mailCustomer(cur, 'shipped', { force: true, edit: true }) : 'none';
+  let tracking = cur.tracking ?? null;
+  if (no && changed && CARRIER_ID[courier]) {   // 송장을 넣거나 바꾸면 바로 한 번 읽고 상태 변화 알림(웹훅)을 걸어 둠
+    await trackHook(cur);
+    tracking = (await refreshTracking(cur, true)).tracking;
+  } else if (changed && !no) {
+    await patchOrder(cur.id, { tracking: null });
+    tracking = null;
+  }
+  return json(req, 200, { ok: true, status: cur.status, courier: cur.courier, trackingNo: cur.tracking_no, mail, tracking });
+};
+
+
+/* ---------- 배송 추적 (사장님 지시 2026-12-17 · 네이버 주문처럼 사이트 안에서 배송 단계) ----------
+   딜리버리트래커 Tracking API (https://tracker.delivery/docs/tracking-api · 운영 Joywide) — 비밀값 TRACKER_CLIENT_ID · TRACKER_CLIENT_SECRET
+   (콘솔 https://console.tracker.delivery › 프로젝트 › Credentials). 없으면 꺼짐 = 택배사 배송 조회 링크만
+   무료 플랜 키는 21일마다 콘솔에서 새로 발급해야 함 → 만료되면 tracking.error = 'auth' (관리자 주문 관리에 알림 · 고객 화면은 링크만)
+   ▸ 송장을 넣으면 Query.track 으로 한 번 읽고 registerTrackWebhook (48시간) — 상태가 바뀌면 딜리버리트래커가 ?hook=track 으로 알려 줌
+     → 콜백 내용(택배사 · 송장번호)은 주문을 찾는 데만 쓰고 Query.track 으로 다시 읽음 (누구나 부를 수 있는 주소라 믿지 않음)
+   ▸ 매일 pg_cron 'track-daily' (supabase/web41) → action=track_cron: 배송 중 주문의 웹훅을 다시 48시간으로 늘리고, 6시간 넘게 안 읽은 것은 다시 읽음
+   ▸ 마지막 상태가 DELIVERED 면 배송 중 → 배송 완료 (네이버처럼 자동 · 회원 적립금은 DB 트리거)
+   저장: shop_orders.tracking = { state, events: [{ time, code, status, desc, where }], checkedAt, error? } (최근 30개 · 오래된 것부터) */
+const TRACKER_ID = Deno.env.get('TRACKER_CLIENT_ID') ?? '';
+const TRACKER_SECRET = Deno.env.get('TRACKER_CLIENT_SECRET') ?? '';
+const TRACKER_URL = 'https://apis.tracker.delivery/graphql';
+/* 사이트 택배사 코드 → 딜리버리트래커 carrierId (github.com/shlee322/delivery-tracker packages/core/src/carriers) */
+const CARRIER_ID: Record<string, string> = { cj: 'kr.cjlogistics', epost: 'kr.epost', hanjin: 'kr.hanjin', lotte: 'kr.lotte', logen: 'kr.logen', kdexp: 'kr.kdexp' };
+const TRACK_FRESH_MS = 20 * 60e3;     // 고객이 화면을 열 때: 20분 안에 읽었으면 그대로
+const TRACK_CRON_MS = 6 * 3600e3;     // 매일 점검: 6시간 넘게 안 읽은 것만
+const TRACK_KEEP_DAYS = 30;           // 발송 뒤 30일까지만 추적
+const TRACK_Q = `query Track($carrierId: ID!, $trackingNumber: String!) {
+  track(carrierId: $carrierId, trackingNumber: $trackingNumber) {
+    lastEvent { time status { code name } description location { name } }
+    events(last: 30) { edges { node { time status { code name } description location { name } } } }
+  }
+}`;
+const HOOK_Q = `mutation RegisterTrackWebhook($input: RegisterTrackWebhookInput!) { registerTrackWebhook(input: $input) }`;
+const trackerCall = async (query: string, variables: Record<string, unknown>) => {
+  if (!TRACKER_ID || !TRACKER_SECRET) return { error: 'setup' } as Record<string, any>;
+  try {
+    const r = await fetch(TRACKER_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept-Language': 'ko', Authorization: `TRACKQL-API-KEY ${TRACKER_ID}:${TRACKER_SECRET}` },
+      body: JSON.stringify({ query, variables }), signal: AbortSignal.timeout(15000),
+    });
+    const d = await r.json().catch(() => ({}));
+    const err = Array.isArray(d.errors) ? d.errors[0] : null;   // 에러는 HTTP 코드가 아니라 errors 로 옴 (docs/error-handling)
+    if (err) {
+      const code = String(err.extensions?.code ?? 'ERROR');
+      return { error: code === 'UNAUTHENTICATED' || code === 'FORBIDDEN' ? 'auth' : code === 'NOT_FOUND' ? 'not_found' : code === 'BAD_REQUEST' ? 'bad_number' : 'server', message: String(err.message ?? '').slice(0, 200) };
+    }
+    if (!r.ok) return { error: 'server', message: `HTTP ${r.status}` };
+    return { data: d.data ?? {} };
+  } catch (e) {
+    return { error: 'network', message: String(e).slice(0, 200) };
+  }
+};
+const trackOn = (o: Record<string, any>) => !!(TRACKER_ID && TRACKER_SECRET && o?.tracking_no && CARRIER_ID[o.courier as string]
+  && o.delivery !== 'pickup' && ['shipped', 'delivered'].includes(o.status));
+const evOf = (n: any) => ({
+  time: n?.time ?? null, code: String(n?.status?.code ?? 'UNKNOWN'), status: text(n?.status?.name, 60) || null,
+  desc: text(n?.description, 200) || null, where: text(n?.location?.name, 80) || null,
+});
+/* 한 주문의 배송 상태를 다시 읽어 저장 (force 가 아니면 TRACK_FRESH_MS 안에 읽었으면 그대로) · 배달 완료면 배송 완료로 */
+const refreshTracking = async (o: Record<string, any>, force = false, freshMs = TRACK_FRESH_MS) => {
+  if (!trackOn(o)) return { tracking: o?.tracking ?? null, status: o?.status };
+  const prev = o.tracking ?? null;
+  if (!force && prev?.checkedAt && Date.now() - Date.parse(prev.checkedAt) < freshMs) return { tracking: prev, status: o.status };
+  const now = new Date().toISOString();
+  const r = await trackerCall(TRACK_Q, { carrierId: CARRIER_ID[o.courier], trackingNumber: o.tracking_no });
+  let tracking: Record<string, any>;
+  if (r.error) {   // 읽지 못하면 예전 단계는 두고 이유만 (not_found = 택배사에 아직 접수 전 · auth = 키 만료)
+    tracking = { ...(prev ?? { state: null, events: [] }), checkedAt: now, error: r.error };
+    if (r.error !== 'not_found') console.error('track', o.id, r.error, r.message ?? '');
+  } else {
+    const t = r.data.track ?? {};
+    const events = (t.events?.edges ?? []).map((e: any) => evOf(e?.node)).filter((e: any) => e.time || e.desc)
+      .sort((a: any, b: any) => String(a.time ?? '').localeCompare(String(b.time ?? '')));
+    const state = t.lastEvent?.status?.code ?? (events.length ? events[events.length - 1].code : null);
+    tracking = { state, events: events.slice(-30), checkedAt: now };
+  }
+  const data: Record<string, unknown> = { tracking };
+  let status = o.status;
+  if (tracking.state === 'DELIVERED' && o.status === 'shipped') { data.status = 'delivered'; status = 'delivered'; }
+  const q = data.status ? `&status=eq.shipped` : '';
+  const pr = await api(`/rest/v1/shop_orders?id=eq.${encodeURIComponent(o.id)}${q}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify({ ...data, updated_at: now }),
+  });
+  if (!pr.ok) console.error('track save', o.id, pr.status, (await pr.text()).slice(0, 200));
+  return { tracking, status };
+};
+/* 상태가 바뀌면 알려 달라고 등록 (48시간 · 매일 다시 등록해 늘림 · 끝난 주문은 그대로 두면 48시간 뒤 저절로 풀림) */
+const trackHook = async (o: Record<string, any>) => {
+  if (!trackOn(o) || o.status !== 'shipped') return;
+  const r = await trackerCall(HOOK_Q, { input: {
+    carrierId: CARRIER_ID[o.courier], trackingNumber: o.tracking_no,
+    callbackUrl: `${URL_BASE}/functions/v1/shop-payment?hook=track`,
+    expirationTime: new Date(Date.now() + 48 * 3600e3).toISOString(),
+  } });
+  if (r.error) console.error('track hook', o.id, r.error, r.message ?? '');
+};
+const SHIPPED_SEL = 'id,status,courier,tracking_no,delivery,tracking,shipped_at';
+/* ?hook=track — 딜리버리트래커 콜백 { carrierId, trackingNumber } → 그 송장의 배송 중 주문을 다시 읽음 (1초 안에 답하라고 해서 202 먼저) */
+const handleTrackHook = async (req: Request) => {
+  let b: Record<string, unknown> = {};
+  try { b = await req.json(); } catch { /* 빈 몸 */ }
+  const no = String(b.trackingNumber ?? '').replace(/\s+/g, '');
+  const courier = Object.keys(CARRIER_ID).find((k) => CARRIER_ID[k] === String(b.carrierId ?? ''));
+  if (!courier || !TRACK_RE.test(no)) return new Response('ignored', { status: 202 });
+  const work = (async () => {
+    const r = await api(`/rest/v1/shop_orders?select=${SHIPPED_SEL}&courier=eq.${courier}&tracking_no=eq.${encodeURIComponent(no)}&status=eq.shipped&limit=5`);
+    const rows = r.ok ? await r.json() : [];
+    for (const o of rows) await refreshTracking(o, false, 2 * 60e3);   // 같은 콜백이 몰려와도 2분에 한 번만 읽음
+  })().catch((e) => console.error('track hook work', e));
+  // deno-lint-ignore no-explicit-any
+  const rt = (globalThis as any).EdgeRuntime;
+  if (rt?.waitUntil) rt.waitUntil(work); else await work;
+  return new Response('accepted', { status: 202 });
+};
+/* action=track_cron — 매일 (pg_cron): 배송 중 주문 웹훅 연장 + 오래 안 읽은 것 다시 읽기. 누가 불러도 하는 일은 같아 열어 둠 */
+const handleTrackCron = async (req: Request) => {
+  if (!TRACKER_ID || !TRACKER_SECRET) return json(req, 200, { ok: true, off: true });
+  const since = new Date(Date.now() - TRACK_KEEP_DAYS * 864e5).toISOString();
+  const r = await api(`/rest/v1/shop_orders?select=${SHIPPED_SEL}&status=eq.shipped&tracking_no=not.is.null&shipped_at=gte.${encodeURIComponent(since)}&order=shipped_at.asc&limit=200`);
+  const rows = r.ok ? await r.json() : [];
+  let read = 0, delivered = 0;
+  for (const o of rows) {
+    if (!trackOn(o)) continue;
+    const x = await refreshTracking(o, false, TRACK_CRON_MS);
+    if (x.tracking?.checkedAt && x.tracking !== o.tracking) read++;
+    if (x.status === 'delivered') { delivered++; continue; }
+    await trackHook(o);
+  }
+  return json(req, 200, { ok: true, orders: rows.length, read, delivered });
+};
+/* action=track — 화면에서 배송 단계 보기: 관리자 · 주문한 회원(로그인) · 비회원(주문번호 + 이메일 또는 휴대폰) */
+const handleTrack = async (req: Request, b: Record<string, unknown>) => {
+  const orderId = normOrderId(b.orderId);
+  if (!ORDER_RE.test(orderId)) return json(req, 400, { error: 'invalid' });
+  const o = await getOrder(orderId);
+  if (!o || !['shipped', 'delivered'].includes(o.status)) return json(req, 404, { error: 'not_found' });
+  const contact = text(b.contact ?? '', 120);
+  const uid = await userIdOf(req);
+  const owner = !!uid && uid === o.user_id;
+  const admin = !!uid && (b.force === true || !owner) && await isAdmin(uid);
+  if (!((contact && contactMatches(o, contact)) || owner || admin)) return json(req, 404, { error: 'not_found' });
+  if (!trackOn(o)) return json(req, 200, { ok: true, on: false, tracking: o.tracking ?? null, status: o.status });
+  const x = await refreshTracking(o, b.force === true && admin);   // 관리자 '지금 다시 조회'만 바로 읽음
+  return json(req, 200, { ok: true, on: true, tracking: x.tracking, status: x.status });
 };
 
 /* ---------- 재입고 알림 (사장님 지시 2026-12-14 · supabase/web36_restock.sql) ----------
@@ -1266,6 +1421,10 @@ const handleRestockSend = async (req: Request, b: Record<string, unknown>) => {
 Deno.serve(async (req) => {
   const url = new URL(req.url);
   const hook = url.searchParams.get('hook');
+  if (hook === 'track') {   // 딜리버리트래커 웹훅 (배송 상태 변화)
+    if (req.method !== 'POST') return new Response('ok');
+    try { return await handleTrackHook(req); } catch (e) { console.error('track hook', e); return new Response('accepted', { status: 202 }); }
+  }
   if (hook === 'next' || hook === 'noti') {   // 이니시스가 부르는 주소 (form POST)
     if (req.method !== 'POST') return new Response('ok');
     try { return hook === 'next' ? await handleNext(req) : await handleNoti(req); } catch (e) {
@@ -1285,6 +1444,8 @@ Deno.serve(async (req) => {
     if (b.action === 'cancel_accept') return await handleCancelAccept(req, b);
     if (b.action === 'admin_cancel') return await handleAdminCancel(req, b);
     if (b.action === 'ship') return await handleShip(req, b);
+    if (b.action === 'track') return await handleTrack(req, b);
+    if (b.action === 'track_cron') return await handleTrackCron(req);
     if (b.action === 'restock_sub') return await handleRestockSub(req, b);
     if (b.action === 'restock_state') return await handleRestockState(req, b);
     if (b.action === 'restock_unsub') return await handleRestockUnsub(req, b);

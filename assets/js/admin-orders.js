@@ -101,12 +101,14 @@
     ['paid', '결제 완료', (o) => o.status === 'paid' && !o.cancel_requested_at],
     ['cancelreq', '취소 요청', (o) => o.status === 'paid' && !!o.cancel_requested_at],
     ['shipped', '배송 중', (o) => o.status === 'shipped'],
+    ['notrack', '송장 미입력', (o) => noTrackNo(o)],   // 배송 중으로 먼저 바꾸고 송장번호를 아직 안 넣은 주문 (사장님 지시 2026-12-17)
     ['delivered', '배송 완료', (o) => o.status === 'delivered'],
     ['canceled', '취소', (o) => o.status === 'canceled'],
     ['preorder', '프리오더', (o) => !!o.preorder && ['waiting', 'paid', 'shipped'].includes(o.status)],   // 진행 중인 프리오더 (supabase/web35)
     ['pickup', '방문 수령', (o) => o.delivery === 'pickup' && ['waiting', 'paid'].includes(o.status)],     // 아직 안 받아 간 방문 수령
   ];
   const visible = () => (orders || []).filter((o) => withTest || !o.test);
+  function noTrackNo(o) { return o.status === 'shipped' && !o.tracking_no && o.courier !== 'direct' && o.delivery !== 'pickup'; }
   const matches = (o, q) => {
     if (!q) return true;
     const b = o.buyer || {};
@@ -125,7 +127,7 @@
     const list = visible();
     el.innerHTML = FILTERS.map(([k, label, f]) => {
       const n = list.filter(f).length;
-      return `<button class="ado-chip${k === filter ? ' is-active' : ''}${k === 'cancelreq' && n ? ' is-alert' : ''}" type="button" data-ado-filter-k="${k}" aria-pressed="${k === filter}">${esc(label)} <b>${num(n)}</b></button>`;
+      return `<button class="ado-chip${k === filter ? ' is-active' : ''}${(k === 'cancelreq' || k === 'notrack') && n ? ' is-alert' : ''}" type="button" data-ado-filter-k="${k}" aria-pressed="${k === filter}">${esc(label)} <b>${num(n)}</b></button>`;
     }).join('');
   };
 
@@ -133,7 +135,8 @@
      취소 (네이버 주문처럼 · supabase/web22): '결제 확인'(발주 확인)을 누르기 전에는 고객이 마이페이지에서 바로 취소할 수 있고,
      누른 뒤에는 고객이 '취소 요청'만 보냄 → 여기서 수락(결제 서버가 이니시스 결제 취소 · 재고 되돌림) 또는 거부(그대로 발송)
      취소 요청이 걸린 주문은 발송 처리하지 않음 (수락 · 거부 먼저) · 배송 중 · 배송 완료는 취소할 수 없음
-     발송 처리 (supabase/web23): 택배사 · 송장번호를 넣으면 결제 서버(action=ship)가 배송 중으로 바꾸고 고객에게 발송 안내 메일
+     배송 중으로 변경 (supabase/web23): 택배사 · 송장번호 → 결제 서버(action=ship)가 배송 중으로 바꾸고 고객에게 발송 안내 메일
+     송장번호는 비워 두고 나중에 [송장 입력]으로 넣어도 됨 — 그때 발송 안내 메일 (사장님 지시 2026-12-17) · 자동 배송 추적 단계는 shop.js trackHtml (supabase/web41)
      고객 메일 기록(mail_log): 주문 완료 · 입금 안내 · 입금 확인 · 발송 안내 · 취소 안내 — 실패하면 빨간 글씨로 이유 */
   let ordersEl = null;   // shell() 이 만든 뒤 채움
   const MAIL_KIND = { paid: '주문 완료', waiting: '입금 안내', deposit: '입금 확인', shipped: '발송 안내', canceled: '취소 안내' };
@@ -145,13 +148,25 @@
     if (!sent.length && !bad.length) return '';
     return `<div><dt>고객 메일</dt><dd class="adm-card__msg">${sent.length ? esc(sent.join(' · ')) : ''}${sent.length && bad.length ? '\n' : ''}${bad.join('\n')}</dd></div>`;
   };
+  /* 배송: 택배사 · 송장번호 · 배송 조회 링크 + 자동 배송 추적 단계 (shop.js trackHtml · 결제 서버 action=track · 사장님 지시 2026-12-17) */
+  const TRK_ERR = {
+    auth: '배송 추적 키가 만료되었거나 맞지 않습니다 — 딜리버리트래커 콘솔에서 Credentials 를 새로 만들어 Supabase › Edge Functions › Secrets 의 TRACKER_CLIENT_ID · TRACKER_CLIENT_SECRET 를 바꿔 주세요 (무료 플랜은 21일마다).',
+    bad_number: '택배사가 이 송장번호를 받지 않습니다 — 택배사 · 송장번호를 확인해 주세요.',
+    network: '배송 추적 서버에 연결하지 못했습니다 (잠시 뒤 다시 조회).', server: '배송 추적 서버 오류 (잠시 뒤 다시 조회).',
+  };
   const trackingHtml = (o) => {
     if (!o.courier && !o.tracking_no) return '';
     const S = window.PM_SHOP;
     const url = S.trackUrl(o.courier, o.tracking_no);
-    return `<div><dt>배송</dt><dd>${esc(S.courierName(o.courier, 'ko') || o.courier || '')}${o.tracking_no ? ` ${esc(o.tracking_no)}` : ''}${url ? ` · <a href="${esc(url)}" target="_blank" rel="noopener">배송 조회</a>` : ''}${o.shipped_at ? ` <span class="adm-card__sub">(${esc(when(o.shipped_at))} 발송)</span>` : ''}</dd></div>`;
+    const tr = o.tracking || null;
+    const err = tr && tr.error && TRK_ERR[tr.error] ? `<span class="adm-card__warn">${esc(TRK_ERR[tr.error])}</span>` : '';
+    const can = S.trackable && S.trackable(o);
+    return `<div><dt>배송</dt><dd>${esc(S.courierName(o.courier, 'ko') || o.courier || '')}${o.tracking_no ? ` ${esc(o.tracking_no)}` : noTrackNo(o) ? ' <span class="adm-card__warn">송장번호 미입력</span>' : ''}${url ? ` · <a href="${esc(url)}" target="_blank" rel="noopener">배송 조회</a>` : ''}${o.shipped_at ? ` <span class="adm-card__sub">(${esc(when(o.shipped_at))} 발송)</span>` : ''}
+      ${can ? `${S.trackHtml(o, 'ko')}${err}<span class="adm-card__sub adm-trk">${tr && tr.checkedAt ? `${esc(when(tr.checkedAt))} 조회 · ` : ''}<button class="adm-trk__go" type="button" data-trk-refresh>배송 단계 다시 조회</button></span>` : ''}</dd></div>`;
   };
-  /* 발송 처리 · 송장 수정 칸 (카드 안에서 열림) */
+  /* 배송 중으로 변경 버튼 글씨: 송장번호를 넣었거나 직접 배송이면 고객에게 알림 · 비우면 송장은 나중에 */
+  const shipLabel = (courier, no) => (no || courier === 'direct' ? '배송 중으로 변경 · 고객에게 알림' : '배송 중으로 변경 (송장은 나중에)');
+  /* 배송 중으로 변경 · 송장 입력 · 송장 수정 칸 (카드 안에서 열림) — 송장번호는 비워 두고 나중에 넣어도 됨 (사장님 지시 2026-12-17) */
   const shipFormHtml = (o, edit) => {
     const S = window.PM_SHOP;
     let last = '';
@@ -159,10 +174,11 @@
     const cur = o.courier || (S.COURIERS[last] ? last : 'cj');
     return `<form class="adm-ship" data-ship-form data-edit="${edit ? '1' : ''}" hidden novalidate>
       <label class="adm-row__field"><span>택배사</span><span class="select"><select name="courier">${Object.entries(S.COURIERS).map(([k, c]) => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(c.ko)}</option>`).join('')}</select><svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></span></label>
-      <label class="adm-row__field"><span>송장번호</span><input name="trackingNo" value="${esc(o.tracking_no || '')}" inputmode="numeric" autocomplete="off" maxlength="40" placeholder="숫자만 (직접 배송은 비워도 됨)"></label>
-      ${edit ? '<label class="adm-ship__check"><input type="checkbox" name="notify" checked> 바뀐 송장을 고객에게 메일로 다시 알림</label>' : '<p class="adm-ship__note">저장하면 배송 중으로 바뀌고, 고객에게 택배사 · 송장번호 · 배송 조회 링크가 담긴 메일이 갑니다.</p>'}
+      <label class="adm-row__field"><span>송장번호</span><input name="trackingNo" value="${esc(o.tracking_no || '')}" inputmode="numeric" autocomplete="off" maxlength="40" placeholder="숫자만 · 나중에 넣어도 됨"></label>
+      ${edit ? `<label class="adm-ship__check"><input type="checkbox" name="notify" checked> ${o.tracking_no ? '바뀐 송장을 고객에게 메일로 다시 알림' : '고객에게 발송 안내 메일 보내기 (택배사 · 송장번호 · 배송 조회 링크)'}</label>`
+        : '<p class="adm-ship__note">송장번호를 넣으면 배송 중으로 바뀌고 고객에게 택배사 · 송장번호 · 배송 조회 링크가 담긴 메일이 갑니다. 비워 두면 배송 중으로만 바뀌고, 나중에 [송장 입력]으로 넣을 때 메일이 갑니다.</p>'}
       <p class="adm-ship__err" data-ship-err hidden></p>
-      <div class="adm-ship__btns"><button class="btn-line" type="submit">${edit ? '송장 저장' : '발송 완료 · 고객에게 알림'}</button><button class="btn-line" type="button" data-ship-close>닫기</button></div>
+      <div class="adm-ship__btns"><button class="btn-line" type="submit" data-ship-submit>${edit ? '송장 저장' : shipLabel(cur, o.tracking_no)}</button><button class="btn-line" type="button" data-ship-close>닫기</button></div>
     </form>`;
   };
   /* 관리자 주문 취소 칸 (사장님 지시 2026-12 · 결제 서버 action=admin_cancel) — 발송 전 주문만 · 사유는 고객 취소 메일에 들어감 */
@@ -201,6 +217,8 @@
           ${pick ? '<span class="adm-status adm-status--pickup">방문 수령</span>' : ''}
           ${req ? '<span class="adm-status adm-status--cancelreq">취소 요청</span>' : ''}
           ${o.status === 'paid' && o.confirmed_at && !req ? '<span class="adm-status adm-status--confirmed">결제 확인</span>' : ''}
+          ${noTrackNo(o) ? '<span class="adm-card__warn">송장 미입력</span>' : ''}
+          ${o.tracking && o.tracking.error === 'auth' && ['shipped', 'delivered'].includes(o.status) ? '<span class="adm-card__warn">배송 추적 키 확인</span>' : ''}
           ${o.mail_log && Object.keys(o.mail_log).some((k) => /_error$/.test(k)) ? '<span class="adm-card__warn">고객 메일 실패</span>' : ''}
           ${o.test ? '<span class="adm-status adm-status--test">테스트</span>' : ''}
           ${o.email_error ? '<span class="adm-card__warn">메일 발송 실패</span>' : ''}</span></p>
@@ -226,10 +244,10 @@
         <div class="adm-card__btns">
           ${req ? `<button class="btn-line" type="button" data-cancel-accept data-label="${vaPaid ? '취소 수락 (환불은 이니시스에서 직접)' : '취소 수락 (전액 환불)'}">${vaPaid ? '취소 수락 (환불은 이니시스에서 직접)' : '취소 수락 (전액 환불)'}</button><button class="btn-line" type="button" data-cancel-reject data-label="취소 거부 (그대로 발송)">취소 거부 (그대로 발송)</button>` : ''}
           ${o.status === 'paid' && !req && !o.confirmed_at ? '<button class="btn-line" type="button" data-confirm="1">결제 확인 (발주 확인)</button>' : ''}
-          ${o.status === 'paid' && !req && !pick ? '<button class="btn-line" type="button" data-ship-open>발송 처리 (송장번호 입력)</button>' : ''}
+          ${o.status === 'paid' && !req && !pick ? '<button class="btn-line" type="button" data-ship-open>배송 중으로 변경</button>' : ''}
           ${o.status === 'paid' && !req && pick ? '<button class="btn-line" type="button" data-ship="delivered">수령 완료로 표시</button>' : ''}
           ${o.status === 'paid' && !req && o.confirmed_at ? '<button class="btn-line" type="button" data-confirm="0">결제 확인 되돌리기</button>' : ''}
-          ${o.status === 'shipped' ? '<button class="btn-line" type="button" data-ship="delivered">배송 완료로 표시</button><button class="btn-line" type="button" data-ship-open>송장 수정</button><button class="btn-line" type="button" data-ship="paid">발송 전으로 되돌리기</button>' : ''}
+          ${o.status === 'shipped' ? `${noTrackNo(o) ? '<button class="btn-line" type="button" data-ship-open>송장 입력</button>' : ''}<button class="btn-line" type="button" data-ship="delivered">배송 완료로 표시</button>${noTrackNo(o) ? '' : '<button class="btn-line" type="button" data-ship-open>송장 수정</button>'}<button class="btn-line" type="button" data-ship="paid">발송 전으로 되돌리기</button>` : ''}
           ${o.status === 'delivered' && !pick ? '<button class="btn-line" type="button" data-ship-open>송장 수정</button><button class="btn-line" type="button" data-ship="shipped">배송 중으로 되돌리기</button>' : ''}
           ${o.status === 'delivered' && pick ? '<button class="btn-line" type="button" data-ship="paid">수령 전으로 되돌리기</button>' : ''}
           ${(o.status === 'waiting' || o.status === 'paid') && !req ? '<button class="btn-line adm-cx__open" type="button" data-admcx-open>주문 취소</button>' : ''}
@@ -258,6 +276,19 @@
       f.hidden = !!closeShip;
       li.querySelector('.adm-card__btns').hidden = !f.hidden;
       if (!f.hidden) f.elements.trackingNo.focus();
+      return;
+    }
+    if (li && e.target.closest('[data-trk-refresh]')) {   // 배송 단계 다시 조회 (관리자는 20분 안이어도 바로 읽음)
+      const b = e.target.closest('[data-trk-refresh]');
+      const o = (orders || []).find((x) => x.id === li.dataset.id);
+      if (!o) return;
+      b.disabled = true;
+      b.textContent = '조회 중…';
+      const x = await window.PM_SHOP.trackFetch(o, { token: await A.accessToken(), force: true });
+      if (!x) { b.disabled = false; b.textContent = '배송 단계 다시 조회'; PM.toast('배송 추적이 꺼져 있거나 조회하지 못했습니다. (딜리버리트래커 키 · 택배사를 확인)'); return; }
+      o.tracking = x.tracking;
+      if (x.status !== o.status) { loadOrders(); return; }
+      renderOrders();
       return;
     }
     if (li && (e.target.closest('[data-admcx-open]') || e.target.closest('[data-admcx-close]'))) {
@@ -341,6 +372,14 @@
     PM.toast(r.data.manualRefund ? '주문을 취소했습니다. 환불은 이니시스 가맹점관리자에서 해 주세요.' : '주문을 취소했습니다. 고객에게 취소 메일이 갑니다.');
     loadOrders();
   });
+  const shipLabelSync = (e) => {   // 배송 중으로 변경 칸: 송장번호를 넣으면 '· 고객에게 알림', 비우면 '(송장은 나중에)'
+    const f = e.target.closest('[data-ship-form]');
+    if (!f || f.dataset.edit) return;
+    const b = f.querySelector('[data-ship-submit]');
+    if (b) b.textContent = shipLabel(f.elements.courier.value, f.elements.trackingNo.value.trim());
+  };
+  body.addEventListener('input', shipLabelSync);
+  body.addEventListener('change', shipLabelSync);
   body.addEventListener('submit', async (e) => {
     const f = e.target.closest('[data-ship-form]');
     if (!f) return;
@@ -350,8 +389,7 @@
     const showErr = (t) => { errEl.textContent = t; errEl.hidden = !t; };
     const courier = f.elements.courier.value;
     const trackingNo = f.elements.trackingNo.value.replace(/\s+/g, '');
-    if (courier !== 'direct' && !/^[A-Za-z0-9-]{4,40}$/.test(trackingNo)) { showErr('송장번호를 확인해 주세요 (숫자 · 영문 · -, 4~40자).'); f.elements.trackingNo.focus(); return; }
-    if (trackingNo && !/^[A-Za-z0-9-]{4,40}$/.test(trackingNo)) { showErr('송장번호를 확인해 주세요 (숫자 · 영문 · -, 4~40자).'); return; }
+    if (trackingNo && !/^[A-Za-z0-9-]{4,40}$/.test(trackingNo)) { showErr('송장번호를 확인해 주세요 (숫자 · 영문 · -, 4~40자).'); f.elements.trackingNo.focus(); return; }   // 비워도 됨 (나중에 송장 입력)
     showErr('');
     const btn = f.querySelector('[type="submit"]');
     btn.disabled = true;
@@ -370,7 +408,7 @@
     }
     try { localStorage.setItem(COURIER_KEY, courier); } catch (x) { /* 없음 */ }
     const mail = { sent: '고객에게 메일을 보냈습니다.', failed: '고객 메일은 보내지 못했습니다 (카드의 고객 메일 줄을 확인).', skipped: '고객 메일은 이미 보냈습니다.', none: '' }[r.data.mail] || '';
-    PM.toast(`${f.dataset.edit ? '송장을 저장했습니다.' : '배송 중으로 바꿨습니다.'} ${mail}`.trim());
+    PM.toast(`${f.dataset.edit ? '송장을 저장했습니다.' : '배송 중으로 바꿨습니다.'} ${mail}${!trackingNo && courier !== 'direct' ? ' 송장번호는 [송장 입력]으로 넣어 주세요 — 그때 고객에게 발송 안내 메일이 갑니다.' : ''}`.trim());
     loadOrders();
   });
 
