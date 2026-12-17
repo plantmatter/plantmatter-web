@@ -193,6 +193,26 @@
         </div>
       </div>`;
   };
+  /* ---------- 원산지 지도 (사장님 지시 2026-12-17) — 이름 · 학명 · 가격 줄 오른쪽에 원산지 모양(섬 · 나라 · 지역)만 녹색으로 (위치 점 · 지명 없음)
+     상품의 origin_map = { shape: 'borneo' } (supabase/web40) · 모양은 assets/maps/<shape>.json (Natural Earth 50m 를 그린 것 · tools 는 CLAUDE.md)
+     모양을 처음 볼 때 한 번만 읽고 기억 · 못 읽으면 지도 칸을 뺌 · 세로로 긴 모양(태국 등)은 같은 높이 안에서 좁게 */
+  const MAPS = {};
+  const loadMap = (shape) => (MAPS[shape] = MAPS[shape] || fetch(`/assets/maps/${encodeURIComponent(shape)}.json?v=1`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  const mapHtml = () => (p && p.originMap ? '<figure class="pd-map" data-pd-map><span class="pd-map__box" data-pd-map-box></span></figure>' : '');
+  const fillMap = (lang) => {
+    const fig = main.querySelector('[data-pd-map]');
+    if (!fig || !p.originMap) return;
+    const id = p.id;
+    loadMap(p.originMap.shape).then((m) => {
+      if (!p || p.id !== id || !fig.isConnected) return;
+      if (!m || !m.d) { fig.closest('.pd__head').classList.remove('has-map'); fig.remove(); return; }
+      const box = fig.querySelector('[data-pd-map-box]');
+      box.style.aspectRatio = `${m.w} / ${m.h}`;
+      box.style.width = `${Math.round((100 * m.w) / Math.max(m.w, m.h))}%`;
+      const label = `${t('mapLabel')}${S.textOf(p.origin, lang) ? `: ${S.textOf(p.origin, lang)}` : ''}`;
+      box.innerHTML = `<svg viewBox="0 0 ${m.w} ${m.h}" role="img" aria-label="${esc(label)}"><path class="pd-map__land" d="${m.d}"/></svg>`;
+    });
+  };
   const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   /* 자동 넘김: 메인 화면 슬라이드처럼 3초마다 다음 사진 · 마지막 다음은 다시 첫 장 (되감지 않고 계속 앞으로)
      넘어가는 움직임도 메인과 같게 (1.1초 · 천천히 출발 → 천천히 멈춤)
@@ -370,7 +390,7 @@
   const update = (keepField) => {
     const field = main.querySelector('[data-qty-field]');
     if (field.tagName === 'INPUT') { if (!keepField) field.value = qty; } else field.textContent = qty;
-    main.querySelector('[data-total]').textContent = won(p.price * qty);
+    main.querySelector('[data-total]').textContent = S.money(p.price, null, qty);
     main.querySelector('[data-pcs]').textContent = pcs(qty);
     const down = main.querySelector('[data-step="-1"]');
     const up = main.querySelector('[data-step="1"]');
@@ -542,9 +562,11 @@
     main.innerHTML = `
       ${mediaHtml(images, name)}
       <div class="pd__info"><div class="pd__inner">
-        <h1 class="pd__name">${esc(name)}</h1>
+        <div class="pd__head${p.originMap ? ' has-map' : ''}"><div class="pd__head-text">
+        <h1 class="pd__name">${S.nameHtml(name)}</h1>
         <p class="pd__sci">${S.sciHtml(p)}</p>
-        <p class="pd__price">${esc(p.price == null ? t('priceAsk') : won(p.price))}</p>
+        <p class="pd__price">${esc(p.price == null ? t('priceAsk') : S.money(p.price, lang))}</p>
+        </div>${mapHtml()}</div>
         ${S.isPre(p) ? `<div class="pd__pre"><p class="pd__exact"><span>${esc(t(p.pre.closed ? 'preClosed' : 'preTag'))}</span>${esc(t('preShip', { date: S.dateText(p.pre.ship, lang) }))}${p.pre.until ? ` · ${esc(t('preUntil', { date: S.dateText(p.pre.until, lang, true) }))}` : ''}</p>${p.pre.closed ? '' : `<p class="pd__pre-text">${esc(t('preText'))}</p>`}</div>` : ''}
         ${p.exact ? `<p class="pd__exact"><span>${esc(t('exactShip'))}</span>${esc(t('exactShipText'))}</p>` : ''}
         ${desc ? `<p class="pd__desc">${esc(desc)}</p>` : ''}
@@ -560,7 +582,7 @@
             ${max > 1 ? `<button class="qty__btn" type="button" data-step="1" aria-label="${esc(t('qtyUp'))}">${PLUS}</button>` : ''}
           </div>
         </div>
-        <div class="pd__total"><span>${esc(t('total'))}</span><span><strong data-total>${esc(won(p.price * qty))}</strong> <small data-pcs>${esc(pcs(qty))}</small></span></div>
+        <div class="pd__total"><span>${esc(t('total'))}</span><span><strong data-total>${esc(S.money(p.price, lang, qty))}</strong> <small data-pcs>${esc(pcs(qty))}</small></span></div>
         <div class="pd__cta">
           ${window.PM_CART ? `<button class="btn-buy btn-buy--line" type="button" data-cart-add="${esc(p.id)}" data-qty="${qty}">${esc(t('addToCart'))}</button>` : ''}
           <a class="btn-buy" data-buy href="${buyHref()}">${esc(t(S.isPre(p) ? 'preBuy' : 'buyNow'))}</a>
@@ -619,6 +641,7 @@
     if (canBuy) update();
     setupGallery();
     setupRestock();
+    fillMap(PM.getLang());
     setupStackDots();
     /* 가로 사진(예: 16:9): stack 이면 제 비율로, slide 면 같은 틀 가운데에 (.pd__img.is-wide) */
     main.querySelectorAll('.pd__img img').forEach((img) => {

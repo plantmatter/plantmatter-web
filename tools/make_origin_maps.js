@@ -1,0 +1,83 @@
+// 원산지 지도 모양 만들기 — 사용법:
+//   mkdir t && cd t && npm i topojson-client@3.1.0 && curl -sO https://registry.npmjs.org/world-atlas/-/world-atlas-2.0.2.tgz && tar xzf world-atlas-2.0.2.tgz
+//   NODE_PATH=./node_modules node <저장소>/tools/make_origin_maps.js ./package <저장소>/assets/maps
+// 원산지 지도 모양 만들기 (사장님 지시 2026-12-17) — Natural Earth 50m (world-atlas) → assets/maps/<shape>.json { name, w, h, d }
+// 나라 경계선 없이 한 색으로 (같은 색 테두리를 얇게 둘러 경계 틈을 메움 · 사이트 CSS) · 가장 긴 변 = 200
+// usage: node shapes.js <world-atlas dir> <out dir>
+const fs = require('fs'); const path = require('path'); const topo = require('topojson-client');
+const [dir, out] = process.argv.slice(2);
+const countries = JSON.parse(fs.readFileSync(path.join(dir, 'countries-50m.json'), 'utf8'));
+const land = JSON.parse(fs.readFileSync(path.join(dir, 'land-50m.json'), 'utf8'));
+const byName = {};
+for (const f of topo.feature(countries, countries.objects.countries).features) byName[f.properties.name] = f;
+const polysOf = (g) => (g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []);
+const landPolys = topo.feature(land, land.objects.land).features.flatMap((f) => polysOf(f.geometry));
+
+const centroid = (ring) => { let x = 0, y = 0; for (const [a, b] of ring) { x += a; y += b; } return [x / ring.length, y / ring.length]; };
+// 반평면 자르기 (Sutherland–Hodgman · 위도 기준): keep(lat) 이 참인 쪽만
+const clipRing = (ring, limit, below) => {
+  const inside = ([, lat]) => (below ? lat <= limit : lat >= limit);
+  const cross = (a, b) => { const t = (limit - a[1]) / (b[1] - a[1]); return [a[0] + t * (b[0] - a[0]), limit]; };
+  const outR = [];
+  for (let i = 0; i < ring.length; i++) {
+    const cur = ring[i], prev = ring[(i + ring.length - 1) % ring.length];
+    if (inside(cur)) { if (!inside(prev)) outR.push(cross(prev, cur)); outR.push(cur); }
+    else if (inside(prev)) outR.push(cross(prev, cur));
+  }
+  return outR.length >= 3 ? outR : null;
+};
+const take = (name, o = {}) => {
+  const f = byName[name]; if (!f) throw new Error('no country ' + name);
+  let ps = polysOf(f.geometry);
+  if (o.lon) ps = ps.filter((p) => { const [x] = centroid(p[0]); return x >= o.lon[0] && x <= o.lon[1]; });
+  if (o.lat) ps = ps.filter((p) => { const [, y] = centroid(p[0]); return y >= o.lat[0] && y <= o.lat[1]; });
+  if (o.maxLat != null) ps = ps.map((p) => p.map((r) => clipRing(r, o.maxLat, true)).filter(Boolean)).filter((p) => p.length);
+  return ps;
+};
+const SEA = ['Myanmar', 'Thailand', 'Laos', 'Cambodia', 'Vietnam', 'Malaysia', 'Singapore', 'Brunei', 'Indonesia', 'Philippines', 'Timor-Leste'];
+const SHAPES = {
+  borneo: () => landPolys.filter((p) => { const [x, y] = centroid(p[0]); return x > 108 && x < 120 && y > -5 && y < 8; }).sort((a, b) => area(b[0]) - area(a[0])).slice(0, 1),
+  'malay-peninsula': () => take('Malaysia', { lon: [99, 105] }),
+  malaysia: () => take('Malaysia'),
+  thailand: () => take('Thailand'),
+  ecuador: () => take('Ecuador', { lon: [-82, -74] }),
+  madagascar: () => take('Madagascar'),
+  'gabon-eq-guinea': () => [...take('Gabon'), ...take('Eq. Guinea')],
+  'se-asia': () => SEA.flatMap((n) => take(n)),
+  'se-asia-taiwan': () => [...SEA, 'Taiwan'].flatMap((n) => take(n)),
+  'se-asia-pacific': () => [...SEA, 'Papua New Guinea', 'Solomon Is.', 'Vanuatu'].flatMap((n) => take(n)),
+  's-se-asia': () => [...['India', 'Sri Lanka', 'Bangladesh', 'Bhutan', 'Nepal'], ...SEA].flatMap((n) => take(n)).concat(take('China', { maxLat: 26.5, lon: [97, 123] })),
+  'latin-america': () => [
+    ...take('Mexico', { maxLat: 21.5 }),
+    ...['Guatemala', 'Belize', 'Honduras', 'El Salvador', 'Nicaragua', 'Costa Rica', 'Panama', 'Colombia', 'Venezuela', 'Guyana', 'Suriname', 'Peru', 'Brazil', 'Bolivia', 'Paraguay', 'Argentina', 'Uruguay'].flatMap((n) => take(n)),
+    ...take('France', { lon: [-55, -51], lat: [2, 6] }),
+    ...take('Ecuador', { lon: [-82, -74] }),
+    ...take('Chile', { lon: [-80, -60] }),
+  ],
+};
+function area(ring) { return Math.abs(ring.reduce((s, [x1, y1], i) => { const [x2, y2] = ring[(i + 1) % ring.length]; return s + x1 * y2 - x2 * y1; }, 0) / 2); }
+
+fs.mkdirSync(out, { recursive: true });
+for (const [name, fn] of Object.entries(SHAPES)) {
+  const polys = fn();
+  let b = [1e9, 1e9, -1e9, -1e9];
+  for (const p of polys) for (const [x, y] of p[0]) { b = [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)]; }
+  const k = Math.cos(((b[1] + b[3]) / 2) * Math.PI / 180);
+  const spanX = (b[2] - b[0]) * k, spanY = b[3] - b[1];
+  const sc = 200 / Math.max(spanX, spanY);
+  const W = Math.round(spanX * sc * 10) / 10, H = Math.round(spanY * sc * 10) / 10;
+  const P = ([lon, lat]) => [(lon - b[0]) * k * sc, (b[3] - lat) * sc];
+  let d = ''; let kept = 0, dropped = 0;
+  for (const poly of polys) {
+    const px = poly[0].map(P);
+    if (area(px) < 1.2) { dropped++; continue; }   // 너무 작은 섬은 뺌 (보이지 않음)
+    kept++;
+    for (const ring of poly) {
+      let last = null; const pts = [];
+      for (const c of ring) { const [x, y] = P(c); const q = [Math.round(x * 10) / 10, Math.round(y * 10) / 10]; if (!last || Math.hypot(q[0] - last[0], q[1] - last[1]) >= 0.7) { pts.push(q); last = q; } }
+      if (pts.length >= 3) d += 'M' + pts.map((q) => q.join(' ')).join('L') + 'Z';
+    }
+  }
+  fs.writeFileSync(path.join(out, name + '.json'), JSON.stringify({ name, w: W, h: H, d }));
+  console.log(name.padEnd(16), 'w', W, 'h', H, 'polys kept', kept, 'dropped', dropped, 'bytes', d.length);
+}

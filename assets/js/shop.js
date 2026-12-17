@@ -44,6 +44,30 @@
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const won = (n) => `₩ ${Number(n).toLocaleString('ko-KR')}`;
+  /* 영어 · 일본어 화면 금액 = 환율로 바꾼 금액 (사장님 지시 2026-12-17 · supabase/web39 fx_rates · 하루 한 번 자동 갱신)
+     영어 = 달러(1달러 단위 올림) · 일본어 = 엔(100엔 단위 올림 · 예: 3,323엔 → 3,400엔) · 한국어 = 원화 그대로
+     값마다(한 개 가격 · 배송비) 올림한 뒤 수량을 곱하고 더함 → 화면 합계가 줄 합과 맞음 · 환율이 없으면 원화
+     실제 결제는 원화 (결제 화면에 원화 결제 금액 + i18n fxNote) · 환율은 products.js 가 읽어 window.PM_FX */
+  const FX_CUR = { en: 'USD', ja: 'JPY' };
+  const fx = (lang) => {
+    const cur = FX_CUR[lang || (window.PM && PM.getLang && PM.getLang()) || 'ko'];
+    const r = cur && window.PM_FX ? Number(window.PM_FX[cur]) : 0;
+    if (!r) return null;
+    const step = cur === 'JPY' ? 100 : 1;
+    return {
+      cur,
+      unit: (krw) => (Number(krw) > 0 ? Math.ceil((Number(krw) * r) / step - 1e-9) * step : 0),   // 1원 단위 오차로 한 칸 더 올라가지 않게 (-1e-9)
+      fmt: (n) => (cur === 'JPY' ? `¥ ${Number(n).toLocaleString('ja-JP')}` : `US$ ${Number(n).toLocaleString('en-US')}`),
+    };
+  };
+  /* 화면 금액: money(한 개 가격, lang, 수량) — 영어 · 일본어는 환산(올림) · 한국어 · 환율 없음은 원화 */
+  const money = (krw, lang, qty = 1) => { const F = fx(lang); return F ? F.fmt(F.unit(krw) * qty) : won(Number(krw) * qty); };
+  /* 합계: moneySum([[가격, 수량], …], lang) — 줄마다 올림한 금액을 더함 */
+  const moneySum = (parts, lang) => {
+    const F = fx(lang);
+    if (!F) return won(parts.reduce((s, [k, q = 1]) => s + Number(k) * q, 0));
+    return F.fmt(parts.reduce((s, [k, q = 1]) => s + F.unit(k) * q, 0));
+  };
   const find = (id) => (window.PM_PRODUCTS || []).find((p) => p.id === id) || null;
   /* 이름이 'sp.' 로 끝나고(뒤에 #1 같은 번호만 있어도) 유통명이 없으면 산지(원산지 영어)를 괄호로 — 한국어 · 일본어 이름에도 영어로
      (사장님 지시 2026-12-12 · 예: 파이퍼 sp. (from Malaysia)) · 관리자 저장 때도 같은 규칙으로 이름에 붙여 둠 (주문 이름 · 메일) */
@@ -112,13 +136,13 @@
   /* 장바구니 · 주문/결제의 배송비 줄: 배송비 [5만원 이상 구매 시 무료]   ₩ 4,500 (무료면 ₩ 0)
      사장님 지시 2026-12: 배송비는 장바구니 · 결제에서만 보임 (제품 상세에는 없음) */
   const shipRowHtml = (shipping, t, pickup) => {
-    if (pickup) return `<div class="ship-row"><dt>${esc(t('shipFee'))} <span class="ship-badge">${esc(t('viaPickup'))}</span></dt><dd>${esc(won(0))}</dd></div>`;
+    if (pickup) return `<div class="ship-row"><dt>${esc(t('shipFee'))} <span class="ship-badge">${esc(t('viaPickup'))}</span></dt><dd>${esc(money(0))}</dd></div>`;
     if (!(config.shippingFee > 0)) return '';
     const over = config.freeShippingOver;
     const lang = (window.PM && PM.getLang && PM.getLang()) || 'ko';
-    const amount = over != null && lang === 'ko' && over % 10000 === 0 ? `${over / 10000}만원` : won(over);
+    const amount = over != null && lang === 'ko' && over % 10000 === 0 ? `${over / 10000}만원` : money(over, lang);
     const badge = over != null ? ` <span class="ship-badge">${esc(t('freeOver', { amount }))}</span>` : '';
-    return `<div class="ship-row"><dt>${esc(t('shipFee'))}${badge}</dt><dd>${esc(won(shipping))}</dd></div>`;
+    return `<div class="ship-row"><dt>${esc(t('shipFee'))}${badge}</dt><dd>${esc(money(shipping, lang))}</dd></div>`;
   };
   /* 이름 아래 둘째 줄: 식물은 학명(앞부분 이탤릭), 협업 제품은 sub (예: BOWL LONG - 4)
      계통 코드(예: LA0515-05)는 여기 붙이지 않고 식물 상세 › 개체 정보를 펼쳤을 때만 보임 (codeHtml) */
@@ -179,6 +203,11 @@
     return `<i>${esc(italic)}</i>${rest ? ' ' + esc(rest) : ''}`;
   };
   const codeHtml = (p) => (p && p.code ? `<span class="sci-code">${esc(p.code)}</span>` : '');
+  /* 이름 끝의 '(from 산지)' 는 다음 줄로 (사장님 지시 2026-12-17) — 화면의 이름 줄만 (목록 카드 · 상품 화면 · 장바구니 · 결제) · 아래 학명 줄은 한 줄 그대로 ("밑에 영어는 줄 내리지 말고")
+     글자는 그대로라 복사 · 화면 낭독은 한 줄처럼 · style.css .nm-from */
+  const FROM_RE = /\s*(\((?:from|From) [^()]*\))\s*$/;
+  const fromBreak = (html) => html.replace(FROM_RE, ' <span class="nm-from">$1</span>');
+  const nameHtml = (name) => fromBreak(esc(name));
   const sciHtml = (p) => {
     if (p.sub) return esc(p.sub);
     if (hasTaxon(p)) return taxonHtml(taxonOf(p));   // 유통명: 명명자 없이
@@ -213,9 +242,9 @@
         <span class="card__img${p.plain ? ' is-plain' : ''}"><img src="${esc(p.image)}" alt="${esc(name)}" width="750" height="1000" loading="lazy"></span>
         <span class="card__body">
           ${sold ? `<span class="card__tag card__tag--sold">${esc(soldLabel(p, t))}</span>` : isNew(p) ? `<span class="card__tag card__tag--new">${esc(t('newTag'))}</span>` : ''}
-          <span class="card__name">${esc(name)}</span>
+          <span class="card__name">${nameHtml(name)}</span>
           <span class="card__sci">${sciHtml(p)}</span>
-          <span class="card__price">${esc(p.price == null ? t('priceAsk') : won(p.price))}</span>
+          <span class="card__price">${esc(p.price == null ? t('priceAsk') : money(p.price, lang))}</span>
           ${isPre(p) && !sold ? `<span class="card__note card__note--pre">${esc(t('preCard', { date: dateText(p.pre.ship, lang, true) }))}</span>` : ''}
           ${p.exact ? `<span class="card__note">${esc(t('exactShip'))}</span>` : ''}
         </span>
@@ -238,6 +267,6 @@
   const saveOrder = (o) => { try { sessionStorage.setItem(ORDER_KEY, JSON.stringify(o)); } catch (e) {} };
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
-  window.PM_SHOP = { config, esc, won, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest,
+  window.PM_SHOP = { config, esc, nameHtml, won, fx, money, moneySum, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest,
     isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, withRegion, regionName, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
 })();

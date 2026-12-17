@@ -35,6 +35,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - **sp. 뒤에 유통명(식별명)이 없으면 원산지(영어 · `origin.en`)를 괄호 안에 'from + 영어'로 자동 표기** (사장님 지시 2026-12-12) — 예: Piper sp. (from Malaysia)
   관리자 편집 창의 미리보기 · 영어 이름 · 저장되는 유통명(sci)도 같은 규칙 · 식별명을 직접 '(Malaysia)'처럼 괄호째 쓰면 따옴표 없이 그대로
   **한국어 · 일본어 이름에도 똑같이 영어로** (예: 파이퍼 sp. (from Malaysia) · パイパー sp. (from Malaysia)) — 이름이 'sp.'(또는 'sp. #1')로 끝나면 화면(shop.js `nameOf`)과 관리자 저장(`regionName`)이 자동으로 붙임
+  **화면에서는 이름 줄의 '(from …)' 를 한 덩어리로** (사장님 지시 2026-12-17) — 한 줄에 다 들어가면 그대로(파이퍼 sp. (from Malaysia)), 넘치면 중간에서 끊지 않고 통째로 다음 줄(디아스테마 …) · 목록 카드 · 상품 화면 · 장바구니 · 결제 화면 (shop.js `nameHtml` · style.css `.nm-from` inline-block) · 아래 학명(영어) 줄은 그대로 · 저장된 이름 글자는 그대로
 
 ## 상품 정보 글 표기 (사장님 지시 2026-12-14)
 
@@ -53,6 +54,26 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - 모바일: 옆으로 넘김 (`'slide'`, 3초 자동 · 점은 사진 바로 아래) — 2번째부터 기본 회색 톤, 주소 끝 `#white` = 흰 배경 그대로, `#grad` = 흰 배경 + 아래 그라데이션.
 - 그래서 사진 파일에는 그라데이션을 넣지 않는다 (흰 배경 파일 + 화면이 톤/그라데이션을 입힘).
 - 사진 파일을 바꾸면 주소의 `?v=` 숫자를 올리고, 파일을 먼저 배포한 뒤 Supabase `shop_products.image / images` 를 바꾼다.
+
+## 영어 · 일본어 화면 금액 = 환율로 바꾼 금액 (사장님 지시 2026-12-17)
+
+- **영어 화면 = 달러 `US$ 60` (1달러 단위 올림) · 일본어 화면 = 엔 `¥ 9,600` (100엔 단위 올림 · 예: 3,323엔 → 3,400엔)** — 원화 대신 이 금액만 보임 · 한국어 화면은 원화 그대로
+  값마다(한 개 가격 · 배송비 · 무료 배송 기준) 올림한 뒤 수량을 곱하고 더함 → 줄 합과 합계가 맞음 · shop.js `fx` · `money` · `moneySum` (환율이 없으면 원화)
+  나오는 곳: 목록 카드 · 상품 화면 가격 · 총 금액 · 장바구니 · 결제 화면(상품 · 소계 · 배송비 · 합계)
+- **실제 결제는 원화(KRW) 그대로** — 결제 화면 합계 아래 '결제 금액 (원화) ₩ …' 줄(i18n `fxCharge`) + 안내(`fxNote`) · 결제 버튼도 원화 금액 · 적립금은 원화 기준(결제 화면에서는 내림 환산)
+  주문 · 영수증 · 메일 · 마이페이지 · 주문 조회는 원화만 (기록)
+  외화로 그대로 결제받으려면: 달러는 이니시스 표준결제 `currency=USD`(카드만 · 달러 결제 별도 계약) · 엔은 이니시스 '일본결제(CBT)' 별도 계약 · 연동 — 아직 안 함
+- 환율: 표 `fx_rates` (supabase/web39 · 1원 = 몇 달러 · 몇 엔 · 누구나 읽기) ← Edge Function `fx-rates` 가 공개 환율(Frankfurter = 유럽중앙은행 → 안 되면 open.er-api)에서 받아 저장
+  **매일 16:30 UTC(한국 새벽 1:30) 자동 갱신** (pg_cron `fx-rates-daily` → pg_net) · 6시간 안에 고쳤으면 그대로 · 이상한 값(정상 범위 밖)은 버림 · 사이트는 products.js 가 읽어 `window.PM_FX`
+- 국가는 접속 위치(IP)가 아니라 **사이트 언어**로 정함 (방문자 IP 를 외부에 보내지 않음 → 개인정보처리방침 변경 없음)
+
+## 원산지 지도 (사장님 지시 2026-12-17)
+
+- 상품 화면 이름 · 학명 · 가격 줄 **오른쪽에 원산지 모양(섬 · 나라 · 지역)만 녹색으로** — 위치 점 · 지명은 넣지 않음 ("두 개는 필요 없어")
+  PC 92px · 모바일 67px 칸 안에 맞춤 (처음 132 · 96px 의 70% · 사장님 지시 2026-12-17) · PC 는 이름 줄 오른쪽(끝에서 40px 안쪽) · **모바일은 가격 아래 왼쪽** (사장님 지시 2026-12-17) (세로로 긴 태국 등은 좁게) · product.js `mapHtml` · `fillMap` · style.css `.pd-map` (같은 색 얇은 테두리로 나라 경계 틈을 메움)
+- 상품마다 `shop_products.origin_map` = `{ "shape": "<모양>" }` (supabase/web40 · web40b) · 비어 있으면 지도 없음 (원산지를 모르는 sp. 등)
+- 모양 = `assets/maps/<shape>.json` (Natural Earth 50m · tools/make_origin_maps.js 로 만듦) — borneo · malay-peninsula · malaysia · thailand · ecuador · madagascar · gabon-eq-guinea · se-asia · se-asia-taiwan · se-asia-pacific · s-se-asia(인도 + 중국 남부 + 동남아) · latin-america(멕시코 남부 + 중남미)
+  새 원산지가 생기면 tools/make_origin_maps.js 의 SHAPES 에 나라 이름(Natural Earth 영어 이름)을 더해 만들고 두 저장소에 복사 → origin_map 지정
 
 ## 배송비 표시 (사장님 지시 2026-12)
 
@@ -143,9 +164,10 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
   남는 결제 금액은 0원이거나 1,000원 이상 (결제창 최소 금액 `MIN_PAY` — checkout.js · shop-payment 같게) · 0원이면 결제창 없이 바로 결제 완료(결제 수단 '적립금')
   차감은 재고를 잡을 때 DB 가 잔액을 다시 확인하고 (shop_order_reserve · kind 'use') · 실패 · 취소면 자동 반환 (shop_order_release · kind 'refund') · 테스트 결제는 차감 없이 확인만
   shop_orders.amount = 실제 결제 금액(상품 + 배송비 − 적립금) · points_used = 사용 적립금 · 배송 완료 적립은 (상품 금액 − 사용 적립금) × 1% — supabase/web30_points_use.sql · 이용약관 제16조의2 ③ ④
-- 마이페이지 › 적립금 (보유 · 적립 예정 · 내역) · 결제 화면 '적립 예정' 줄 (회원만) — account.js · checkout.js
+- 마이페이지 › 적립금 = **탬버린즈 적립금 화면 참고** (사장님 지시 2026-12-18): 적립금 현황(현재 적립금 · 사용한 적립금 · 적립 예정) · 적립금 이용 내역(오른쪽 [전체 · 적립 · 사용] · 적용일자 · 내용 · 적립금 표) · 적립금 사용기준 및 사용기한(글 · '결제 1% 기본 적립률' 줄) — 단위 P · PC 는 첫 소제목이 제목(.pts)
+  결제 화면 '적립 예정' 줄 (회원만) — account.js `loadPoints` · checkout.js
 - 수동 조정: 관리자 페이지 › POINTS — 회원 찾기(아이디 · 이메일 · 휴대폰) → 지급(+) / 차감(−) · 금액 · 사유(회원 마이페이지에 그대로 보임) · 차감은 보유액까지 — supabase/web27_points_admin.sql (`admin_points_members` · `admin_adjust_points`, 조정한 관리자 `created_by`)
-- 적립률을 바꾸면 세 곳을 같게: SQL `shop_points_rate()` · account.js `POINT_RATE` · checkout.js `POINT_RATE` · 이용약관 제16조의2 · i18n `ptsNote` / `coPoints`
+- 적립률을 바꾸면 세 곳을 같게: SQL `shop_points_rate()` · account.js `POINT_RATE` · checkout.js `POINT_RATE` · 이용약관 제16조의2 · i18n `ptsRule2` / `coPoints`
 
 ## 관리자 메뉴 (사장님 지시 2026-12)
 

@@ -214,6 +214,7 @@ window.PM_PRODUCTS = [
     if (r.sub) p.sub = r.sub;
     if (r.code) p.code = r.code;
     if (r.origin) p.origin = r.origin;     // 원산지 { ko, en, ja } (web13)
+    if (r.origin_map && r.origin_map.shape) p.originMap = r.origin_map;   // 원산지 지도 { shape, lat, lon, label } (web40 · 상품 화면 이름 옆 · 테스트)
     if (r.habitat) p.habitat = r.habitat;  // 자생 환경 { ko, en, ja }
     if (r.climate) p.climate = r.climate;  // 자생 해발 · 주간/야간 기온 · 습도 (web17)
     if (r.specimen) p.specimen = r.specimen;   // 증식지 · 증식 방식 · 판매 형태 · 발근 · 크기 (web14)
@@ -248,11 +249,15 @@ window.PM_PRODUCTS = [
   };
   /* 하위 카테고리 (site_categories · supabase/web32) 도 함께 읽어 메뉴 · 분류 탭을 맞춤 (layout.js PM_SET_CATEGORIES) */
   var CATS_URL = 'https://qssrtzvipwvxcfszxomo.supabase.co/rest/v1/site_categories?select=kind,id,name,img,match,sort&order=sort.asc,id.asc';
-  var load = Promise.all([get(URL), get(CATS_URL)]);
-  var timeout = new Promise(function (res) { setTimeout(function () { res([null, null]); }, 4000); });
+  /* 참고 금액용 환율 (fx_rates · supabase/web39 · 하루 한 번 자동 갱신) → window.PM_FX = { USD, JPY } (1원 = ?) · shop.js fx (영어 · 일본어 화면 금액) */
+  var FX_URL = 'https://qssrtzvipwvxcfszxomo.supabase.co/rest/v1/fx_rates?select=rates&base=eq.KRW';
+  var load = Promise.all([get(URL), get(CATS_URL), get(FX_URL)]);
+  var timeout = new Promise(function (res) { setTimeout(function () { res([null, null, null]); }, 4000); });
   window.PM_PRODUCTS_READY = Promise.race([load, timeout]).then(function (got) {
     var rows = got[0];
     var cats = got[1];
+    var fx = got[2];
+    if (Array.isArray(fx) && fx[0] && fx[0].rates) window.PM_FX = fx[0].rates;
     if (Array.isArray(cats) && cats.length && window.PM_SET_CATEGORIES) window.PM_SET_CATEGORIES(cats);
     if (Array.isArray(rows) && rows.length) window.PM_PRODUCTS = plantsNewestFirst(rows).map(fromRow);
     return window.PM_PRODUCTS;
