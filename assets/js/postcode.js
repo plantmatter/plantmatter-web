@@ -2,14 +2,17 @@
    [data-addr-find] 버튼을 누르면 창이 열리고, 고른 주소를 같은 form 의 zip · addr 칸에 넣은 뒤 addr2(상세 주소)로 이동합니다.
    주소 서비스를 불러오지 못하면 안내를 띄우고 직접 입력하게 합니다. */
 (() => {
-  const SRC = 'https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+  /* 카카오 공식 가이드(postcode.map.kakao.com/guide)의 주소 — 예전 t1.daumcdn.net 은 종료 예정 안내가 떠서 바꿈 (2026-12-18)
+     새 스크립트는 kakao.Postcode (예전 이름 daum.Postcode 도 같이 남겨 둠) */
+  const SRC = 'https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+  const PC = () => (window.kakao && window.kakao.Postcode) || (window.daum && window.daum.Postcode) || null;
   const t = (k) => (window.PM ? window.PM.t(k) : k);
   let loading = null;
   const load = () => loading || (loading = new Promise((resolve, reject) => {
-    if (window.daum && window.daum.Postcode) { resolve(); return; }
+    if (PC()) { resolve(); return; }
     const s = document.createElement('script');
     s.src = SRC;
-    s.onload = () => (window.daum && window.daum.Postcode ? resolve() : reject(new Error('postcode')));
+    s.onload = () => (PC() ? resolve() : reject(new Error('postcode')));
     s.onerror = () => { loading = null; reject(new Error('postcode')); };
     document.head.appendChild(s);
   }));
@@ -51,7 +54,7 @@
     layer.querySelector('h2').textContent = t('findAddr');
     layer.hidden = false;
     document.documentElement.style.overflow = 'hidden';
-    new window.daum.Postcode({
+    new (PC())({
       width: '100%', height: '100%',
       oncomplete: (d) => {
         close();

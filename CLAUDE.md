@@ -202,3 +202,8 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 
 - 상단 로고 = layout.js `WORDMARK` (받은 PNG 를 따라 그린 SVG · 글자색 currentColor 라 어두운 첫 화면에서 흰색) · 화면 너비는 예전 그대로 (style.css `--logo-w` PC 200px · 모바일 148px, `aspect-ratio: 8016 / 640`)
 - 같은 로고로 바꾼 곳: 404 화면 `assets/img/wordmark.png` · 공유 미리보기 `og-logo.png` · 파비콘 `favicon-32/48.png`(로고의 P) — 바꾸면 주소 끝 `?v=` 를 올릴 것 (파비콘 · 공유 이미지는 브라우저 · SNS 가 오래 기억함)
+
+## 주소 찾기 (카카오 우편번호 서비스)
+
+- assets/js/postcode.js (두 저장소 같은 파일) — 스크립트 주소는 **카카오 공식 가이드(postcode.map.kakao.com/guide) 그대로 `t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js`** · `kakao.Postcode` (예전 `daum.Postcode` 도 받음)
+  예전 t1.daumcdn.net 은 종료 예정 안내가 떠서 바꿈 (사장님 지시 2026-12-18) · 주소가 또 바뀌면 가이드의 기본 사용법 코드를 보고 SRC 한 줄만 고침
