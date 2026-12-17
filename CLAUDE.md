@@ -209,7 +209,8 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 ## 모바일 화면 한 가지 문법 (사장님 지시 2026-12-18 · 모바일 전반 정리 5가지)
 
 - **버튼은 모두 둥글게 · 입력 칸은 아래 선만 · 긴 글 칸은 옅은 둥근 테두리 · 화면 제목은 왼쪽 26px** — 마이페이지 시안 B · 계정정보 세 칸과 같은 모양을 로그인 · 회원가입 · 비회원 주문 조회 · CONTACT · 장바구니 · 결제 · 재입고 알림까지 (모바일 style.css 맨 아래 '모바일 한 가지 문법' 묶음) · 동의 칸은 상자 대신 위아래 얇은 선 · 관리자 페이지(/admin/)의 입력 칸은 그대로
-- **목록 · CONTACT 제목 = 메뉴 이름** (PLANT · PRODUCT · COLLAB · MATTER · CONTACT) — 고른 분류는 아래 탭으로만 · 탭을 바꿔도 제목은 움직이지 않음 · layout.js `PM_FIXED_TITLE` (모바일 true · PC false = 예전처럼 분류 이름 ALL · Orchid …) · plant.js · group.js · events.js · contact.js
+- **목록 제목은 고른 분류 이름 그대로** (ALL · Tropical Plant · Orchid … — PC 와 같음) — 메뉴 이름(PLANT · PRODUCT …)으로 바꿨다가 사장님 지시로 되돌림 (2026-12-18 "ALL, Tropical Plant 이렇게 다시 돌리자") · layout.js `PM_FIXED_TITLE` 모바일 · PC 모두 false
+  CONTACT 제목만 모바일에서 'CONTACT' 그대로 (탭 이름 Customer Support 를 되풀이하지 않게) — layout.js `PM_CONTACT_TITLE` (모바일 true · PC false) · contact.js
 - **하단 사업자 정보는 '플랜트매터 (PLANT MATTER) 사업자 정보 ⌄' 한 줄로 접고 누르면 펼침** (모바일 layout.js `foot__bizd` · i18n `footBizInfo`) — 법으로 보여야 하는 정보(전자상거래법 제10조)라 지우지 않고 접기만 · 사업자정보확인 링크도 그 안에
 - **검색 화면**: 닫기 = ☰ 메뉴와 같은 X · 검색어가 없으면 **추천 카테고리 5개**(방문자 많은 카테고리 순 · 사장님 지시 2026-12-18) + **새롭게 입고된 식물** 3개(판매 중인 것 먼저 · 문구 사장님 지시) — 모바일 main.js `renderBrowse` · i18n `searchBrowse` · `searchNew` · 입력하면 숨고 검색 결과
   추천 순서 = Supabase `popular_categories` (supabase/web41 · 최근 30일 상품 페이지 /product/?id= 방문자를 그 상품의 카테고리별로 · 같은 날 같은 사람은 한 번 · 순서만 돌려줌, 숫자 · 방문 기록은 안 보임) — 목록 페이지(?c=)는 방문 기록에 안 남아 상품 페이지만 셈 · 기록이 없는 카테고리는 판매 중인 상품이 많은 순 · 상품이 없는 카테고리는 뺌 · 받은 순서는 1시간 기억(sessionStorage `pm-popcats`)

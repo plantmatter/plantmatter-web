@@ -47,7 +47,7 @@
   };
   const renderContent = () => {
     const label = TABS[cur];
-    titleEl.textContent = window.PM_FIXED_TITLE ? 'CONTACT' : label;   // 모바일: 제목은 메뉴 이름 그대로 · 고른 탭은 아래 탭으로 (layout.js PM_FIXED_TITLE · 사장님 지시 2026-12-18)
+    titleEl.textContent = window.PM_CONTACT_TITLE ? 'CONTACT' : label;   // 모바일: 제목은 메뉴 이름 그대로 · 고른 탭은 아래 탭으로 (layout.js PM_CONTACT_TITLE · 사장님 지시 2026-12-18)
     document.title = `${label} — PLANT MATTER`;
     panels.forEach((p) => { p.hidden = p.dataset.ctPanel !== cur; });
   };
@@ -63,7 +63,7 @@
     running = [];
     if (!dir || reduceMotion.matches || !headEl.animate) { update(); return; }
     const dist = Math.round(Math.min(72, window.innerWidth * 0.08));
-    const heads = window.PM_FIXED_TITLE ? [] : [headEl];   // 제목이 그대로(모바일 CONTACT)면 제목은 움직이지 않음
+    const heads = window.PM_CONTACT_TITLE ? [] : [headEl];   // 제목이 그대로(모바일 CONTACT)면 제목은 움직이지 않음
     const outs = [...heads, panelOf(from)].filter(Boolean).map((el) => el.animate(
       [{ transform: 'none', opacity: 1 }, { transform: `translateX(${-dir * dist}px)`, opacity: 0 }],
       { duration: 220, easing: 'cubic-bezier(.55, 0, .75, .3)', fill: 'forwards' }));
