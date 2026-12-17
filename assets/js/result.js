@@ -31,6 +31,8 @@
     if (o) {
       rows.push([t('orderItems'), esc(o.orderName)]);
       rows.push([t('paidAmount'), esc(won(o.amount))]);
+      const used = (server && server.pointsUsed) || (mine && mine.points) || 0;   // 적립금 사용 (supabase/web30)
+      if (used) rows.push([t('coPtsUsed'), esc(won(used))]);
       if (server && server.method) rows.push([t('payMethod'), esc(server.method)]);
       const va = server && server.virtualAccount;
       if (state === 'waiting' && va) {
@@ -38,7 +40,13 @@
         if (va.dueDate) rows.push([t('vaDue'), esc(kdate(va.dueDate))]);
       }
       const s = (server && server.ship) || (mine && mine.ship) || {};
-      if (state !== 'fail' && state !== 'error' && s.addr) rows.push([t('shipTo'), `${esc(s.name)} · ${esc(s.phone)}<br>(${esc(s.zip)}) ${esc(s.addr)} ${esc(s.addr2 || '')}`]);
+      const dlv = (server && server.delivery) || (mine && mine.delivery) || 'ship';   // 수령 방법 (supabase/web35)
+      const preFrom = (server && server.preorder && server.shipFrom) || (mine && mine.preorder && mine.shipFrom) || '';
+      if (state !== 'fail' && state !== 'error' && preFrom) rows.push([t('preTag'), esc(t('preShip', { date: S.dateText(preFrom, PM.getLang()) }))]);
+      if (state !== 'fail' && state !== 'error' && dlv === 'pickup') {
+        rows.push([t('dlvTitle'), `${esc(t('viaPickup'))}${s.name ? ` · ${esc(s.name)} · ${esc(s.phone)}` : ''}<br>${esc(S.config.pickup[PM.getLang()] || S.config.pickup.ko)}<br><small>${esc(t('pickupNote'))}</small>`]);
+      }
+      if (state !== 'fail' && state !== 'error' && dlv !== 'pickup' && s.addr) rows.push([t('shipTo'), `${esc(s.name)} · ${esc(s.phone)}<br>(${esc(s.zip)}) ${esc(s.addr)} ${esc(s.addr2 || '')}`]);
       if (server && server.receiptUrl && /^https:\/\//.test(server.receiptUrl)) rows.push(['', `<a class="res__receipt" href="${esc(server.receiptUrl)}" target="_blank" rel="noopener">${esc(t('receiptView'))}</a>`]);
     } else if (q.get('amount')) {
       rows.push([t('paidAmount'), esc(won(Number(q.get('amount'))))]);
@@ -57,8 +65,10 @@
       : mine.items && mine.items[0] ? `/checkout/?id=${encodeURIComponent(mine.items[0].id)}&qty=${mine.items[0].qty}` : '';
     const actions = state === 'confirming' ? '' : `<div class="res__actions">
         ${(state === 'fail' || state === 'error') && retry ? `<a class="btn-buy" href="${retry}">${esc(t('retry'))}</a>` : ''}
+        ${(state === 'done' || state === 'test' || state === 'waiting') && orderId ? `<a class="btn-line" href="/order/?id=${encodeURIComponent(orderId)}">${esc(t('resLookup'))}</a>` : ''}
         <a class="btn-line" href="/plant/">${esc(t('continueShopping'))}</a>
-      </div>`;
+      </div>
+      ${(state === 'done' || state === 'test' || state === 'waiting') && orderId ? `<p class="res__lookup">${esc(t('resLookupNote'))}</p>` : ''}`;
     root.innerHTML = `
       <p class="res__eyebrow">${state === 'done' || state === 'test' || state === 'waiting' ? 'THANK YOU' : 'ORDER'}</p>
       <h1 class="res__title">${esc(title)}</h1>
@@ -74,7 +84,7 @@
   if (kind === 'fail') {
     const code = q.get('code') || '';
     const msg = code === 'USER_CANCEL' ? t('canceled')
-      : code === 'soldout' ? t('soldoutNoCharge') : code === 'amount' ? t('amountMismatch') : code === 'state' ? t('orderState')
+      : code === 'soldout' ? t('soldoutNoCharge') : code === 'amount' ? t('amountMismatch') : code === 'state' ? t('orderState') : code === 'points' ? t('failPoints')
       : (q.get('message') || t('payError', { msg: code }));
     setState('fail', msg);
     return;

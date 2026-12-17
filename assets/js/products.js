@@ -17,6 +17,7 @@
                아래쪽 그라데이션은 사이트가 모든 사진에 똑같이 넣음)
    (선택) images : 제품 상세에서 차례로 보일 사진 여러 장  예) ['/assets/img/products/a.jpg', '/assets/img/products/a-2.jpg']
                    둘째 장부터는 회색 톤이 덮임 · 모바일(옆으로 넘김)에서만 주소 끝 #white = 흰 배경 그대로, #grad = 흰 배경 + 아래 그라데이션
+                   첫 장은 대표 3:4 (PC 는 3:4 틀 · 모바일은 1:1 틀에 가운데를 잘라 보임 · 주소 끝 #y84 = 위에서 84% 지점 기준으로 자름)
    (선택) desc   : 제품 상세의 설명 문구 { ko: '…', en: '…', ja: '…' }
    (선택) stock  : 한 번에 살 수 있는 최대 수량 (없으면 shop.js 의 maxQty). 한 개체뿐이면 1
    (선택) exact  : true 이면 '동일 개체 배송' — 사진과 동일한 개체가 배송됨 (목록·상세에 표시)
@@ -170,7 +171,7 @@ window.PM_PRODUCTS = [
     price: 40000,
     status: 'available',
     plain: true,
-    image: '/assets/img/products/thichi-bucotsu-bowl-long-4.jpg?v=5'
+    image: '/assets/img/products/thichi-bucotsu-bowl-long-4.jpg?v=6'
   },
   {
     id: 'thichi-bucotsu-bowl-mid-4',
@@ -180,7 +181,7 @@ window.PM_PRODUCTS = [
     price: 35000,
     status: 'available',
     plain: true,
-    image: '/assets/img/products/thichi-bucotsu-bowl-mid-4.jpg?v=5'
+    image: '/assets/img/products/thichi-bucotsu-bowl-mid-4.jpg?v=6'
   },
   {
     id: 'thichi-bucotsu-bowl-mid-5',
@@ -190,7 +191,7 @@ window.PM_PRODUCTS = [
     price: 39000,
     status: 'available',
     plain: true,
-    image: '/assets/img/products/thichi-bucotsu-bowl-mid-5.jpg?v=5'
+    image: '/assets/img/products/thichi-bucotsu-bowl-mid-5.jpg?v=6'
   }
 ];
 
@@ -203,6 +204,7 @@ window.PM_PRODUCTS = [
   var fromRow = function (r) {
     var p = { id: r.id, name: r.name || {}, price: r.price, status: r.stock === 0 ? 'soldout' : r.status, image: r.image };
     if (r.category) p.category = r.category;
+    if (r.created_at) p.created = r.created_at;   // 올린 때 — 식물 NEW 표시(3일 · shop.js isNew) · PLANT 목록 순서
     if (r.collab) p.collab = r.collab;
     if (r.line) p.line = r.line;
     if (r.matter) p.matter = r.matter;
@@ -215,19 +217,44 @@ window.PM_PRODUCTS = [
     if (r.habitat) p.habitat = r.habitat;  // 자생 환경 { ko, en, ja }
     if (r.climate) p.climate = r.climate;  // 자생 해발 · 주간/야간 기온 · 습도 (web17)
     if (r.specimen) p.specimen = r.specimen;   // 증식지 · 증식 방식 · 판매 형태 · 발근 · 크기 (web14)
+    if (r.spec && ((r.spec.rows && r.spec.rows.length) || r.spec.note)) p.spec = r.spec;   // 제품 정보 표 · 구매 전 참고 사항 (web37)
     if (r.stock != null) p.stock = r.stock;
     if (r.exact) p.exact = true;
     if (r.plain) p.plain = true;
     if (r.images && r.images.length) p.images = r.images;
     if (r.description) p.desc = r.description;
+    /* 프리오더 (supabase/web35): 발송 예정일 · 마감일 — 마감일(한국 날짜)이 지나면 품절처럼 '프리오더 마감' */
+    if (r.preorder_ship) {
+      var today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+      p.pre = { ship: r.preorder_ship, until: r.preorder_until || null, closed: Boolean(r.preorder_until && r.preorder_until < today) };
+      if (p.pre.closed) p.status = 'soldout';
+    }
     return p;
   };
-  var load = window.fetch
-    ? fetch(URL, { headers: { apikey: KEY } }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
-    : Promise.resolve(null);
-  var timeout = new Promise(function (res) { setTimeout(function () { res(null); }, 4000); });
-  window.PM_PRODUCTS_READY = Promise.race([load, timeout]).then(function (rows) {
-    if (Array.isArray(rows) && rows.length) window.PM_PRODUCTS = rows.map(fromRow);
+  /* 순서: 식물(PLANT · category)은 올린 순서 — 최근 올린 식물이 맨 앞 (created_at · 사장님 지시 2026-12-14 · 같은 때 올린 것은 sort 순)
+     제품(PRODUCT · COLLAB)은 관리자에서 정한 순서(sort) 그대로 */
+  var plantsNewestFirst = function (rows) {
+    var all = rows.map(function (r, i) { return { r: r, i: i }; });
+    var plants = all.filter(function (x) { return Boolean(x.r.category); }).sort(function (a, b) {
+      return (Date.parse(b.r.created_at) || 0) - (Date.parse(a.r.created_at) || 0) || a.i - b.i;
+    });
+    var rest = all.filter(function (x) { return !x.r.category; });
+    return plants.concat(rest).map(function (x) { return x.r; });
+  };
+  var get = function (url) {
+    return window.fetch
+      ? fetch(url, { headers: { apikey: KEY } }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+      : Promise.resolve(null);
+  };
+  /* 하위 카테고리 (site_categories · supabase/web32) 도 함께 읽어 메뉴 · 분류 탭을 맞춤 (layout.js PM_SET_CATEGORIES) */
+  var CATS_URL = 'https://qssrtzvipwvxcfszxomo.supabase.co/rest/v1/site_categories?select=kind,id,name,img,match,sort&order=sort.asc,id.asc';
+  var load = Promise.all([get(URL), get(CATS_URL)]);
+  var timeout = new Promise(function (res) { setTimeout(function () { res([null, null]); }, 4000); });
+  window.PM_PRODUCTS_READY = Promise.race([load, timeout]).then(function (got) {
+    var rows = got[0];
+    var cats = got[1];
+    if (Array.isArray(cats) && cats.length && window.PM_SET_CATEGORIES) window.PM_SET_CATEGORIES(cats);
+    if (Array.isArray(rows) && rows.length) window.PM_PRODUCTS = plantsNewestFirst(rows).map(fromRow);
     return window.PM_PRODUCTS;
   });
 })();

@@ -142,6 +142,14 @@
       if (error) throw error;
     },
 
+    /* 기본 배송지 (배송지 이름 · 받는 분 · 연락처 · 주소) — 회원 아이디 · 휴대폰 번호는 그대로 (supabase/web25) */
+    async saveDefaultAddress(a) {
+      const { error } = await need().rpc('save_default_address', {
+        p_label: a.label, p_name: a.name, p_phone: a.phone, p_zip: a.zip, p_addr: a.addr, p_addr2: a.addr2,
+      });
+      if (error) throw error;
+    },
+
     /* 아이디를 쓸 수 있는지 (형식 + 다른 회원과 겹치지 않는지 — supabase/web04). 서버에 못 물어보면 null */
     async idAvailable(id) {
       const { data, error } = await need().rpc('shop_id_available', { p_id: id });
@@ -174,6 +182,7 @@
       const code = String((err && (err.code || err.error_code)) || '');
       const msg = String((err && err.message) || err || '');
       if (code === 'invalid_credentials' || /invalid login credentials/i.test(msg)) return 'errLogin';
+      if (code === 'user_banned' || /user is banned/i.test(msg)) return 'errBanned';   /* 관리자가 이용 정지한 계정 (supabase/web29) */
       if (code === 'email_not_confirmed' || /email not confirmed/i.test(msg)) return 'errNotConfirmed';
       if (code === 'user_already_exists' || code === 'email_exists' || /already registered/i.test(msg)) return 'errExists';
       if (code === 'otp_expired' || code === 'otp_invalid' || /token has expired|otp|invalid.*token/i.test(msg)) return 'errCode';

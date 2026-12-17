@@ -28,6 +28,8 @@
   /* 상세 페이지 사진 보기 방식: 'slide' = 옆으로 넘기기 · 'stack' = 세로로 길게 이어 붙이기
      사이트마다 assets/js/layout.js 의 window.PM_GALLERY 한 줄로 정함 (지금: PC stack · 모바일 slide) */
   const GALLERY = window.PM_GALLERY === 'stack' ? 'stack' : 'slide';   // 사이트마다 layout.js 의 PM_GALLERY (PC: stack · 모바일: slide)
+  /* 첫 사진(대표) 틀: PC 는 모든 제품 세로 3:4 · 모바일은 1:1 (사장님 지시 2026-12) — 사이트마다 layout.js 의 window.PM_MAIN_TALL */
+  const MAIN_TALL = window.PM_MAIN_TALL === true;
   const CHEV = '<svg class="acc__chev" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>';
   const MINUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"/></svg>';
   const PLUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M8 3v10"/></svg>';
@@ -64,6 +66,12 @@
     const hum = span(c.humidity);
     return row('elevLabel', elev) + row('tempLabel', temp) + row('humidLabel', hum ? t('humidValue', { r: hum }) : '');
   };
+  /* 제품 정보 표 (Supabase spec · web37 — 테라 베이스 사양표 등): 용도 · 소재 · 마감 방식 · 사이즈 … 한 줄씩 · n = 작은 글씨
+     spec.note = '구매 전 참고 사항' 칸 · 언어가 비면 한국어로 */
+  const L3 = (o, lang) => (o && (o[lang] || o.ko)) || '';
+  const specRows = (lang) => ((p.spec && p.spec.rows) || []).filter((r) => L3(r.k, lang) && L3(r.v, lang))
+    .map((r) => `<dt>${esc(L3(r.k, lang))}</dt><dd>${esc(L3(r.v, lang))}${L3(r.n, lang) ? `<small class="acc__sub">${esc(L3(r.n, lang))}</small>` : ''}</dd>`).join('');
+  const specNote = (lang) => L3(p.spec && p.spec.note, lang);
   const specimenRows = (lang) => {
     const sp = p.specimen;
     if (!sp || p.sub) return '';
@@ -140,16 +148,26 @@
 
   /* ---------- 사진 (첫 장 = 목록 썸네일 · 아래 그라데이션) ----------
      slide: 옆으로 넘기기 — 3초마다 저절로 (메인 화면처럼) · 사진 위 점: 지금 사진은 진하게 · 점을 누르면 그 사진 · 모바일은 밀어서 · 키보드 ← → · 트랙패드
-            모든 사진이 같은 틀 (식물: 대표 사진에 맞춘 3:4 · 협업 제품: 1:1) — 1:1 · 가로 사진은 잘리지 않게 가로 가득 놓고
-            위아래는 흰 배경 (사진 배경도 흰색이라 이어져 보임) · 넘길 때 높이가 안 바뀜
+            모든 사진이 같은 틀 (모바일: 1:1 · 대표 사진이 3:4 인 사이트(MAIN_TALL)면 3:4 — 1:1 · 가로 사진은 잘리지 않게 가로 가득 놓고
+            위아래는 흰 배경 (사진 배경도 흰색이라 이어져 보임)) · 넘길 때 높이가 안 바뀜
      stack: 세로로 이어 붙이기 (가로 사진은 제 비율) */
   /* 사진 배경 처리 (둘째 장부터)
      · PC (stack, 세로로 이어 붙임): 모두 같은 회색 톤 — 사진끼리 경계 없이 이어지게
      · 모바일 (slide, 한 장씩): 기본은 회색 톤 · 주소 끝 #white = 흰 배경 그대로 · #grad = 첫 장처럼 흰 배경 + 아래 그라데이션
-       (예: …/staurogyne-subglabra-3.jpg?v=5#white · …/ficus-murung-raya-2.jpg?v=2#grad) */
-  const figureHtml = (raw, i, name, lazy) => {
-    const mark = (String(raw).match(/#(white|grad)$/) || [])[1] || '';
-    const src = String(raw).replace(/#(white|grad)$/, '');
+       (예: …/staurogyne-subglabra-3.jpg?v=5#white · …/ficus-murung-raya-2.jpg?v=2#grad)
+     첫 장 (대표 3:4 사진): 모바일 1:1 틀에서는 가운데를 잘라 보임 · 주소 끝 #y84 처럼 쓰면 위에서 84% 지점을 기준으로 자름
+       (0 = 맨 위 · 50 = 가운데 · 100 = 맨 아래 — 피사체가 가운데가 아닌 사진용. PC 3:4 틀에서는 사진 전체가 보여 영향 없음) */
+  /* 주소 끝 표시는 여러 개 붙일 수 있음 (예: …-2.jpg?v=1#tall#grad)
+     #tall = 이 사진은 세로 3:4 틀 (PC · 사장님 지시 2026-12-14 — 이번 부케팔란드라처럼 모든 사진을 3:4 로 올릴 때)
+             모바일(옆으로 넘김)은 모든 사진이 #tall 일 때만 3:4 틀 (넘길 때 높이가 안 바뀌게) */
+  const MARKS_RE = /(#(?:white|grad|tall|y\d{1,3}))+$/;
+  const marksOf = (raw) => ((String(raw).match(MARKS_RE) || [''])[0]).split('#').filter(Boolean);
+  const isTall = (raw) => marksOf(raw).includes('tall');
+  const figureHtml = (raw, i, name, lazy, solo) => {
+    const marks = marksOf(raw);
+    const mark = marks.find((m) => m !== 'tall') || '';
+    const src = String(raw).replace(MARKS_RE, '');
+    const posY = /^y\d+$/.test(mark) ? Math.min(100, Number(mark.slice(1))) : null;   // #y84 → 1:1 틀에서 자르는 높이
     let cls = '';
     if (p.plain) cls = ' is-plain';
     else if (!i) cls = '';
@@ -157,8 +175,8 @@
     else if (mark === 'white') cls = ' is-plain';
     else if (mark === 'grad') cls = '';
     else cls = ' is-tone';
-    if (!i && p.category) cls += ' is-main';   // 식물 대표 사진: 3:4 틀 (style.css .pd__img.is-main) · 협업 · PRODUCT(BASE Series 등) 제품은 모두 1:1
-    return `<figure class="pd__img${cls}"><img src="${esc(src)}" alt="${i ? '' : esc(name)}" width="750" height="1000"${i && lazy ? ' loading="lazy"' : ''}></figure>`;
+    if ((!i && MAIN_TALL) || ((GALLERY === 'stack' || solo) && marks.includes('tall'))) cls += ' is-main';   // 3:4 틀 (style.css .pd__img.is-main) — PC: 대표 사진 + #tall 사진 · 모바일은 아래 is-tall · 사진이 한 장(solo)이면 모바일도 #tall 이면 3:4 (소네릴라 에렉타 · 2026-12-15)
+    return `<figure class="pd__img${cls}"><img src="${esc(src)}" alt="${i ? '' : esc(name)}" width="750" height="1000"${posY === null ? '' : ` style="object-position: 50% ${posY}%"`}${i && lazy ? ' loading="lazy"' : ''}></figure>`;
   };
   const mediaHtml = (images, name) => {
     if (GALLERY !== 'slide' || images.length < 2) {
@@ -166,9 +184,9 @@
       const vdots = GALLERY === 'stack' && images.length > 1
         ? `<nav class="pd-vdots" data-vdots aria-label="${esc(t('galPick'))}"><div class="pd-vdots__list">${images.map((_, i) => `<button class="pd-vdot${i ? '' : ' is-active'}" type="button" data-vdot="${i}" aria-label="${esc(t('galGo', { n: i + 1, total: images.length }))}" aria-current="${i ? 'false' : 'true'}"></button>`).join('')}</div></nav>`
         : '';
-      return `<div class="pd__media">${images.map((src, i) => figureHtml(src, i, name, true)).join('')}${vdots}</div>`;
+      return `<div class="pd__media">${images.map((src, i) => figureHtml(src, i, name, true, images.length < 2)).join('')}${vdots}</div>`;
     }
-    return `<div class="pd__media is-slide${p.category ? ' is-tall' : ''}" data-gal>
+    return `<div class="pd__media is-slide${MAIN_TALL || images.every(isTall) ? ' is-tall' : ''}" data-gal>
         <div class="pd-gal">
           <div class="pd-gal__track" data-gal-track tabindex="0" role="group" aria-roledescription="carousel" aria-label="${esc(t('galLabel', { n: images.length }))}">${images.map((src, i) => figureHtml(src, i, name, false)).join('')}</div>
           <div class="pd-gal__dots" role="group" aria-label="${esc(t('galPick'))}">${images.map((_, i) => `<button class="pd-dot${i ? '' : ' is-active'}" type="button" data-gal-bar="${i}" aria-label="${esc(t('galGo', { n: i + 1, total: images.length }))}" aria-current="${i ? 'false' : 'true'}"><span class="pd-dot__timer"></span></button>`).join('')}</div>
@@ -340,7 +358,9 @@
      누르는 순간 다시 정함 (이 페이지에서 '장바구니에 담기'를 먼저 눌렀을 수도 있어서 — 아래 click) */
   const buyHref = () => {
     const C = window.PM_CART;
-    return C && C.orderable().length
+    /* 장바구니와 함께 결제 — 단, 프리오더 상품이거나 장바구니에 프리오더(또는 반대로 일반) 상품이 섞이면 이 상품만 따로 (프리오더는 따로 주문) */
+    const along = C && C.orderable().length && !S.isPre(p) && !C.orderable().some((x) => S.isPre(x.p));
+    return along
       ? `/checkout/?from=cart&add=${encodeURIComponent(p.id)}&qty=${qty}`
       : `/checkout/?id=${encodeURIComponent(p.id)}&qty=${qty}`;
   };
@@ -360,6 +380,147 @@
     const add = main.querySelector('[data-cart-add]');
     if (add) add.dataset.qty = qty;
   };
+
+
+  /* ---------- 재입고 알림 (사장님 지시 2026-12-14 · supabase/web36_restock.sql) ----------
+     품절 상품: [품절] 옆 [재입고 알림 신청] → 이메일 + 개인정보 동의 → 결제 서버 action=restock_sub
+     다시 판매 중이 되면 서버가 메일을 한 번 보냄 (DB 트리거) · 신청 취소용 token 은 이 기기에만 (localStorage pm-restock)
+     로그인한 회원은 이메일을 채워 두고, 다른 기기에서도 신청 상태 · 취소가 이어짐 */
+  const RS_KEY = 'pm-restock';
+  const rsLocal = () => { try { return JSON.parse(localStorage.getItem(RS_KEY) || '{}') || {}; } catch (e) { return {}; } };
+  const rsSave = (id, v) => {
+    try {
+      const all = rsLocal();
+      if (v) all[id] = v; else delete all[id];
+      localStorage.setItem(RS_KEY, JSON.stringify(all));
+    } catch (e) { /* 저장 못 해도 신청은 됨 */ }
+  };
+  const rsState = {};   // 상품 id → { pending, email } (서버에서 확인한 상태)
+  let rsOpen = false;
+  const rsSite = () => (/^m\./.test(location.hostname) ? 'm' : 'pc');
+  const rsToken = async () => {
+    const A = window.PM_AUTH;
+    if (!A || !A.available()) return null;
+    try { await A.ready; return await A.accessToken(); } catch (e) { return null; }
+  };
+  const restockHtml = () => `
+        <div class="pd-rs" data-rs hidden>
+          <p class="pd-rs__title">${esc(t('rsTitle'))}</p>
+          <form class="pd-rs__form" data-rs-form novalidate>
+            <p class="pd-rs__text">${esc(t('rsText'))}</p>
+            <div class="pd-rs__row">
+              <input class="pd-rs__input" type="email" name="email" autocomplete="email" inputmode="email" maxlength="200" placeholder="${esc(t('rsEmail'))}" aria-label="${esc(t('rsEmail'))}">
+              <button class="btn-line pd-rs__go" type="submit">${esc(t('rsGo'))}</button>
+            </div>
+            <div class="agree__row pd-rs__agree">
+              <label class="check"><input type="checkbox" name="agree"><span class="check__box" aria-hidden="true"></span><span>${esc(t('rsAgree'))}</span></label>
+              <button class="agree__view" type="button" data-rs-view aria-expanded="false">${esc(t('view'))}</button>
+              <p class="agree__text" data-rs-terms hidden>${esc(t('rsAgreeText'))}</p>
+              <a class="agree__text agree__full" href="/privacy/" target="_blank" rel="noopener" data-rs-terms hidden>${esc(t('privacyFull'))}</a>
+            </div>
+            <p class="pd-rs__err" role="alert"></p>
+          </form>
+          <div class="pd-rs__done" data-rs-done hidden>
+            <p class="pd-rs__text" data-rs-done-text></p>
+            <button class="pd-rs__cancel" type="button" data-rs-cancel>${esc(t('rsCancel'))}</button>
+          </div>
+        </div>`;
+  /* 상태에 맞게 버튼 글자 · 칸 보이기 */
+  const paintRestock = () => {
+    const box = main.querySelector('[data-rs]');
+    if (!box || !p) return;
+    const st = rsState[p.id] || {};
+    const on = Boolean(st.pending);
+    const openBtn = main.querySelector('[data-rs-open]');
+    if (openBtn) {
+      openBtn.textContent = t(on ? 'rsBtnOn' : 'rsBtn');
+      openBtn.classList.toggle('is-on', on);
+      openBtn.setAttribute('aria-expanded', String(rsOpen));
+    }
+    box.hidden = !rsOpen;
+    box.querySelector('[data-rs-form]').hidden = on;
+    box.querySelector('[data-rs-done]').hidden = !on;
+    if (on) box.querySelector('[data-rs-done-text]').textContent = t('rsDone', { email: st.email || '' });
+  };
+  const setupRestock = () => {
+    if (!main.querySelector('[data-rs]') || !p) return;
+    const id = p.id;
+    paintRestock();
+    /* 회원이면 이메일 채우기 */
+    const A = window.PM_AUTH;
+    if (A && A.available()) A.ready.then((u) => {
+      const input = main.querySelector('[data-rs-form] input[name="email"]');
+      if (u && u.email && input && !input.value && p && p.id === id) input.value = u.email;
+    }).catch(() => {});
+    if (rsState[id]) return;
+    const local = rsLocal()[id];
+    (async () => {
+      const auth = await rsToken();
+      if (!local && !auth) { rsState[id] = { pending: false }; return; }
+      const r = await S.payCall({ action: 'restock_state', id, token: local && local.token }, auth).catch(() => null);
+      if (!r || !r.ok) return;
+      rsState[id] = { pending: Boolean(r.data.pending), email: r.data.email || '' };
+      if (!r.data.pending && local) rsSave(id, null);   // 이미 보냈거나 취소됨
+      if (p && p.id === id) paintRestock();
+    })();
+  };
+  main.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-rs-open]')) {
+      rsOpen = !rsOpen;
+      paintRestock();
+      if (rsOpen) {
+        const box = main.querySelector('[data-rs]');
+        const input = box.querySelector('input[name="email"]');
+        if (input && !box.querySelector('[data-rs-form]').hidden) input.focus({ preventScroll: true });
+        box.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
+      }
+      return;
+    }
+    const view = e.target.closest('[data-rs-view]');
+    if (view) {
+      const open = view.getAttribute('aria-expanded') !== 'true';
+      view.setAttribute('aria-expanded', String(open));
+      main.querySelectorAll('[data-rs-terms]').forEach((x) => { x.hidden = !open; });
+      return;
+    }
+    const cancel = e.target.closest('[data-rs-cancel]');
+    if (cancel && p) {
+      const id = p.id;
+      cancel.disabled = true;
+      const local = rsLocal()[id];
+      const r = await S.payCall({ action: 'restock_unsub', id, token: local && local.token }, await rsToken()).catch(() => null);
+      cancel.disabled = false;
+      if (!r || !r.ok) { PM.toast(t('rsErr')); return; }
+      rsSave(id, null);
+      rsState[id] = { pending: false };
+      if (p && p.id === id) paintRestock();
+      PM.toast(t('rsCanceled'));
+    }
+  });
+  main.addEventListener('submit', async (e) => {
+    const form = e.target.closest('[data-rs-form]');
+    if (!form || !p) return;
+    e.preventDefault();
+    const id = p.id;
+    const err = form.querySelector('.pd-rs__err');
+    const email = form.email.value.trim();
+    err.textContent = '';
+    form.classList.remove('is-invalid');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { err.textContent = t('rsErrEmail'); form.email.focus(); return; }
+    if (!form.agree.checked) { err.textContent = t('rsErrAgree'); return; }
+    const btn = form.querySelector('[type="submit"]');
+    btn.disabled = true;
+    const r = await S.payCall({ action: 'restock_sub', id, email, agree: true, lang: PM.getLang(), site: rsSite() }, await rsToken()).catch(() => null);
+    btn.disabled = false;
+    if (!r || !r.ok) {
+      const code = r && r.data && r.data.error;
+      err.textContent = t(code === 'rate' ? 'rsErrRate' : code === 'available' ? 'rsErrAvail' : code === 'invalid' && (r.data.fields || []).includes('email') ? 'rsErrEmail' : 'rsErr');
+      return;
+    }
+    if (r.data.token) rsSave(id, { token: r.data.token });
+    rsState[id] = { pending: true, email: r.data.email || email };
+    if (p && p.id === id) paintRestock();
+  });
 
   const render = () => {
     const lang = PM.getLang();
@@ -384,6 +545,7 @@
         <h1 class="pd__name">${esc(name)}</h1>
         <p class="pd__sci">${S.sciHtml(p)}</p>
         <p class="pd__price">${esc(p.price == null ? t('priceAsk') : won(p.price))}</p>
+        ${S.isPre(p) ? `<div class="pd__pre"><p class="pd__exact"><span>${esc(t(p.pre.closed ? 'preClosed' : 'preTag'))}</span>${esc(t('preShip', { date: S.dateText(p.pre.ship, lang) }))}${p.pre.until ? ` · ${esc(t('preUntil', { date: S.dateText(p.pre.until, lang, true) }))}` : ''}</p>${p.pre.closed ? '' : `<p class="pd__pre-text">${esc(t('preText'))}</p>`}</div>` : ''}
         ${p.exact ? `<p class="pd__exact"><span>${esc(t('exactShip'))}</span>${esc(t('exactShipText'))}</p>` : ''}
         ${desc ? `<p class="pd__desc">${esc(desc)}</p>` : ''}
         ${siblingsHtml(lang)}
@@ -401,17 +563,23 @@
         <div class="pd__total"><span>${esc(t('total'))}</span><span><strong data-total>${esc(won(p.price * qty))}</strong> <small data-pcs>${esc(pcs(qty))}</small></span></div>
         <div class="pd__cta">
           ${window.PM_CART ? `<button class="btn-buy btn-buy--line" type="button" data-cart-add="${esc(p.id)}" data-qty="${qty}">${esc(t('addToCart'))}</button>` : ''}
-          <a class="btn-buy" data-buy href="${buyHref()}">${esc(t('buyNow'))}</a>
+          <a class="btn-buy" data-buy href="${buyHref()}">${esc(t(S.isPre(p) ? 'preBuy' : 'buyNow'))}</a>
         </div>` : `
-        <div class="pd__cta"><button class="btn-buy" type="button" disabled>${esc(sold ? t('soldOut') : t('priceAsk'))}</button></div>`}
+        <div class="pd__cta"><button class="btn-buy${sold ? ' is-sold' : ''}" type="button" disabled>${esc(sold ? S.soldLabel(p, t) : t('priceAsk'))}</button>${sold ? `<button class="btn-buy btn-buy--line" type="button" data-rs-open aria-expanded="false">${esc(t('rsBtn'))}</button>` : ''}</div>
+        ${sold ? restockHtml() : ''}`}
         <div class="acc">
           ${p.sub || col ? `<details class="acc__item">
             <summary>${esc(t('infoTitle'))}${CHEV}</summary>
             <dl class="acc__body">
               <dt>${esc(t(p.sub ? 'modelLabel' : 'sciLabel'))}</dt><dd>${S.sciNameHtml(p)}</dd>
               ${col ? `<dt>${esc(col.section === 'COLLAB' ? t('collabLabel') : col.section)}</dt><dd><a href="${col.base}?c=${esc(col.id)}">${esc(col.name)}</a></dd>` : ''}
+              ${specRows(lang)}
             </dl>
-          </details>` : `<details class="acc__item">
+          </details>
+          ${specNote(lang) ? `<details class="acc__item">
+            <summary>${esc(t('buyNoteTitle'))}${CHEV}</summary>
+            <p class="acc__text">${esc(specNote(lang))}</p>
+          </details>` : ''}` : `<details class="acc__item">
             <summary>${esc(t('specimenTitle'))}${CHEV}</summary>
             <dl class="acc__body">
               <dt>${esc(t('sciLabel'))}</dt><dd>${S.sciNameHtml(p)}</dd>
@@ -432,6 +600,15 @@
             <summary>${esc(t('buyNoteTitle'))}${CHEV}</summary>
             <p class="acc__text">${esc(t('buyNote'))}</p>
           </details>`}
+          <details class="acc__item">
+            <summary>${esc(t('polTitle'))}${CHEV}</summary>
+            <dl class="acc__body acc__pol">
+              <dt>${esc(t('polShip'))}</dt><dd>${esc(S.isPre(p) ? t('polShipPre', { date: S.dateText(p.pre.ship, lang) }) : t(p.sub || col ? 'polShipGoods' : 'polShipPlant'))} ${esc(t('polPickup'))}</dd>
+              <dt>${esc(t('polCancel'))}</dt><dd>${esc(t('polCancelText'))}</dd>
+              <dt>${esc(t('polReturn'))}</dt><dd>${esc(t(p.sub || col ? 'polReturnGoods' : 'polReturnPlant'))}</dd>
+              <dt>${esc(t('polRefund'))}</dt><dd>${esc(t('polRefundText'))} <a class="acc__more" href="/guide/">${esc(t('polMore'))}</a></dd>
+            </dl>
+          </details>
         </div>
       </div></div>`;
 
@@ -441,6 +618,7 @@
       + `<span aria-hidden="true">/</span><span aria-current="page">${esc(name)}</span>`;
     if (canBuy) update();
     setupGallery();
+    setupRestock();
     setupStackDots();
     /* 가로 사진(예: 16:9): stack 이면 제 비율로, slide 면 같은 틀 가운데에 (.pd__img.is-wide) */
     main.querySelectorAll('.pd__img img').forEach((img) => {
@@ -513,6 +691,7 @@
       await Promise.all([wait(230), preload(firstImage(next))]);
     }
     p = next;
+    rsOpen = false;   // 다른 식물로 넘어가면 재입고 알림 칸은 닫힘
     max = S.maxQty(p);
     qty = 1;
     if (push) history.pushState({ pmProduct: p.id }, '', `/product/?id=${encodeURIComponent(p.id)}`);

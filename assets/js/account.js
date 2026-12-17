@@ -175,12 +175,50 @@
       });
       return cur;
     };
-    const openPanel = (name, push = true) => {
-      const cur = goPanel(name);
-      const url = cur ? `#${cur}` : location.pathname + location.search;
-      if (push) history.pushState({ my: 1 }, '', url); else history.replaceState(history.state, '', url);
+    /* 칸을 바꿀 때 부드럽게 — 제품 상세에서 옆 식물로 넘어갈 때와 같은 느낌 (사장님 지시 2026-12):
+       나가는 칸은 살짝 밀리며 사라지고(0.2초), 새 칸은 반대쪽에서 미끄러져 들어옴 (style.css .my-out · .my-in)
+       방향 --my-dir: 메뉴에서 아래쪽 칸으로 가면 1 (오른쪽에서 들어옴) · 위쪽 칸 · 모바일에서 메뉴로 돌아가면 -1 */
+    const navOrder = ['', ...new Set([...myEl.querySelectorAll('[data-my-go]')].map((a) => a.dataset.myGo))];
+    const curName = () => (myEl.classList.contains('is-menu') ? '' : ((panels.find((x) => !x.hidden) || {}).dataset || {}).myPanel || '');
+    const shownEl = () => (myEl.classList.contains('is-menu') ? myEl.querySelector('.my-nav') : panels.find((x) => !x.hidden)) || null;
+    const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let swapT = 0;
+    let swapN = 0;
+    const showPanel = (name, animate, after) => {
+      const target = panels.some((x) => x.dataset.myPanel === name) ? name : WIDE ? 'orders' : '';
+      const from = curName();
+      const outEl = shownEl();
+      const n = ++swapN;
+      clearTimeout(swapT);
+      const swap = () => { goPanel(name); if (after) after(); };
+      if (!animate || calm() || myEl.hidden || target === from || !outEl) {
+        myEl.querySelectorAll('.my-out, .my-in').forEach((x) => x.classList.remove('my-out', 'my-in'));
+        swap();
+        return target;
+      }
+      myEl.style.setProperty('--my-dir', navOrder.indexOf(target) >= navOrder.indexOf(from) ? '1' : '-1');
+      outEl.classList.remove('my-in');
+      outEl.classList.add('my-out');
+      swapT = setTimeout(() => {
+        if (n !== swapN) return;
+        outEl.classList.remove('my-out');
+        swap();
+        const inEl = shownEl();
+        if (!inEl) return;
+        inEl.classList.add('my-in');   // 들어올 쪽에 먼저 놓고
+        void inEl.offsetWidth;
+        inEl.classList.remove('my-in');   // → 제자리로 (transition)
+      }, 200);
+      return target;
+    };
+    const toTop = () => {
       window.scrollTo(0, 0);
       myEl.scrollTop = 0;   // PC: 마이페이지 칸이 따로 스크롤되므로 맨 위로
+    };
+    const openPanel = (name, push = true, animate = true) => {
+      const cur = showPanel(name, animate, toTop);
+      const url = cur ? `#${cur}` : location.pathname + location.search;
+      if (push) history.pushState({ my: 1 }, '', url); else history.replaceState(history.state, '', url);
     };
     myEl.addEventListener('click', (e) => {
       const a = e.target.closest('[data-my-go]');
@@ -189,7 +227,7 @@
         if (history.state && history.state.my) history.back(); else openPanel('');
       }
     });
-    window.addEventListener('popstate', () => { if (!myEl.hidden) { goPanel(location.hash.slice(1)); window.scrollTo(0, 0); } });
+    window.addEventListener('popstate', () => { if (!myEl.hidden) showPanel(location.hash.slice(1), true, toTop); });
     const setOpen = (sec, open) => { if (open) openPanel(sec.dataset.myPanel); };   // 그 칸으로 이동 (회원 정보를 먼저 저장해야 할 때 등)
 
     /* ---------- 배송지: 기본 배송지(회원 정보에 저장, 받는 분 = 회원) + 추가 배송지 2곳(서버에서도 2곳 제한 — supabase/web03) ---------- */
@@ -210,15 +248,16 @@
         addBtn.hidden = true;
         return;
       }
-      /* 배송지 카드 (탬버린즈 주소록처럼): 이름 + 표시, 우편번호, 주소, 상세 주소, 오른쪽 아래 수정 · 삭제
-         기본 배송지 = 주문자 정보로 받음 (회원 정보 · 휴대폰) */
+      /* 배송지 카드 (탬버린즈 주소록처럼): 받는 분 + 표시, 연락처, 우편번호, 주소, 상세 주소, 오른쪽 아래 수정 · 삭제
+         기본 배송지도 배송지 이름 · 받는 분 · 연락처를 따로 가짐 (supabase/web25 · 연락처를 비워 두면 회원 휴대폰 번호) */
       const c = customer;
       const lines = (x) => `<p>${esc(x.zip)}</p><p>${esc(x.addr)}</p>${x.addr2 ? `<p>${esc(x.addr2)}</p>` : ''}`;
       const tel = (v) => { const x = String(v || '').replace(/\D/g, ''); return x.length === 11 ? `${x.slice(0, 3)}-${x.slice(3, 7)}-${x.slice(7)}` : x.length === 10 ? `${x.slice(0, 3)}-${x.slice(3, 6)}-${x.slice(6)}` : x; };
+      const defPhone = c && (c.ship_phone || c.phone);
       const def = c && c.addr
         ? `<li class="addr-item addr-item--default" data-id="default">
-          <p class="addr-item__head"><span class="addr-item__tag">${esc(t('addrDefault'))}</span>${c.phone ? `<span class="addr-item__sub">${esc(tel(c.phone))}</span>` : ''}</p>
-          <div class="addr-item__text">${lines(c)}</div>
+          <p class="addr-item__head">${c.ship_name ? `<b class="addr-item__name">${esc(c.ship_name)}</b>` : ''}<span class="addr-item__tag">${esc(t('addrDefault'))}</span>${c.ship_label ? `<span class="addr-item__tag is-soft">${esc(c.ship_label)}</span>` : ''}</p>
+          <div class="addr-item__text">${defPhone ? `<p>${esc(tel(defPhone))}</p>` : ''}${lines(c)}</div>
           <div class="addr-item__act"><button class="link-btn" type="button" data-addr-edit>${esc(t('addrEdit'))}</button></div>
         </li>`
         : `<li class="addr-item addr-item--default" data-id="default">
@@ -260,13 +299,16 @@
       addrCheck.clear();
       showErr(addrForm, null);
       const F = addrForm.elements;
-      extraFields.hidden = editing === 'default';   // 기본 배송지는 받는 분이 회원 본인이라 주소만
-      if (editing === 'default') ['zip', 'addr', 'addr2'].forEach((k) => { F[k].value = customer[k] || ''; });
-      else if (a) ['label', 'name', 'phone', 'zip', 'addr', 'addr2'].forEach((k) => { F[k].value = a[k] || ''; });
+      extraFields.hidden = false;   // 기본 배송지도 배송지 이름 · 받는 분 · 연락처를 고칠 수 있음 (사장님 지시 2026-12)
+      if (editing === 'default') {
+        const c = customer;
+        Object.entries({ label: c.ship_label, name: c.ship_name, phone: c.ship_phone || c.phone, zip: c.zip, addr: c.addr, addr2: c.addr2 })
+          .forEach(([k, v]) => { F[k].value = v || ''; });
+      } else if (a) ['label', 'name', 'phone', 'zip', 'addr', 'addr2'].forEach((k) => { F[k].value = a[k] || ''; });
       addrTitle(book).textContent = t(editing === 'default' ? 'addrDefault' : editing === 'new' ? 'addrNewTitle' : 'addrEditTitle');
       addrForm.hidden = false;
       renderBook();
-      (editing === 'default' ? F.zip : F.label).focus();
+      F.label.focus();
     };
     addBtn.addEventListener('click', () => openAddrForm(null));
     addrForm.querySelector('[data-addr-cancel]').addEventListener('click', closeAddrForm);
@@ -306,8 +348,7 @@
       busy(addrForm, true);
       try {
         if (editing === 'default') {
-          await A.saveCustomer({ name: customer.name, phone: customer.phone, zip: data.zip, addr: data.addr, addr2: data.addr2,
-            marketing: Boolean(customer.marketing_consent) });
+          await A.saveDefaultAddress(data);   // 회원 아이디 · 휴대폰 번호는 그대로 (supabase/web25)
           customer = await A.getCustomer();
         } else if (editing === 'new') await A.addAddress(data);
         else await A.updateAddress(editing, data);
@@ -328,13 +369,20 @@
     };
     PM.onLang(setHello);
 
-    /* 관리자 계정이면 왼쪽 메뉴 맨 아래에 '관리자 페이지' (로그인할 때마다 확인) */
+    /* 관리자 계정이면 왼쪽 메뉴 맨 아래 '관리자' 묶음: 이용자 관리(#users · admin-users.js) · 주문 관리(#sales · admin-orders.js) · 페이지 관리(/admin/)
+       관리자로 로그인한 기기는 방문 통계에서 빼도록 표시 (layout.js 가 pm-no-visit 를 보면 방문을 세지 않음) */
+    /* PC: 마이페이지 칸(.my)은 창 높이만큼이지만, 왼쪽 메뉴가 그보다 길면(관리자 묶음 · 낮은 창) 메뉴 길이만큼 늘려
+       메뉴 아래쪽이 칸 밖으로 잘리거나 바닥글에 가려지지 않게 (style.css .my min-height: var(--my-nav-h)) */
+    if (WIDE && window.ResizeObserver) {
+      const navEl = myEl.querySelector('.my-nav');
+      if (navEl) new ResizeObserver(() => myEl.style.setProperty('--my-nav-h', `${Math.ceil(navEl.getBoundingClientRect().height)}px`)).observe(navEl);
+    }
     const showAdminLink = async () => {
-      const nav = myEl.querySelector('.my-nav');
-      const link = nav.querySelector('[data-admin-link]');
+      const group = myEl.querySelector('[data-admin-group]');
       const ok = A.isAdmin ? await A.isAdmin() : false;
-      if (ok && !link) nav.insertAdjacentHTML('beforeend', '<div class="my-nav__group" data-admin-link><a class="my-nav__a" href="/admin/">관리자 페이지</a></div>');
-      if (!ok && link) link.remove();
+      if (group) group.hidden = !ok;
+      if (ok) { try { localStorage.setItem('pm-no-visit', '1'); } catch (e) { /* 없음 */ } }
+      document.dispatchEvent(new CustomEvent('pm:admin', { detail: ok }));   // admin-users.js · admin-orders.js
     };
     /* ---------- 주문내역/배송현황 (마이페이지 맨 위) ----------
        배송 현황 표: 입금 대기 › 결제 완료 › 배송 중 › 배송 완료 — 단계별 건수를 점 · 선으로 이은 줄 (네이버 주문처럼) · 누르면 그 단계 주문만, 한 번 더 누르면 전체
@@ -355,7 +403,8 @@
       const PC = window.PM_GALLERY === 'stack';   // PC 사이트 (layout.js) — 표로 · 모바일은 카드로
       const SHOWN = ['waiting', 'paid', 'shipped', 'delivered', 'canceled'];
       const STEPS = ['waiting', 'paid', 'shipped', 'delivered'];
-      const PROG = ['paid', 'shipped', 'delivered'];   // 모바일 카드마다 진행 막대 (입금 대기 · 취소는 막대 없이 상태만)
+      const PAST = ['delivered', 'canceled'];   // '지난 주문' — 나머지(입금 대기 · 결제 완료 · 배송 중)는 '진행 중인 주문'
+      const PROG = ['paid', 'shipped', 'delivered'];   // 모바일 카드마다 진행 막대 (입금 대기 · 취소 · 배송 완료는 막대 없이 상태만)
       let orders = null;   // null: 아직 읽는 중 · 실패
       let view = 'all';
       const ymd = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
@@ -372,7 +421,17 @@
         return x.href ? `<a class="ord__img" href="${x.href}" tabindex="-1" aria-hidden="true">${img}</a>` : `<span class="ord__img">${img}</span>`;
       };
       const nameHtml = (x) => `<span class="ord__name">${x.href ? `<a href="${x.href}">${esc(x.name)}</a>` : esc(x.name)}</span>`;
-      const stHtml = (o) => `<span class="ord__st is-${esc(o.status)}">${esc(t(`ordSt_${o.status}`))}</span>`;
+      /* 상태 + 방문 수령 · 프리오더 표시 (supabase/web35) — 방문 수령을 받아 가면 '수령 완료' */
+      const stHtml = (o) => {
+        const S = window.PM_SHOP;
+        const pick = o.delivery === 'pickup';
+        const label = pick && o.status === 'delivered' ? t('ordSt_pickedUp') : t(`ordSt_${o.status}`);
+        const tags = [
+          o.preorder && o.ship_from && S && !['delivered', 'canceled'].includes(o.status) ? t('preCard', { date: S.dateText(o.ship_from, PM.getLang(), true) }) : '',
+          pick ? t('viaPickup') : '',
+        ].filter(Boolean);
+        return `<span class="ord__st is-${esc(o.status)}">${esc(label)}</span>${tags.map((x) => `<span class="ord__note ord__note--tag">${esc(x)}</span>`).join('')}`;
+      };
       const receipt = (o) => (o.receipt_url && /^https:\/\//.test(o.receipt_url) ? `<a class="ord__receipt" href="${esc(o.receipt_url)}" target="_blank" rel="noopener">${esc(t('receiptView'))}</a>` : '');
       const bank = (o) => {
         const va = o.status === 'waiting' && o.pay_info && o.pay_info.virtualAccount;
@@ -386,6 +445,7 @@
         return `${esc(t('ordShipInfo'))}: ${esc(S.courierName(o.courier, PM.getLang()))}${o.tracking_no ? ` ${esc(o.tracking_no)}` : ''}${url ? ` · <a class="ord__track" href="${esc(url)}" target="_blank" rel="noopener">${esc(t('ordTrack'))}</a>` : ''}`;
       };
       const prog = (o) => {
+        if (o.status === 'delivered' || o.delivery === 'pickup') return '';   // 배송 완료 · 방문 수령은 진행 막대 없이 상태만 (사장님 지시 2026-12)
         const k = PROG.indexOf(o.status);
         return k < 0 ? '' : `<ol class="ord__prog">${PROG.map((st, i) => `<li class="${i < k ? 'is-done' : i === k ? 'is-now' : ''}">${esc(t(`ordSt_${st}`))}</li>`).join('')}</ol>`;
       };
@@ -407,7 +467,7 @@
         return m === 'now' || m === 'request' ? `<button class="ord__cancel" type="button" data-ord-cancel="${esc(o.id)}">${esc(t(m === 'now' ? 'ordCancelBtn' : 'ordCancelReqBtn'))}</button>` : '';
       };
 
-      /* PC: 표 — 한 주문의 상품이 여러 개면 주문일자 · 주문 상태 칸을 세로로 합침 · 입금 계좌는 그 주문 아래 한 줄 */
+      /* PC: 표 — 한 주문의 상품이 여러 개면 주문일자 · 주문 상태 칸을 세로로 합침 · 입금 계좌는 그 주문 아래 한 줄 (맨 앞 칸부터 · 사이 줄 없음) */
       const tableHtml = (rows) => `<div class="ord-scroll"><table class="ord-table">
         <colgroup><col class="ord-table__c1"><col><col class="ord-table__c3"><col class="ord-table__c4"><col class="ord-table__c5"></colgroup>
         <thead><tr><th>${esc(t('ordColDate'))}</th><th>${esc(t('ordColItem'))}</th><th>${esc(t('qty'))}</th><th>${esc(t('ordColPrice'))}</th><th>${esc(t('ordColStatus'))}</th></tr></thead>
@@ -415,13 +475,13 @@
           const items = itemsOf(o);
           const n = items.length;
           const b = bank(o) || track(o);
-          return `<tbody class="ord-table__order">${items.map((x, i) => `<tr>
+          return `<tbody class="ord-table__order${b ? ' has-bank' : ''}">${items.map((x, i) => `<tr>
             ${i ? '' : `<td class="ord-table__date" rowspan="${n}"><b>${esc(ymd(o.created_at))}</b><span>${esc(o.id)}</span>${test(o)}</td>`}
             <td class="ord-table__item">${thumb(x)}${nameHtml(x)}</td>
             <td class="ord-table__qty">${x.qty}</td>
             <td class="ord-table__price">${esc(won(x.sum))}</td>
-            ${i ? '' : `<td class="ord-table__st" rowspan="${n}">${stHtml(o)}${note(o)}<span class="ord-table__sum">${esc(t('ordTotal'))} ${esc(won(o.amount))}</span>${receipt(o)}${cancelBtn(o)}</td>`}
-          </tr>`).join('')}${b ? `<tr class="ord-table__bank"><td></td><td colspan="4">${b}</td></tr>` : ''}</tbody>`;
+            ${i ? '' : `<td class="ord-table__st" rowspan="${n}">${stHtml(o)}${note(o)}<span class="ord-table__sum">${esc(t('ordTotal'))} ${esc(won(o.amount))}${o.points_used ? `<small>${esc(t('ordPts', { amount: won(o.points_used) }))}</small>` : ''}</span>${receipt(o)}${cancelBtn(o)}</td>`}
+          </tr>`).join('')}${b ? `<tr class="ord-table__bank"><td colspan="5">${b}</td></tr>` : ''}</tbody>`;   // 입금 계좌 · 배송 정보: 맨 앞 칸부터 · 위 상품 줄과 구분선 없이
         }).join('')}
       </table></div>`;
 
@@ -432,7 +492,7 @@
           <div class="ord__head"><span class="ord__date">${esc(ymd(o.created_at))}</span><span class="ord__no">${esc(o.id)}</span>${test(o)}${stHtml(o)}${note(o)}</div>
           ${prog(o)}
           <ul class="ord__items">${itemsOf(o).map((x) => `<li class="ord__item">${thumb(x)}<span class="ord__text">${nameHtml(x)}<span class="ord__meta">${esc(t('qty'))} ${x.qty} · ${esc(won(x.sum))}</span></span></li>`).join('')}</ul>
-          <div class="ord__foot"><span class="ord__sum">${esc(t('ordTotal'))} <b>${esc(won(o.amount))}</b>${o.shipping ? ` <span class="ord__ship">(${esc(t('shipFee'))} ${esc(won(o.shipping))})</span>` : ''}</span>${receipt(o)}</div>
+          <div class="ord__foot"><span class="ord__sum">${esc(t('ordTotal'))} <b>${esc(won(o.amount))}</b>${o.shipping ? ` <span class="ord__ship">(${esc(t('shipFee'))} ${esc(won(o.shipping))})</span>` : ''}${o.points_used ? ` <span class="ord__ship">· ${esc(t('ordPts', { amount: won(o.points_used) }))}</span>` : ''}</span>${receipt(o)}</div>
           ${b ? `<p class="ord__bank">${b}</p>` : ''}
           ${cancelBtn(o)}
         </li>`;
@@ -452,11 +512,18 @@
         ordList.hidden = none;
         if (none) { bar.innerHTML = ''; ordList.innerHTML = ''; return; }
         const rows = list.filter((o) => view === 'all' || o.status === view);
-        const canceled = count('canceled');
-        bar.innerHTML = `<p class="ords__count">${esc(view === 'all' ? t('ordAll') : t(`ordSt_${view}`))} <b>${esc(t('ordCount', { n: rows.length }))}</b></p>
-          <p class="ords__links">${canceled && view !== 'canceled' ? `<button type="button" data-ord-view="canceled">${esc(t('ordSt_canceled'))} ${canceled}</button>` : ''}${view !== 'all' ? `<button type="button" data-ord-view="all">${esc(t('ordShowAll'))}</button>` : ''}</p>`;
-        ordList.innerHTML = !rows.length ? `<p class="ords__none">${esc(t('ordNoneHere'))}</p>`
-          : PC ? tableHtml(rows) : `<ul class="ords__cards">${rows.map(cardHtml).join('')}</ul>`;
+        const listHtml = (rs) => (PC ? tableHtml(rs) : `<ul class="ords__cards">${rs.map(cardHtml).join('')}</ul>`);
+        const countHtml = (label, n) => `<p class="ords__count">${esc(label)} <b>${esc(t('ordCount', { n }))}</b></p>`;
+        const links = view !== 'all' ? `<p class="ords__links"><button type="button" data-ord-view="all">${esc(t('ordShowAll'))}</button></p>` : '';   // 단계를 골랐을 때만 '전체 보기' (취소 완료는 '지난 주문'에 이미 보여서 따로 링크 없음)
+        if (view === 'all') {
+          /* 전체: '진행 중인 주문'(입금 대기 · 결제 완료 · 배송 중)과 '지난 주문'(배송 완료 · 취소 완료)을 나눠 보여 줌 (사장님 지시 2026-12) */
+          const groups = [['ordGroupNow', rows.filter((o) => !PAST.includes(o.status))], ['ordGroupPast', rows.filter((o) => PAST.includes(o.status))]].filter((g) => g[1].length);
+          bar.innerHTML = countHtml(t(groups[0][0]), groups[0][1].length) + links;
+          ordList.innerHTML = groups.map((g, i) => `${i ? `<div class="ords__bar ords__bar--sub">${countHtml(t(g[0]), g[1].length)}</div>` : ''}${listHtml(g[1])}`).join('');
+          return;
+        }
+        bar.innerHTML = countHtml(t(`ordSt_${view}`), rows.length) + links;
+        ordList.innerHTML = !rows.length ? `<p class="ords__none">${esc(t('ordNoneHere'))}</p>` : listHtml(rows);
       };
       /* 취소 창 — 사유를 고르고 '주문 취소하기' / '취소 요청하기' */
       let dlg = null;
@@ -548,7 +615,7 @@
         if (!c || !u) { ordMsg.textContent = t('ordLoadFail'); return; }
         try {
           const { data, error } = await c.from('shop_orders')
-            .select('id,status,test,amount,shipping,items,receipt_url,pay_info,created_at,confirmed_at,cancel_requested_at,cancel_rejected_at,courier,tracking_no')
+            .select('id,status,test,amount,shipping,points_used,items,receipt_url,pay_info,created_at,confirmed_at,cancel_requested_at,cancel_rejected_at,courier,tracking_no,delivery,preorder,ship_from')
             .eq('user_id', u.id).in('status', SHOWN)
             .order('created_at', { ascending: false }).limit(100);
           if (error) throw error;
@@ -562,20 +629,70 @@
       };
     })();
 
+    /* ---------- 적립금 (supabase/web26): 배송 완료된 주문의 상품 금액(배송비 제외) × 1% — 사장님 지시 2026-12
+       보유 적립금(my_points) · 적립 예정(입금 대기 · 결제 완료 · 배송 중인 실제 주문) · 내역 (적립 + / 회수 −)
+       테스트 결제 주문은 적립되지 않음 · 지금은 적립만 (결제할 때 쓰는 기능은 나중에)
+       적립률을 바꾸면 supabase 의 shop_points_rate() · checkout.js 의 POINT_RATE 도 같게 */
+    const POINT_RATE = 0.01;
+    const loadPoints = (() => {
+      const box = root.querySelector('[data-points]');
+      if (!box) return () => {};
+      const balEl = box.querySelector('[data-pts-balance]');
+      const penEl = box.querySelector('[data-pts-pending]');
+      const listEl = box.querySelector('[data-pts-list]');
+      const won = (n) => (window.PM_SHOP ? window.PM_SHOP.won(n) : `₩ ${Number(n).toLocaleString('ko-KR')}`);
+      const ymd = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
+      let data = null;   // { balance, pending, rows } · 'fail'
+      const render = () => {
+        if (data === 'fail') { balEl.textContent = penEl.textContent = '–'; listEl.innerHTML = `<li class="pts__none">${esc(t('ptsLoadFail'))}</li>`; return; }
+        if (!data) { balEl.textContent = penEl.textContent = '…'; listEl.innerHTML = ''; return; }
+        balEl.textContent = won(data.balance);
+        penEl.textContent = won(data.pending);
+        listEl.innerHTML = data.rows.length ? data.rows.map((r) => `<li class="pts__row">
+            <span class="pts__date">${esc(ymd(r.created_at))}</span>
+            <span class="pts__what">${esc(t({ earn: 'ptsEarn', revoke: 'ptsRevoke', use: 'ptsUse', refund: 'ptsRefund' }[r.kind] || 'ptsAdjust'))}${r.order_id ? `<small>${esc(r.order_id)}</small>` : r.note ? `<small>${esc(r.note)}</small>` : ''}</span>
+            <b class="pts__amt${r.amount < 0 ? ' is-minus' : ''}">${r.amount > 0 ? '+' : '−'}${esc(won(Math.abs(r.amount)).replace(/^₩\s*/, ''))}</b>
+          </li>`).join('') : `<li class="pts__none">${esc(t('ptsEmpty'))}</li>`;
+      };
+      PM.onLang(render);
+      return async () => {
+        const c = A.client && A.client();
+        const u = A.user();
+        if (!c || !u) return;
+        data = null;
+        render();
+        try {
+          const [rows, bal, pend] = await Promise.all([
+            c.from('shop_points').select('id,order_id,kind,amount,note,created_at').eq('user_id', u.id).order('created_at', { ascending: false }).limit(100),
+            c.rpc('my_points'),
+            c.from('shop_orders').select('subtotal,amount,shipping,points_used').eq('user_id', u.id).eq('test', false).in('status', ['waiting', 'paid', 'shipped']).limit(100),
+          ]);
+          if (rows.error || bal.error || pend.error) throw rows.error || bal.error || pend.error;
+          const base = (o) => Math.max(0, (o.subtotal != null ? o.subtotal : (o.amount || 0) - (o.shipping || 0)) - (o.points_used || 0));   // 적립금으로 낸 부분은 적립 제외 (supabase/web30)
+          data = { balance: Number(bal.data) || 0, pending: (pend.data || []).reduce((sum, o) => sum + Math.floor(base(o) * POINT_RATE), 0), rows: rows.data || [] };
+        } catch (err) {
+          console.error(err);
+          data = 'fail';
+        }
+        render();
+      };
+    })();
+
     const openMy = async () => {
       showAdminLink();
       const u = A.user();
       if (!u) return;
       show('my');
-      goPanel(location.hash.slice(1));
+      showPanel(location.hash.slice(1), false);   // 처음 열 때는 효과 없이
       loadOrders();
+      loadPoints();
       const F = infoForm.elements;
       F.email.value = u.email || '';
       showErr(infoForm, null);
       try { customer = await A.getCustomer(); } catch (err) { customer = null; showErr(infoForm, err); }
       firstBox.hidden = Boolean(customer);
       setInfoMode(!customer);   // 처음 쓰는 회원은 바로 입력 칸, 아니면 보기
-      if (!customer) openPanel('info', false);   // 웹을 처음 쓰는 회원: 정보·동의 입력이 필요하니 회원 정보 칸을 먼저
+      if (!customer) openPanel('info', false, false);   // 웹을 처음 쓰는 회원: 정보·동의 입력이 필요하니 회원 정보 칸을 먼저
       const verified = Boolean(customer && customer.identity_verified_at);
       F.phone.readOnly = verified;   // 본인인증한 번호는 고정 (서버에서도 고정)
       root.querySelector('[data-phone-hint]').textContent = verified ? t('phoneVerified') : '';
@@ -672,7 +789,7 @@
       addresses = [];
       closeAddrForm();
       history.replaceState(null, '', location.pathname + location.search);
-      goPanel('');
+      showPanel('', false);
       window.scrollTo(0, 0);
     };
     const withdrawDialog = () => {

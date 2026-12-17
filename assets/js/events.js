@@ -5,7 +5,9 @@
    - 분류 탭: ALL · 각 묶음(layout.js 의 MATTERS, 예: THE BOTANICAL) — 주소 /matter/?c=the-botanical
      행사 이름이 묶음의 match 로 시작하면 그 묶음 (예: 'THE BOTANICAL VOL.03'). 목록은 예정 · 진행 중(가까운 순) 다음에 지난 행사(최근 순)
    - 포스터는 자르지 않고 전체가 보이게 (세로 포스터 그대로)
-   - [지도] 버튼: 관리자가 넣은 지도 링크(사이트 전용 표 matter_event_extras · supabase/web11_event_map.sql)가 있으면 그 주소,
+   - 회차 줄 (상세 · 사장님 지시 2026-12): 같은 묶음(THE BOTANICAL 등)의 행사가 둘 이상이면 식물의 '같은 속' 줄처럼 포스터 썸네일 + VOL.02 …
+     를 최신 회차부터(왼쪽) 나란히 · 행사 설명은 부제 바로 아래 — 누르면 새로고침 없이 그 회차로 넘어감 (식물과 같은 옆으로 밀리는 효과 · style.css .page-ev)
+   - [지도] 버튼 (PC · 모바일은 장소 글자 자체가 링크 — layout.js PM_VENUE_LINK): 관리자가 넣은 지도 링크(사이트 전용 표 matter_event_extras · supabase/web11_event_map.sql)가 있으면 그 주소,
      없으면 장소의 주소 부분('·' 뒤)으로 네이버 지도 검색
    PC(plantmatter-web)와 모바일(plantmatter-mobile) 저장소에 같은 파일이 있으니 둘 다 고쳐 주세요. */
 (() => {
@@ -79,10 +81,24 @@
   }).filter(Boolean);
   const label = (x) => (x.ig && x.name === x.ig ? `@${x.ig}` : x.name);   // 이름 없이 아이디만 쓴 곳은 '@아이디'로
   const peopleText = (list) => (Array.isArray(list) ? list : []).map((x) => (x.ig && x.name === x.ig ? `@${x.ig}` : `${x.name}${x.ig ? ` @${x.ig}` : ''}`)).join('\n');
-  const peopleHtml = (list) => (Array.isArray(list) ? list : []).filter((x) => x && x.name).map((x) => {
-    const h = igHandle(x.ig);
-    return h ? `<a class="ev__ig" href="https://www.instagram.com/${h}/" target="_blank" rel="noopener" title="@${h}">${esc(label(x))}</a>` : `<span>${esc(x.name)}</span>`;
-  }).join('<span class="ev__sep" aria-hidden="true">·</span>');
+  /* 이름 하나(띄어쓰기 포함)는 한 덩어리 — 줄은 이름과 이름 사이에서만 바뀜 · 사이의 '·' 는 style.css .ev__p::before (줄 맨 앞의 '·' 는 안 보임) */
+  const peopleHtml = (list) => {
+    const items = (Array.isArray(list) ? list : []).filter((x) => x && x.name).map((x) => {
+      const h = igHandle(x.ig);
+      return `<li class="ev__p">${h ? `<a class="ev__ig" href="https://www.instagram.com/${h}/" target="_blank" rel="noopener" title="@${h}">${esc(label(x))}</a>` : `<span>${esc(x.name)}</span>`}</li>`;
+    });
+    return items.length ? `<ul class="ev__plist">${items.join('')}</ul>` : '';
+  };
+  /* 참여 업체 · 스폰서: 접고 펴는 줄 (사장님 지시 2026-12) — 접힘: 이름들을 한 줄로 미리 보기(넘치면 …) + 화살표 · 펼침: 지금 목록 그대로 (style.css .ev__fold) */
+  const foldHtml = (title, list) => {
+    const html = peopleHtml(list);
+    if (!html) return '';
+    const preview = list.filter((x) => x && x.name).map(label).join(' · ');
+    return `<details class="ev__fold">
+      <summary><span class="ev__fold-k">${esc(title)}</span><span class="ev__fold-v">${esc(preview)}</span><svg class="ev__fold-chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></summary>
+      <div class="ev__people ev__fold-body">${html}</div>
+    </details>`;
+  };
   window.PM_EVENTS = { posterUrl, stateOf, dateRange, todayKst, seriesOf, cleanMap, extrasOf, mapUrl, igHandle, parsePeople, peopleText };
 
   /* ---------- 목록 (/matter/) ---------- */
@@ -201,31 +217,96 @@
     const id = new URLSearchParams(location.search).get('id') || '';
     const crumb = document.querySelector('[data-ev-crumb]');
     let ev = null;
+    let all = [];   // 모든 행사 (회차 줄)
     let state = 'loading';   // loading | ok | none
-    /* 포스터 넘겨 보기: 손가락 · 트랙패드로 옆으로 밀기 (scroll-snap) · 점 · 키보드 ← → */
+    /* 포스터 넘겨 보기: 손가락 · 트랙패드로 옆으로 밀기 (scroll-snap) · 점 · 키보드 ← →
+       자동 넘김 (사장님 지시 2026-12-12): 6초마다 다음 포스터 · 마지막 다음은 다시 첫 장 (되감지 않고 계속 앞으로 —
+       첫 장 복사본을 맨 뒤에 붙여 두고, 거기 도착하면 조용히 진짜 첫 장으로 바꿈)
+       손가락으로 누르고 있는 동안 · 다른 탭을 볼 때 · '동작 줄이기' 설정이면 멈춤 · 직접 넘기면 (점 · 키보드 · 밀기) 그때부터 다시 6초 */
+    const EV_INTERVAL = 6000;
+    let galStop = () => {};
     const setupGal = () => {
+      galStop();
+      galStop = () => {};
       const track = detail.querySelector('[data-ev-track]');
       const dots = [...detail.querySelectorAll('[data-ev-dot]')];
       if (!track || dots.length < 2) return;
-      const cur = () => Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+      const n = dots.length;
+      const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const clone = track.children[0].cloneNode(true);
+      clone.setAttribute('aria-hidden', 'true');
+      clone.querySelectorAll('img').forEach((im) => { im.alt = ''; im.removeAttribute('loading'); });
+      track.appendChild(clone);
+      const w = () => Math.max(1, track.clientWidth);
+      const raw = () => Math.round(track.scrollLeft / w());
+      const cur = () => raw() % n;
       const go = (k) => {
-        const i = Math.max(0, Math.min(dots.length - 1, k));
-        track.scrollTo({ left: i * track.clientWidth, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        const i = Math.max(0, Math.min(n, k));   // n = 첫 장 복사본 (마지막 다음)
+        track.scrollTo({ left: i * w(), behavior: calm() ? 'auto' : 'smooth' });
       };
       let raf = 0;
       const mark = () => {
         raf = 0;
+        if (raw() >= n && Math.abs(track.scrollLeft - n * w()) < 2) track.scrollTo({ left: 0, behavior: 'instant' });   // 복사본에 도착 → 진짜 첫 장
         const k = cur();
         dots.forEach((d, i) => { d.classList.toggle('is-active', i === k); d.setAttribute('aria-current', String(i === k)); });
       };
+      let timer = 0;
+      let held = false;
+      const arm = () => {
+        clearTimeout(timer);
+        if (held || calm() || document.hidden || !track.isConnected) return;
+        timer = setTimeout(() => { go(cur() + 1); arm(); }, EV_INTERVAL);
+      };
       track.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(mark); }, { passive: true });
-      dots.forEach((d) => d.addEventListener('click', () => go(Number(d.dataset.evDot))));
+      dots.forEach((d) => d.addEventListener('click', () => { go(Number(d.dataset.evDot)); arm(); }));
       track.addEventListener('keydown', (e) => {
         if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
         e.preventDefault();
         go(cur() + (e.key === 'ArrowRight' ? 1 : -1));
+        arm();
       });
+      const hold = () => { held = true; clearTimeout(timer); };
+      const release = () => { held = false; arm(); };
+      track.addEventListener('pointerdown', hold);
+      track.addEventListener('touchstart', hold, { passive: true });
+      ['pointerup', 'pointercancel', 'touchend', 'touchcancel'].forEach((t) => track.addEventListener(t, release, { passive: true }));
+      track.addEventListener('wheel', () => arm(), { passive: true });   // 트랙패드로 옆으로 밀면 그때부터 다시 6초
+      const onVis = () => (document.hidden ? clearTimeout(timer) : arm());
+      document.addEventListener('visibilitychange', onVis);
+      galStop = () => { clearTimeout(timer); document.removeEventListener('visibilitychange', onVis); };
       mark();
+      arm();
+    };
+    /* 회차 이름: 제목 → 부제 순서로 'VOL.03' 을 찾고, 없으면 묶음 이름을 뺀 나머지 제목, 그래도 없으면 연도 */
+    const editionOf = (e) => {
+      const m = `${e.title || ''} ${e.subtitle || ''}`.match(/VOL\.?\s*0*(\d{1,3})/i);
+      if (m) return `VOL.${m[1].padStart(2, '0')}`;
+      const x = seriesOf(e);
+      const rest = x ? String(e.title || '').trim().slice(String(x.match || x.name).trim().length).trim() : '';
+      return rest || String(e.starts_on || '').slice(0, 4);
+    };
+    const editionsOf = (e) => {
+      const x = e && seriesOf(e);
+      if (!x) return [];
+      const list = all.filter((y) => { const z = seriesOf(y); return z && z.id === x.id; }).sort((a, b) => b.starts_on.localeCompare(a.starts_on));   // 최신 회차가 왼쪽 (사장님 지시 2026-12)
+      return list.length < 2 ? [] : list;
+    };
+    const editionsHtml = () => {
+      const list = editionsOf(ev);
+      if (!list.length) return '';
+      const x = seriesOf(ev);
+      return `<nav class="pd-sib ev-sib" aria-label="${esc(t('evEditions', { name: x.name }))}">
+          <p class="pd-sib__label">${esc(x.name)}</p>
+          <ul class="pd-sib__list">${list.map((e) => {
+            const here = e.id === ev.id;
+            const img = (e.poster_paths || [])[0];
+            return `<li><a class="pd-sib__item${here ? ' is-here' : ''}${stateOf(e) === 'past' ? ' is-past' : ''}" href="/event/?id=${encodeURIComponent(e.id)}" data-ev-id="${esc(e.id)}"${here ? ' aria-current="true"' : ''} title="${esc(e.title)}">
+              <span class="pd-sib__img">${img ? `<img src="${esc(posterUrl(img))}" alt="" loading="lazy">` : ''}</span>
+              <span class="pd-sib__name">${esc(editionOf(e))}</span>
+            </a></li>`;
+          }).join('')}</ul>
+        </nav>`;
     };
     const render = () => {
       const lang = PM.getLang();
@@ -239,14 +320,20 @@
       document.title = `${ev.title} — PLANT MATTER`;
       const posters = ev.poster_paths || [];
       const map = ev.venue ? mapUrl(ev) : '';
+      /* 장소: PC 는 '장소 [지도 보기]' · 모바일은 장소 글자 자체가 지도 링크 (사장님 지시 2026-12 · layout.js PM_VENUE_LINK) */
+      const venueHtml = (venue, url) => {
+        if (!url) return esc(venue);
+        if (window.PM_VENUE_LINK === true) return `<a class="ev__venue" href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(`${venue} — ${t('evMap')}`)}">${esc(venue)}</a>`;
+        return `${esc(venue)} <a class="ev__map" href="${esc(url)}" target="_blank" rel="noopener">${esc(t('evMap'))}</a>`;
+      };
       const link = /^https?:\/\//i.test(ev.link_url || '') ? ev.link_url : '';
       const n = posters.length;
       const X = extrasOf(ev);
-      const vendors = peopleHtml(X.vendors);
-      const sponsors = peopleHtml(X.sponsors);
+      const vendors = foldHtml(t('evVendors'), X.vendors);
+      const sponsors = foldHtml(t('evSponsors'), X.sponsors);
       /* 포스터: 옆으로 넘겨 보기 (모바일 상품 사진처럼 · 점 · 화살표 없음) — PC 는 왼쪽 칸 너비에 꽉 차게 (style.css .ev-gal) */
       detail.innerHTML = `
-        <div class="pd__media ev__media">
+        <div class="pd__media ev__media${stateOf(ev) === 'past' ? ' is-past' : ''}">
           ${n ? `<div class="ev-gal">
             <div class="ev-gal__track" data-ev-track${n > 1 ? ` tabindex="0" role="group" aria-roledescription="carousel" aria-label="${esc(ev.title)}"` : ''}>
               ${posters.map((p, i) => `<figure class="ev__poster"><img src="${esc(posterUrl(p))}" alt="${esc(i ? `${ev.title} ${i + 1}` : ev.title)}"${i ? ' loading="lazy"' : ''}></figure>`).join('')}
@@ -260,13 +347,13 @@
             <p class="ev__meta">${stateHtml(ev)}<span>${esc(dateRange(ev, lang))}</span></p>
             <h1 class="pd__name">${esc(ev.title)}</h1>
             ${ev.subtitle ? `<p class="pd__sci ev__sub">${esc(ev.subtitle)}</p>` : ''}
+            ${ev.description ? `<p class="pd__desc ev__desc">${esc(ev.description)}</p>` : ''}
             <dl class="ev__dl">
               <div><dt>${esc(t('evWhen'))}</dt><dd>${esc(dateRange(ev, lang))}</dd></div>
-              ${ev.venue ? `<div><dt>${esc(t('evWhere'))}</dt><dd>${esc(ev.venue)}${map ? ` <a class="ev__map" href="${esc(map)}" target="_blank" rel="noopener">${esc(t('evMap'))}</a>` : ''}</dd></div>` : ''}
-              ${vendors ? `<div><dt>${esc(t('evVendors'))}</dt><dd class="ev__people">${vendors}</dd></div>` : ''}
-              ${sponsors ? `<div><dt>${esc(t('evSponsors'))}</dt><dd class="ev__people">${sponsors}</dd></div>` : ''}
+              ${ev.venue ? `<div><dt>${esc(t('evWhere'))}</dt><dd>${venueHtml(ev.venue, map)}</dd></div>` : ''}
             </dl>
-            ${ev.description ? `<p class="pd__desc ev__desc">${esc(ev.description)}</p>` : ''}
+            ${vendors}${sponsors}
+            ${editionsHtml()}
             <div class="ev__actions">
               ${link ? `<a class="btn-buy" href="${esc(link)}" target="_blank" rel="noopener">${esc(t('evMore'))}</a>` : ''}
               <a class="btn-line" href="/matter/">${esc(t('evBack'))}</a>
@@ -282,12 +369,64 @@
           + `<span aria-current="page">${esc(ev.title)}</span>`;
       }
     };
+    /* 회차 줄을 누르면 새로고침 없이 그 회차로 (식물 product.js swapTo 와 같은 방식 · 회차 줄은 화면에서 같은 자리에 머묾) */
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const preload = (src) => new Promise((done) => { if (!src) { done(); return; } const im = new Image(); im.onload = im.onerror = () => done(); im.src = src; setTimeout(done, 700); });
+    let swapping = false;
+    const swapTo = async (nextId, push) => {
+      const next = all.find((e) => e.id === nextId);
+      if (!next || !ev || next.id === ev.id || swapping) return;
+      swapping = true;
+      const order = editionsOf(ev).map((e) => e.id);
+      const dir = order.indexOf(next.id) < order.indexOf(ev.id) ? -1 : 1;   // 왼쪽(더 최신) 회차면 -1
+      const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const oldRow = detail.querySelector('.ev-sib');
+      const rowTop = oldRow ? oldRow.getBoundingClientRect().top : null;
+      detail.style.setProperty('--pd-dir', String(dir));
+      if (animate) {
+        detail.classList.add('is-leaving');
+        await Promise.all([wait(230), preload((next.poster_paths || [])[0] && posterUrl(next.poster_paths[0]))]);
+      }
+      ev = next;
+      if (push) history.pushState({ pmEvent: ev.id }, '', `/event/?id=${encodeURIComponent(ev.id)}`);
+      detail.classList.remove('is-leaving');
+      if (animate) detail.classList.add('is-entering');
+      render();
+      const newRow = detail.querySelector('.ev-sib');
+      if (oldRow && newRow) {   // 썸네일이 다시 그려지며 깜빡이지 않게 원래 줄을 다시 끼우고 테두리만 옮김
+        newRow.replaceWith(oldRow);
+        oldRow.querySelectorAll('.pd-sib__item').forEach((a) => {
+          const here = a.dataset.evId === ev.id;
+          a.classList.toggle('is-here', here);
+          if (here) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+        });
+      }
+      const row = detail.querySelector('.ev-sib');
+      if (row && rowTop != null) window.scrollBy(0, row.getBoundingClientRect().top - rowTop);
+      if (animate) {
+        void detail.offsetWidth;
+        detail.classList.remove('is-entering');
+        await wait(420);
+      }
+      swapping = false;
+    };
+    detail.addEventListener('click', (e) => {
+      const a = e.target.closest('.ev-sib .pd-sib__item');
+      if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      if (a.classList.contains('is-here')) return;
+      swapTo(a.dataset.evId, true);
+    });
+    window.addEventListener('popstate', () => {
+      const nid = new URLSearchParams(location.search).get('id');
+      if (ev && nid && nid !== ev.id) swapTo(nid, false);
+    });
     PM.onLang(render);
     if (!/^[0-9a-f-]{36}$/i.test(id)) { state = 'none'; render(); }
     else {
-      fetch(`${SUPA}/rest/v1/matter_events?select=*,matter_event_extras(*)&id=eq.${encodeURIComponent(id)}`, { headers: { apikey: KEY } })   // 옆 표 전체 (지도 링크 · 참여 업체 · 스폰서)
+      fetch(`${SUPA}/rest/v1/matter_events?select=*,matter_event_extras(*)&order=starts_on.desc`, { headers: { apikey: KEY } })   // 모든 행사 + 옆 표(지도 링크 · 참여 업체 · 스폰서) — 회차 줄에 씀
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-        .then((rows) => { ev = rows && rows[0]; state = ev ? 'ok' : 'none'; render(); })
+        .then((rows) => { all = Array.isArray(rows) ? rows : []; ev = all.find((e) => e.id === id) || null; state = ev ? 'ok' : 'none'; render(); })
         .catch((err) => { console.error(err); state = 'none'; render(); });
     }
   }

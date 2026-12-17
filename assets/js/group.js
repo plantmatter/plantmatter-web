@@ -56,11 +56,19 @@
       if (on) p.setAttribute('aria-current', 'page'); else p.removeAttribute('aria-current');
     });
   };
+  /* '판매 중인 상품만 보기' 체크 — 제품 목록이 있는 PRODUCT · COLLAB 만 (COLLAB 의 ALL 협업 카드 화면에서는 숨김) */
+  const sale = G.field !== 'matter' && window.PM_SHOP && window.PM_SHOP.mountSaleToggle ? window.PM_SHOP.mountSaleToggle(countEl, () => renderContent()) : null;
+  const noneEl = document.createElement('p');
+  noneEl.className = 'list__empty';
+  noneEl.hidden = true;
+  if (emptyEl) emptyEl.after(noneEl);
   const renderContent = () => {
     const c = ITEMS.find((x) => x.id === cur);
     const label = c ? c.name : ITEMS.length ? 'ALL' : G.name;
     titleEl.textContent = label;
     document.title = `${label} — PLANT MATTER`;
+    noneEl.hidden = true;
+    if (sale) sale.show(!(!c && G.allCards));
     if (!c && G.allCards) {
       countEl.textContent = t('collabCount', { n: ITEMS.length });
       gridEl.innerHTML = ITEMS.map(card).join('');
@@ -68,11 +76,14 @@
       return;
     }
     /* 이 항목의 제품 (ALL 이면 이 묶음의 모든 제품) — PLANT 목록과 같은 카드 */
-    const list = (window.PM_PRODUCTS || []).filter((p) => (c ? p[G.field] === c.id : ITEMS.some((x) => x.id === p[G.field])));
+    const all = (window.PM_PRODUCTS || []).filter((p) => (c ? p[G.field] === c.id : ITEMS.some((x) => x.id === p[G.field])));
+    const list = sale && sale.on() ? all.filter(window.PM_SHOP.onSale) : all;
     const lang = PM.getLang();
-    countEl.textContent = list.length ? t('countItems', { n: list.length }) : '';
+    countEl.textContent = all.length ? t('countItems', { n: list.length }) : '';
     gridEl.innerHTML = window.PM_SHOP ? list.map((p) => window.PM_SHOP.cardHtml(p, lang)).join('') : '';
-    emptyEl.hidden = list.length > 0;
+    emptyEl.hidden = all.length > 0;
+    noneEl.hidden = !(all.length && !list.length);
+    noneEl.textContent = t('onSaleNone');
   };
   const render = () => { renderPills(); renderContent(); };
 
