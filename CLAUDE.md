@@ -69,7 +69,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - 제품(PRODUCT) · 협업 제품(COLLAB)은 지금처럼 관리자에서 정한 순서(sort · ↑↓)
 - **NEW 표시** (사장님 지시 2026-12-14 · 시안 B): 새로 올린 식물은 올린 때(created_at)부터 3일(72시간) 동안 목록 카드 이름 위에 작은 초록 'NEW' — shop.js `isNew` · `NEW_HOURS` · i18n `newTag` · style.css `.card__tag--new`
   **SOLD OUT 도 사진 위 라벨이 아니라 같은 자리**(이름 위 작은 글씨 · `.card__tag--sold`) · 품절이면 NEW 대신 SOLD OUT 만 · 제품 · 협업은 NEW 없음
-  **SOLD OUT 표시는 빨간색** (사장님 지시 2026-12-17 · style.css `--sold`): 목록 카드는 빨간 글씨 · 상품 화면 [SOLD OUT](프리오더 마감 포함)은 빨간 바탕 흰 글씨 (product.js `is-sold`) · '가격 문의'는 회색 그대로
+  **SOLD OUT 표시는 빨간색** (사장님 지시 2026-12-17 · style.css `--sold`): 목록 카드는 빨간 글씨 · 상품 화면 [SOLD OUT](프리오더 마감 포함) 버튼은 빨간색 말고 원래대로 회색 (`.btn-buy:disabled` · 사장님 지시 2026-12-17 변경)
 
 ## 상품 목록 '판매 중인 상품만 보기' (사장님 지시 2026-12-14)
 
