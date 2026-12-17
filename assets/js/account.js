@@ -386,7 +386,7 @@
     };
     /* ---------- 주문내역/배송현황 (마이페이지 맨 위) ----------
        배송 현황 표: 입금 대기 › 결제 완료 › 배송 중 › 배송 완료 — 단계별 건수를 점 · 선으로 이은 줄 (네이버 주문처럼) · 누르면 그 단계 주문만, 한 번 더 누르면 전체
-       주문 목록: PC 는 표 (주문일자 · 상품 정보 · 수량 · 상품 금액 · 주문 상태), 모바일은 카드 + 진행 막대
+       주문 목록: 표 (주문일자 · 상품 정보 · 수량 · 상품 금액 · 주문 상태) — PC · 모바일 같은 구성 (사장님 지시 2026-12-18 · 모바일은 style.css 가 화면 너비에 맞춰 작게)
        내 주문만 읽음 (supabase/web10 RLS — 관리자는 모든 주문이 읽히므로 user_id 로 꼭 거름) · 배송 완료(delivered): supabase/web19
        결제를 시작만 하고 끝내지 않은 주문(pending · reserved · failed)은 보이지 않음
        주문 취소 (네이버 주문처럼 · supabase/web22 · 결제 서버 shop-payment action=cancel):
@@ -400,11 +400,9 @@
       const ordList = ords.querySelector('[data-ord-list]');
       const ordEmpty = ords.querySelector('[data-ord-empty]');
       const ordMsg = ords.querySelector('[data-ord-msg]');
-      const PC = window.PM_GALLERY === 'stack';   // PC 사이트 (layout.js) — 표로 · 모바일은 카드로
       const SHOWN = ['waiting', 'paid', 'shipped', 'delivered', 'canceled'];
       const STEPS = ['waiting', 'paid', 'shipped', 'delivered'];
       const PAST = ['delivered', 'canceled'];   // '지난 주문' — 나머지(입금 대기 · 결제 완료 · 배송 중)는 '진행 중인 주문'
-      const PROG = ['paid', 'shipped', 'delivered'];   // 모바일 카드마다 진행 막대 (입금 대기 · 취소 · 배송 완료는 막대 없이 상태만)
       let orders = null;   // null: 아직 읽는 중 · 실패
       let view = 'all';
       const ymd = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
@@ -446,11 +444,6 @@
         const soon = !o.tracking_no && o.status === 'shipped' && o.courier !== 'direct' ? ` · ${esc(t('ordTrackSoon'))}` : '';
         return `${esc(t('ordShipInfo'))}: ${esc(S.courierName(o.courier, PM.getLang()))}${o.tracking_no ? ` ${esc(o.tracking_no)}` : ''}${url ? ` · <a class="ord__track" href="${esc(url)}" target="_blank" rel="noopener">${esc(t('ordTrack'))}</a>` : ''}${soon}`;
       };
-      const prog = (o) => {
-        if (o.status === 'delivered' || o.delivery === 'pickup') return '';   // 배송 완료 · 방문 수령은 진행 막대 없이 상태만 (사장님 지시 2026-12)
-        const k = PROG.indexOf(o.status);
-        return k < 0 ? '' : `<ol class="ord__prog">${PROG.map((st, i) => `<li class="${i < k ? 'is-done' : i === k ? 'is-now' : ''}">${esc(t(`ordSt_${st}`))}</li>`).join('')}</ol>`;
-      };
       const test = (o) => (o.test ? '<span class="ord__test">TEST</span>' : '');
       /* 취소: '' (못 함) · now (바로 취소) · request (취소 요청) · pending (요청을 보내 둔 상태) — 서버(shop-payment)가 다시 판단함 */
       const vaPaid = (o) => o.status === 'paid' && !!(o.pay_info && o.pay_info.virtualAccount);
@@ -469,10 +462,10 @@
         return m === 'now' || m === 'request' ? `<button class="ord__cancel" type="button" data-ord-cancel="${esc(o.id)}">${esc(t(m === 'now' ? 'ordCancelBtn' : 'ordCancelReqBtn'))}</button>` : '';
       };
 
-      /* PC: 표 — 한 주문의 상품이 여러 개면 주문일자 · 주문 상태 칸을 세로로 합침 · 입금 계좌는 그 주문 아래 한 줄 (맨 앞 칸부터 · 사이 줄 없음) */
+      /* 표 (PC · 모바일) — 한 주문의 상품이 여러 개면 주문일자 · 주문 상태 칸을 세로로 합침 · 입금 계좌는 그 주문 아래 한 줄 (맨 앞 칸부터 · 사이 줄 없음) */
       const tableHtml = (rows) => `<div class="ord-scroll"><table class="ord-table">
         <colgroup><col class="ord-table__c1"><col><col class="ord-table__c3"><col class="ord-table__c4"><col class="ord-table__c5"></colgroup>
-        <thead><tr><th>${esc(t('ordColDate'))}</th><th>${esc(t('ordColItem'))}</th><th>${esc(t('qty'))}</th><th>${esc(t('ordColPrice'))}</th><th>${esc(t('ordColStatus'))}</th></tr></thead>
+        <thead><tr><th>${esc(t('ordColDate'))}</th><th>${esc(t('ordColItem'))}</th><th>${esc(t('ordColQty'))}</th><th>${esc(t('ordColPrice'))}</th><th>${esc(t('ordColStatus'))}</th></tr></thead>
         ${rows.map((o) => {
           const items = itemsOf(o);
           const n = items.length;
@@ -486,19 +479,6 @@
           </tr>`).join('')}${b ? `<tr class="ord-table__bank"><td colspan="5">${b}</td></tr>` : ''}</tbody>`;   // 입금 계좌 · 배송 정보: 맨 앞 칸부터 · 위 상품 줄과 구분선 없이
         }).join('')}
       </table></div>`;
-
-      /* 모바일: 카드 — 위 날짜 · 주문번호 · 상태, 진행 막대, 상품, 결제 금액 */
-      const cardHtml = (o) => {
-        const b = bank(o) || track(o);
-        return `<li class="ord">
-          <div class="ord__head"><span class="ord__date">${esc(ymd(o.created_at))}</span><span class="ord__no">${esc(o.id)}</span>${test(o)}${stHtml(o)}${note(o)}</div>
-          ${prog(o)}
-          <ul class="ord__items">${itemsOf(o).map((x) => `<li class="ord__item">${thumb(x)}<span class="ord__text">${nameHtml(x)}<span class="ord__meta">${esc(t('qty'))} ${x.qty} · ${esc(won(x.sum))}</span></span></li>`).join('')}</ul>
-          <div class="ord__foot"><span class="ord__sum">${esc(t('ordTotal'))} <b>${esc(won(o.amount))}</b>${o.shipping ? ` <span class="ord__ship">(${esc(t('shipFee'))} ${esc(won(o.shipping))})</span>` : ''}${o.points_used ? ` <span class="ord__ship">· ${esc(t('ordPts', { amount: won(o.points_used) }))}</span>` : ''}</span>${receipt(o)}</div>
-          ${b ? `<p class="ord__bank">${b}</p>` : ''}
-          ${cancelBtn(o)}
-        </li>`;
-      };
 
       const render = () => {
         const list = orders || [];
@@ -514,18 +494,17 @@
         ordList.hidden = none;
         if (none) { bar.innerHTML = ''; ordList.innerHTML = ''; return; }
         const rows = list.filter((o) => view === 'all' || o.status === view);
-        const listHtml = (rs) => (PC ? tableHtml(rs) : `<ul class="ords__cards">${rs.map(cardHtml).join('')}</ul>`);
         const countHtml = (label, n) => `<p class="ords__count">${esc(label)} <b>${esc(t('ordCount', { n }))}</b></p>`;
         const links = view !== 'all' ? `<p class="ords__links"><button type="button" data-ord-view="all">${esc(t('ordShowAll'))}</button></p>` : '';   // 단계를 골랐을 때만 '전체 보기' (취소 완료는 '지난 주문'에 이미 보여서 따로 링크 없음)
         if (view === 'all') {
           /* 전체: '진행 중인 주문'(입금 대기 · 결제 완료 · 배송 중)과 '지난 주문'(배송 완료 · 취소 완료)을 나눠 보여 줌 (사장님 지시 2026-12) */
           const groups = [['ordGroupNow', rows.filter((o) => !PAST.includes(o.status))], ['ordGroupPast', rows.filter((o) => PAST.includes(o.status))]].filter((g) => g[1].length);
           bar.innerHTML = countHtml(t(groups[0][0]), groups[0][1].length) + links;
-          ordList.innerHTML = groups.map((g, i) => `${i ? `<div class="ords__bar ords__bar--sub">${countHtml(t(g[0]), g[1].length)}</div>` : ''}${listHtml(g[1])}`).join('');
+          ordList.innerHTML = groups.map((g, i) => `${i ? `<div class="ords__bar ords__bar--sub">${countHtml(t(g[0]), g[1].length)}</div>` : ''}${tableHtml(g[1])}`).join('');
           return;
         }
         bar.innerHTML = countHtml(t(`ordSt_${view}`), rows.length) + links;
-        ordList.innerHTML = !rows.length ? `<p class="ords__none">${esc(t('ordNoneHere'))}</p>` : listHtml(rows);
+        ordList.innerHTML = !rows.length ? `<p class="ords__none">${esc(t('ordNoneHere'))}</p>` : tableHtml(rows);
       };
       /* 취소 창 — 사유를 고르고 '주문 취소하기' / '취소 요청하기' */
       let dlg = null;
