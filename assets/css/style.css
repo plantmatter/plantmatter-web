@@ -567,7 +567,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .ords__count b { font-weight: 500; color: var(--text); }
 .ords__links { display: flex; gap: 16px; margin: 0; }
 .ords__links button { padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: var(--mid); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-.my-panel.ords { max-width: 774px; margin-inline: auto; }   /* 주문 및 배송: 860px 에서 적립금과 같은 비율(10%)로 좌우 43px씩 줄임 · 칸 가운데 (사장님 지시 2026-12-18) */
+.my-panel.ords { max-width: 684px; margin-inline: auto; }   /* 주문 및 배송 = 적립금과 같은 너비 684px — 제목 아래 선 길이 같게, 짧은 쪽으로 (사장님 지시 2026-12-18) · 칸 가운데 */
 .ords > .my__ptitle { margin-bottom: 16px; }   /* 제목 바로 아래 배송 현황 표 */
 .ords__none { margin: 0; text-align: center; color: var(--muted); border-top: 1px solid var(--text); border-bottom: 1px solid var(--line); }
 .ords__empty { text-align: center; }
@@ -595,14 +595,14 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .my-main :is(.btn-buy, .btn-line, .ord__cancel), .ocx :is(.btn-buy, .btn-line) { border-radius: 999px; }   /* 마이페이지 안 모든 칸(회원 정보 · 주소록 · 비밀번호 · 적립금 · 주문 · 관리자 칸)과 그 창(주문 취소 · 회원 탈퇴)의 버튼 = 둥글게 — 왼쪽 메뉴는 그대로 (사장님 지시 2026-12-17) */
 /* PC 주문 표 — 주문일자 · 상품 정보 · 수량 · 상품 금액 · 주문 상태 (한 주문의 상품이 여러 개면 주문일자 · 상태 칸을 합침) */
 .ord-scroll { overflow-x: auto; }
-.ord-table { width: 100%; min-width: 760px; border-collapse: collapse; table-layout: fixed; font-size: 12px; line-height: 1.6; }
-.ord-table__c1 { width: 19%; }
+.ord-table { width: 100%; min-width: 640px; border-collapse: collapse; table-layout: fixed; font-size: 12px; line-height: 1.6; }   /* 칸 너비 684px 안에 옆으로 넘치지 않게 (예전 760px · 사장님 지시 2026-12-18) */
+.ord-table__c1 { width: 21%; }   /* 주문번호가 한 줄에 들어가게 (684px 칸) */
 .ord-table__c3 { width: 8%; }
-.ord-table__c4 { width: 14%; }
+.ord-table__c4 { width: 13%; }
 .ord-table__c5 { width: 19%; }
-.ord-table th { padding: 12px 12px; border-top: 1px solid var(--text); border-bottom: 1px solid var(--line); font-size: 11px; font-weight: 500; letter-spacing: .03em; color: var(--text); text-align: center; }
+.ord-table th { padding: 12px 10px; border-top: 1px solid var(--text); border-bottom: 1px solid var(--line); font-size: 11px; font-weight: 500; letter-spacing: .03em; color: var(--text); text-align: center; }
 .ord-table th:nth-child(2) { text-align: left; }
-.ord-table td { padding: 14px 12px; border-bottom: 1px solid #f0f0ee; vertical-align: middle; text-align: center; color: var(--text); }
+.ord-table td { padding: 14px 10px; border-bottom: 1px solid #f0f0ee; vertical-align: middle; text-align: center; color: var(--text); }
 .ord-table__order tr:first-child td { padding-top: 20px; }   /* 주문마다 위아래 여백을 더 줘서 주문끼리 나뉘어 보이게 */
 .ord-table__order tr:last-child td, .ord-table__order td[rowspan] { padding-bottom: 20px; }
 .ord-table__order.has-bank tr:nth-last-child(2) td, .ord-table__order.has-bank td[rowspan] { padding-bottom: 12px; }
@@ -617,7 +617,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .ord-table__sum { display: block; margin-top: 4px; font-size: 11px; color: var(--mid); }
 .ord-table__sum small { display: block; font-size: 11px; color: var(--muted); }   /* 적립금 사용 (account.js · supabase/web30) */
 .ord-table__st .ord__receipt { display: inline-block; margin-top: 6px; font-size: 11px; }
-.ord-table__bank td { padding: 0 12px 16px; border-bottom-color: #c9c9c7; text-align: left; font-size: 11px; color: var(--mid); }
+.ord-table__bank td { padding: 0 10px 16px; border-bottom-color: #c9c9c7; text-align: left; font-size: 11px; color: var(--mid); }
 .ord-table__order.has-bank tr:nth-last-child(2) td, .ord-table__order.has-bank td[rowspan] { border-bottom: 0; }   /* 입금 계좌 줄 위에는 구분선 없음 (주문 아래 선 하나만) */
 
 /* 주문 취소 (마이페이지 · assets/js/account.js) — 상태 아래 작은 안내, 작은 테두리 버튼, 가운데 창 */
@@ -760,7 +760,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 }
 /* 적립금 (마이페이지 · account.js loadPoints · supabase/web26) — 위: 보유 · 적립 예정 / 아래: 내역 (날짜 · 내용 · +금액) */
 /* 마이페이지 › 적립금 — 탬버린즈 적립금 화면 참고 (사장님 지시 2026-12-18 · account.js loadPoints): 현황 · 이용 내역 · 사용기준 */
-.my-panel.pts { max-width: 774px; margin-inline: auto; }   /* 주문 및 배송(.ords)과 같은 너비 — 제목 아래 선 길이를 같게 (사장님 지시 2026-12-18 "이거 길이 같게") · 칸 가운데 */
+.my-panel.pts { max-width: 684px; margin-inline: auto; }   /* 주문 및 배송(.ords)과 같은 너비 684px — 제목 아래 선 길이 같게 (사장님 지시 2026-12-18 "짧은 쪽으로 맞춰") · 칸 가운데 */
 .pts > .my__ptitle { display: none; }   /* PC: 첫 소제목 '적립금 현황'이 제목 (탬버린즈처럼) */
 .pts .my__pad { max-width: none; }
 .pts__h { margin: 0 0 20px; font-size: 16px; font-weight: 500; line-height: 1.4; letter-spacing: .02em; }
