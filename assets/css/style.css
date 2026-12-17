@@ -1521,3 +1521,55 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .adm-bulk { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 10px; margin-top: 16px; padding: 14px 0 calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--text); background: rgba(255, 255, 255, .97); }
 .adm-bulk__text { flex: 1 1 auto; min-width: 0; font-size: 13px; }
 .adm-bulk .btn-buy, .adm-bulk .btn-line { flex: none; width: auto; height: 44px; padding: 0 22px; font-size: 13px; }
+
+/* ---------- 계정정보 세 칸 (회원 정보 · 주소록 · 비밀번호 변경) = 같은 문법 '줄과 선' (사장님 지시 2026-12-18 · 시안 1) ----------
+   제목 아래 검은 선 · 내용은 얇은 회색 줄로 나눈 목록 · 입력 칸은 아래 선만 (상자 · 테두리 없음)
+   큰 검정 버튼은 칸마다 하나 — 바로 위 줄과 40px 띄움 ("검은 박스와 선 사이 여유있게") · 회원 탈퇴 · 취소 · 수정/삭제는 작은 밑줄 글씨 */
+.my-main .my-panel:is([data-my-panel="info"], [data-my-panel="address"], [data-my-panel="password"]) .my__ptitle { margin: 0; padding-bottom: 16px; border-bottom: 1px solid var(--text); }
+
+/* 회원 정보 — 보기: 왼쪽 항목 · 오른쪽 내용 줄 목록 (콜론 없음) */
+.my-main .my-info__list { margin: 0 0 40px; font-size: 14px; line-height: 1.7; }
+.my-main .my-info__list > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 16px; padding: 17px 0; border-bottom: 1px solid #ececec; }
+.my-main .my-info__list dt { font-size: 13px; color: #8a8a8a; }
+.my-main .my-info__list dt::after { content: none; }
+.my-main .my-info__btns { display: flex; flex-direction: column; gap: 22px; }
+/* 작은 밑줄 글씨 버튼 (회원 탈퇴 · 취소) */
+.my-main :is(.my-info__btns [data-withdraw], .my-info__cancel, .addr-form__btns [data-addr-cancel]) {
+  align-self: flex-end; width: auto; height: auto; padding: 0; border: 0; border-radius: 0; background: none;
+  font-size: 13px; letter-spacing: 0; color: #8a8a8a; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px;
+}
+.my-main :is(.my-info__btns [data-withdraw], .my-info__cancel, .addr-form__btns [data-addr-cancel]):hover { background: none; color: var(--text); }
+/* 회원 정보 — 고치기: 칸은 아래 선만 · [저장하기] 위 40px · [취소]는 그 아래 오른쪽 작은 글씨 */
+.my-main [data-my-panel="info"] [data-info-form] { padding-top: 24px; }
+.my-main [data-my-panel="info"] [data-info-form] > .btn-buy { margin-top: 16px; }
+.my-main .my-info__cancel { display: block; margin: 20px 0 0 auto; }
+
+/* 주소록 — 상자 없이 줄로 나눈 목록 · 수정/삭제는 오른쪽 위 · 표시는 둥근 테두리 */
+.my-main [data-my-panel="address"] .my__note { margin: 16px 0 0; }
+.my-main .addr-list { gap: 0; margin-top: 6px; }
+.my-main .addr-item { position: relative; padding: 20px 0; border: 0; border-bottom: 1px solid #ececec; border-radius: 0; }
+.my-main .addr-item__act { position: absolute; top: 21px; right: 0; margin: 0; gap: 12px; }
+.my-main .addr-item__tag { padding: 1px 9px; border: 1px solid #d6d6d6; border-radius: 999px; background: none; font-size: 11px; color: #777; }
+.my-main .addr-item__tag:not(.is-soft) { border-color: var(--text); color: var(--text); }
+.my-main .addr-item__text { font-size: 13.5px; line-height: 1.8; color: var(--mid); }
+.my-main .addr-add, .my-main .my__pad > .addr-add { margin-top: 40px; }
+/* 주소록 — 배송지 추가 · 수정 칸: 회색 바탕 없이 같은 줄 느낌 */
+.my-main .addr-form { margin: 32px 0 0; padding: 0; background: none; }
+.my-main .addr-form__title { margin: 0 0 6px; padding-bottom: 12px; border-bottom: 1px solid #ececec; font-size: 14px; }
+.my-main .addr-form__btns { display: flex; flex-direction: column; align-items: stretch; gap: 20px; margin: 40px 0 8px; }
+.my-main .addr-form__btns .btn-buy { flex: none; width: 100%; }
+
+/* 입력 칸 (세 칸 모두) — 아래 선만 */
+.my-main .my-panel:is([data-my-panel="info"], [data-my-panel="address"], [data-my-panel="password"]) .field label { margin-bottom: 2px; font-size: 13px; color: #8a8a8a; }
+.my-main .my-panel:is([data-my-panel="info"], [data-my-panel="address"], [data-my-panel="password"]) .field input { height: 46px; padding: 0; border: 0; border-bottom: 1px solid #d6d6d6; border-radius: 0; background: none; }
+.my-main .my-panel:is([data-my-panel="info"], [data-my-panel="address"], [data-my-panel="password"]) .field input:focus { border-bottom-color: var(--text); }
+.my-main .my-panel:is([data-my-panel="info"], [data-my-panel="address"], [data-my-panel="password"]) .field.is-invalid input { border-bottom-color: #b3261e; }
+.my-main .my-panel:is([data-my-panel="info"], [data-my-panel="address"], [data-my-panel="password"]) .field input[readonly] { border-bottom-color: #ececec; background: none; color: var(--mid); }
+.my-main .my-panel:is([data-my-panel="info"], [data-my-panel="address"], [data-my-panel="password"]) .pw input { padding-right: 44px; }
+.my-main .my-panel:is([data-my-panel="info"], [data-my-panel="address"], [data-my-panel="password"]) .pw__toggle { width: 40px; height: 46px; }
+.my-main .my-panel:is([data-my-panel="info"], [data-my-panel="address"], [data-my-panel="password"]) .field__row { gap: 12px; align-items: flex-end; }
+.my-main .my-panel:is([data-my-panel="info"], [data-my-panel="address"], [data-my-panel="password"]) .field__row .btn-line { height: 40px; padding: 0 18px; font-size: 13px; }
+
+/* 비밀번호 변경 — [비밀번호 변경] 버튼은 마지막 칸 선과 40px 띄움 (사장님 지시 2026-12-18 "너무 타이트해") */
+.my-main [data-my-panel="password"] .my__pad { padding-top: 24px; }
+.my-main [data-my-panel="password"] .my__pad > .btn-buy { margin-top: 40px; }

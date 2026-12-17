@@ -169,14 +169,17 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
   차감은 재고를 잡을 때 DB 가 잔액을 다시 확인하고 (shop_order_reserve · kind 'use') · 실패 · 취소면 자동 반환 (shop_order_release · kind 'refund') · 테스트 결제는 차감 없이 확인만
   shop_orders.amount = 실제 결제 금액(상품 + 배송비 − 적립금) · points_used = 사용 적립금 · 배송 완료 적립은 (상품 금액 − 사용 적립금) × 1% — supabase/web30_points_use.sql · 이용약관 제16조의2 ③ ④
 - 마이페이지 › 적립금 = **탬버린즈 적립금 화면 참고** (사장님 지시 2026-12-18): 적립금 현황(현재 적립금 · 사용한 적립금 · 적립 예정) · 적립금 이용 내역(오른쪽 [전체 · 적립 · 사용] · 적용일자 · 내용 · 적립금 표) · 적립금 사용기준 및 사용기한(글 · '결제 1% 기본 적립률' 줄) — 단위 P · PC 는 첫 소제목이 제목(.pts) · PC 너비 684px (좌우 1cm씩 줄임)
+  **모바일 마이페이지 = 시안 B (여백형 · 탬버린즈 · 이솝 느낌)** (사장님 지시 2026-12-18): 첫 화면은 묶음 이름 작은 회색 글씨 · 메뉴는 글씨만(선 · 화살표 없음) · 로그아웃은 맨 아래 작은 밑줄 글씨 (`.my-nav__out`) · **첫 화면 위에 적립금 · 진행 중인 주문 요약은 넣지 않음** ("필요 없어") · 적립금 칸 = 큰 숫자 현재 적립금 + '사용한 적립금 · 적립 예정' 한 줄 → [전체 · 적립 · 사용] 버튼(`data-pts-f` · PC 는 그대로 고르기 select) → 내역 줄(내용 · 날짜 / 오른쪽 금액) → 사용기준은 눌러서 펼침(`details.pts__more`) — 모바일 account/index.html · style.css `.ptsb` · 회원 정보 · 주소록 · 비밀번호 칸은 아래 '계정정보 세 칸' 규칙
   결제 화면 '적립 예정' 줄 (회원만) — account.js `loadPoints` · checkout.js
 - 마이페이지 주문 메뉴 · 제목 = **'주문 및 배송'** (i18n `myNavOrders` · `ordersTitle` · 사장님 지시 2026-12-18) · PC 칸 너비: 주문 및 배송 774px · 적립금 684px (원래보다 10% 좁게, 좌우 같은 폭씩) · PC 칸 위치 = 왼쪽 메뉴(180px)와 화면 오른쪽 끝 사이 가운데 — 메뉴~칸 간격 = 칸~오른쪽 끝 간격 (style.css `.my` 네 칸 grid · 사장님 지시 2026-12-18)
-  주문 및 배송 목록 = PC 는 표 (주문일자 · 상품 정보 · 수량 · 상품 금액 · 주문 상태 · account.js `tableHtml`) · **모바일은 그 표를 줄인 모양 = 시안 A** (사장님 지시 2026-12-18 · account.js `mobileHtml` · 모바일 style.css `.ordm`): 칸 제목 '상품 정보 · 수량 · 상품 금액' + 주문마다 윗줄(주문일자 · 주문번호 · 상태 · 작은 글씨 프리오더/방문 수령/발송 준비 중) → 상품 줄(사진 · 이름 · 수량 · 금액) → 아랫줄(결제 금액 · 배송비/적립금 · 영수증 · [주문 취소]) → 입금 계좌 · 배송 정보 — 날짜 · 금액 · 상태는 한 줄 고정 · 예전 모바일 카드 · 진행 막대는 없음
+  주문 및 배송 목록 = PC 는 표 (주문일자 · 상품 정보 · 수량 · 상품 금액 · 주문 상태 · account.js `tableHtml`) · **모바일은 시안 B (여백형)** (사장님 지시 2026-12-18 · account.js `mobileHtml` · 모바일 style.css `.ordb`): 위에 [전체 · 진행 중인 주문 · 지난 주문] 탭(`.my-tab` · 건수) + 주문마다 윗줄(주문일자 · 주문번호 · 상태 — 진행 중 초록 · 입금 대기 주황 · 작은 글씨 프리오더/방문 수령/발송 준비 중) → 상품(사진 1:1 · 이름 · 수량 · 금액) → 결제 금액(배송비/적립금) · 영수증 · [주문 취소] → 입금 계좌 · 배송 정보 — 칸 제목 · 굵은 선 · 단계 표 없이 주문 사이 옅은 선만 (예전 시안 A 표 모양 · 카드 · 진행 막대는 없음)
 - 수동 조정: 관리자 페이지 › POINTS — 회원 찾기(아이디 · 이메일 · 휴대폰) → 지급(+) / 차감(−) · 금액 · 사유(회원 마이페이지에 그대로 보임) · 차감은 보유액까지 — supabase/web27_points_admin.sql (`admin_points_members` · `admin_adjust_points`, 조정한 관리자 `created_by`)
 - 적립률을 바꾸면 세 곳을 같게: SQL `shop_points_rate()` · account.js `POINT_RATE` · checkout.js `POINT_RATE` · 이용약관 제16조의2 · i18n `ptsRule2` / `coPoints`
 
 ## 관리자 메뉴 (사장님 지시 2026-12)
 
+- **계정정보 세 칸 (회원 정보 · 주소록 · 비밀번호 변경) = '줄과 선' 한 가지 문법** (사장님 지시 2026-12-18 · 시안 1): 제목 아래 검은 선 · 내용은 얇은 회색 줄로 나눈 목록 (회원 정보는 콜론 없이 왼쪽 항목 · 오른쪽 내용 · 주소록은 상자 없이 줄 · 수정/삭제는 오른쪽 위 작은 밑줄 글씨 · 표시는 둥근 테두리)
+  입력 칸(회원 정보 고치기 · 배송지 추가/수정 · 비밀번호)은 아래 선만 · 큰 검정 버튼은 칸마다 하나이고 **바로 위 줄과 40px 띄움** ("검은 박스와 선 사이 여유있게 · 비밀번호 변경 너무 타이트해") · 회원 탈퇴 · 취소는 오른쪽 작은 밑줄 글씨 — style.css 맨 아래 '계정정보 세 칸' 묶음 (PC · 모바일 같게)
 - **마이페이지 안 버튼은 모두 둥글게** (사장님 지시 2026-12-17 · [쇼핑하러 가기]부터) — 모든 칸(회원 정보 · 주소록 · 비밀번호 · 적립금 · 주문 · 관리자 칸)과 주문 취소 · 회원 탈퇴 창의 `.btn-buy` · `.btn-line` · `.ord__cancel` (style.css `.my-main :is(…)` · `.ocx`) — 왼쪽 메뉴는 글씨 + 밑줄 그대로 · 주소록 흰 칸(`.addr-item`)은 모서리 5px · 테두리 선은 글씨색의 절반 진하기
 - 마이페이지 왼쪽 메뉴 맨 아래 '관리자' 묶음 (관리자 계정만 · account.js `showAdminLink`): **이용자 관리** = 마이페이지 `#users` 칸 (assets/js/admin-users.js) · **주문 관리** = `#sales` 칸 (assets/js/admin-orders.js) · **페이지 관리** = /admin/
 - 페이지 관리(/admin/) 탭 = 사이트 상단 메뉴 이름 그대로 (사장님 지시 2026-12-10): **PLANT · PRODUCT · COLLAB · MATTER · CONTACT · NOTICE**
@@ -200,3 +203,8 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 
 - 상단 로고 = layout.js `WORDMARK` (받은 PNG 를 따라 그린 SVG · 글자색 currentColor 라 어두운 첫 화면에서 흰색) · 화면 너비는 예전 그대로 (style.css `--logo-w` PC 200px · 모바일 148px, `aspect-ratio: 8016 / 640`)
 - 같은 로고로 바꾼 곳: 404 화면 `assets/img/wordmark.png` · 공유 미리보기 `og-logo.png` · 파비콘 `favicon-32/48.png`(로고의 P) — 바꾸면 주소 끝 `?v=` 를 올릴 것 (파비콘 · 공유 이미지는 브라우저 · SNS 가 오래 기억함)
+
+## 주소 찾기 (카카오 우편번호 서비스)
+
+- assets/js/postcode.js (두 저장소 같은 파일) — 스크립트 주소는 **카카오 공식 가이드(postcode.map.kakao.com/guide) 그대로 `t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js`** · `kakao.Postcode` (예전 `daum.Postcode` 도 받음)
+  예전 t1.daumcdn.net 은 종료 예정 안내가 떠서 바꿈 (사장님 지시 2026-12-18) · 주소가 또 바뀌면 가이드의 기본 사용법 코드를 보고 SRC 한 줄만 고침
