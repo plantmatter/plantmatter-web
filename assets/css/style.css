@@ -1621,3 +1621,61 @@ body:not(.page-adm) .agree.is-invalid { border-top-color: #b3261e; border-bottom
 /* 회원가입 · 비밀번호 변경: 비밀번호 조건 글씨가 너무 옅어 읽히는 회색으로 (조건을 채우면 검정은 그대로) */
 .pw-rules { color: var(--muted); }
 
+/* ---------- 주문 관리 = 시안 2 '할 일 중심 · 한 줄 목록' (사장님 지시 2026-12-18 · admin-orders.js) ----------
+   맨 위 '처리할 일' 한 줄(누르면 그 주문만) → 글자 탭(주문 · 제품 통계 · 매출) → 상태 글자 + 찾기 → 주문은 한 줄씩, 누르면 아래로 상세 · 버튼
+   기간 · 테스트 결제 포함은 제품 통계 · 매출 탭에서만 · 한눈에 숫자 칸은 매출 탭 맨 위 */
+.ado-todo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 22px; margin: 0 0 34px; padding: 18px 20px; border-radius: 14px; background: #f6f6f4; }
+.ado-todo__h { font-size: 12px; letter-spacing: .04em; color: var(--muted); }
+.ado-todo button { padding: 0; border: 0; background: none; font: inherit; font-size: 14px; color: var(--mid); cursor: pointer; }
+.ado-todo button b { margin-left: 6px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.ado-todo button.is-todo b { color: #c0661c; }
+.ado-todo button.is-warn b { color: #b3261e; }
+.ado-todo button.is-zero { color: #b5b5b5; }
+.ado-todo button.is-zero b { font-weight: 400; }
+.ado-todo button.is-on { color: var(--text); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
+.ado-tabs { display: flex; gap: 28px; margin: 0 0 22px; border-bottom: 1px solid #e6e6e4; }
+.ado-tabs button { padding: 0 0 12px; border: 0; background: none; font: inherit; font-size: 15px; color: var(--muted); cursor: pointer; }
+.ado-tabs button:hover { color: var(--text); }
+.ado-tabs button.is-active { color: var(--text); font-weight: 500; box-shadow: inset 0 -1.5px 0 var(--text); }
+.ado .ado-opts { margin: 0 0 20px; }
+.ado-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; margin: 0 0 8px; }
+.ado-seg { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.ado-seg button { padding: 4px 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; font-variant-numeric: tabular-nums; }
+.ado-seg button:hover { color: var(--text); }
+.ado-seg button.is-on { color: var(--text); font-weight: 500; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
+.ado-search { position: relative; flex: 0 0 200px; }
+.ado-search input { width: 100%; height: 36px; padding: 0 30px 0 0; border: 0; border-bottom: 1px solid #d6d6d6; border-radius: 0; background: transparent; font: inherit; font-size: 13px; color: var(--text); -webkit-appearance: none; appearance: none; }
+.ado-search input::placeholder { color: #b0b0b0; }
+.ado-search input:focus { outline: none; border-bottom-color: var(--text); }
+.ado-search button { position: absolute; top: 4px; right: 0; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
+.ado-search svg { width: 18px; height: 18px; fill: none; stroke: var(--text); stroke-width: 1.3; }
+.ado [data-adm-orders] .adm-cards { gap: 0; margin: 0; border-top: 1px solid var(--text); }
+.ado-row.adm-card { padding: 0; border: 0; border-bottom: 1px solid #ececea; border-radius: 0; }
+.ado-row__sum { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto 80px 14px; grid-template-areas: "date main amt st chev"; align-items: center; gap: 0 18px; width: 100%; padding: 16px 0; border: 0; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.ado-row__date { grid-area: date; font-size: 13px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.ado-row__date small { display: block; font-size: 11px; color: var(--muted); }
+.ado-row__main { grid-area: main; min-width: 0; }
+.ado-row__main b { display: block; overflow: hidden; font-size: 14px; font-weight: 400; line-height: 1.5; white-space: nowrap; text-overflow: ellipsis; }
+.ado-row__main small { display: block; margin-top: 2px; overflow: hidden; font-size: 11.5px; color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
+.ado-row__test { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #f0f0ee; font-size: 10.5px; color: var(--muted); vertical-align: 1px; }
+.ado-row__amt { grid-area: amt; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ado-row__st { grid-area: st; font-size: 12px; text-align: right; white-space: nowrap; }
+.ado-row__st.is-todo { color: #c0661c; }
+.ado-row__st.is-warn { color: #b3261e; }
+.ado-row__st.is-go { color: #4f7a43; }
+.ado-row__st.is-done { color: var(--muted); }
+.ado-row__chev { grid-area: chev; display: grid; place-items: center; }
+.ado-row__chev svg { width: 14px; height: 14px; fill: none; stroke: var(--muted); stroke-width: 1.3; transition: transform .2s; }
+.ado-row.is-open .ado-row__chev svg { transform: rotate(180deg); }
+.ado-row__detail { padding: 0 0 22px 70px; }
+.ado-row__detail .adm-card__top { justify-content: flex-start; margin-bottom: 12px; }
+.ado-row__detail .adm-card__top > span:first-child, .ado-row__detail .adm-status--test { display: none; }   /* 날짜 · 테스트는 위 한 줄에 이미 */
+.ado-row__detail .adm-card__tags { justify-content: flex-start; }
+.ado-row__detail .adm-card__tags:not(:has(*:not(.adm-status--test))) { display: none; }
+.ado-row__detail .adm-status { border-radius: 999px; padding: 2px 9px; }
+.ado-row .adm-card__btns { align-items: center; gap: 10px 14px; }
+.ado-row .adm-card__btns .btn-line { height: 38px; padding: 0 16px; border-radius: 999px; font-size: 13px; }
+.ado-row .adm-card__btns .btn-line.is-main { border-color: var(--text); background: var(--text); color: #fff; }
+.ado-row .adm-card__btns .btn-line.is-main:hover { background: #000; }
+.ado-row .adm-card__btns .adm-cx__open { height: auto; padding: 0; border: 0; background: none; font-size: 12px; color: var(--mid); text-decoration: underline; text-underline-offset: 3px; }
+.ado-row .adm-card__btns .adm-cx__open:hover { color: var(--text); background: none; }
