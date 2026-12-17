@@ -69,7 +69,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 ## 원산지 지도 (사장님 지시 2026-12-17)
 
 - 상품 화면 이름 · 학명 · 가격 줄 **오른쪽에 원산지 모양(섬 · 나라 · 지역)만 녹색으로** — 위치 점 · 지명은 넣지 않음 ("두 개는 필요 없어")
-  PC 132px · 모바일 96px 칸 안에 맞춤 (세로로 긴 태국 등은 좁게) · product.js `mapHtml` · `fillMap` · style.css `.pd-map` (같은 색 얇은 테두리로 나라 경계 틈을 메움)
+  PC 92px · 모바일 67px 칸 안에 맞춤 (처음 132 · 96px 의 70% · 사장님 지시 2026-12-17) (세로로 긴 태국 등은 좁게) · product.js `mapHtml` · `fillMap` · style.css `.pd-map` (같은 색 얇은 테두리로 나라 경계 틈을 메움)
 - 상품마다 `shop_products.origin_map` = `{ "shape": "<모양>" }` (supabase/web40 · web40b) · 비어 있으면 지도 없음 (원산지를 모르는 sp. 등)
 - 모양 = `assets/maps/<shape>.json` (Natural Earth 50m · tools/make_origin_maps.js 로 만듦) — borneo · malay-peninsula · malaysia · thailand · ecuador · madagascar · gabon-eq-guinea · se-asia · se-asia-taiwan · se-asia-pacific · s-se-asia(인도 + 중국 남부 + 동남아) · latin-america(멕시코 남부 + 중남미)
   새 원산지가 생기면 tools/make_origin_maps.js 의 SHAPES 에 나라 이름(Natural Earth 영어 이름)을 더해 만들고 두 저장소에 복사 → origin_map 지정
