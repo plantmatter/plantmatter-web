@@ -44,6 +44,20 @@
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const won = (n) => `₩ ${Number(n).toLocaleString('ko-KR')}`;
+  /* 참고 금액 (사장님 지시 2026-12-17 · supabase/web39 fx_rates · 하루 한 번 자동 갱신): 영어 화면 = 달러 · 일본어 화면 = 엔 · 한국어는 없음
+     원화 옆에 작게 '≈ US$59' · '約9,580円' — 결제는 원화 그대로 (i18n fxNote) · 환율은 products.js 가 읽어 window.PM_FX */
+  const FX_CUR = { en: 'USD', ja: 'JPY' };
+  const fxText = (krw, lang) => {
+    const cur = FX_CUR[lang || (window.PM && PM.getLang && PM.getLang()) || 'ko'];
+    const r = cur && window.PM_FX ? Number(window.PM_FX[cur]) : 0;
+    if (!r || !(Number(krw) > 0)) return '';
+    const v = Number(krw) * r;
+    return cur === 'USD' ? `≈ US$${v < 10 ? v.toFixed(1) : Math.round(v).toLocaleString('en-US')}` : `約${(Math.round(v / 10) * 10).toLocaleString('ja-JP')}円`;
+  };
+  const fxHtml = (krw, lang, extra = '') => {
+    const s = fxText(krw, lang);
+    return s ? ` <span class="fx${extra}" data-fx title="${esc(window.PM && PM.t ? PM.t('fxNote') : '')}">${esc(s)}</span>` : '';
+  };
   const find = (id) => (window.PM_PRODUCTS || []).find((p) => p.id === id) || null;
   /* 이름이 'sp.' 로 끝나고(뒤에 #1 같은 번호만 있어도) 유통명이 없으면 산지(원산지 영어)를 괄호로 — 한국어 · 일본어 이름에도 영어로
      (사장님 지시 2026-12-12 · 예: 파이퍼 sp. (from Malaysia)) · 관리자 저장 때도 같은 규칙으로 이름에 붙여 둠 (주문 이름 · 메일) */
@@ -215,7 +229,7 @@
           ${sold ? `<span class="card__tag card__tag--sold">${esc(soldLabel(p, t))}</span>` : isNew(p) ? `<span class="card__tag card__tag--new">${esc(t('newTag'))}</span>` : ''}
           <span class="card__name">${esc(name)}</span>
           <span class="card__sci">${sciHtml(p)}</span>
-          <span class="card__price">${esc(p.price == null ? t('priceAsk') : won(p.price))}</span>
+          <span class="card__price">${esc(p.price == null ? t('priceAsk') : won(p.price))}${p.price == null ? '' : fxHtml(p.price, lang)}</span>
           ${isPre(p) && !sold ? `<span class="card__note card__note--pre">${esc(t('preCard', { date: dateText(p.pre.ship, lang, true) }))}</span>` : ''}
           ${p.exact ? `<span class="card__note">${esc(t('exactShip'))}</span>` : ''}
         </span>
@@ -238,6 +252,6 @@
   const saveOrder = (o) => { try { sessionStorage.setItem(ORDER_KEY, JSON.stringify(o)); } catch (e) {} };
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
-  window.PM_SHOP = { config, esc, won, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest,
+  window.PM_SHOP = { config, esc, won, fxText, fxHtml, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest,
     isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, withRegion, regionName, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
 })();

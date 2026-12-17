@@ -193,6 +193,11 @@ button, input, select { font: inherit; color: inherit; }
 .card__sci { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
 .card__sci i { font-style: italic; }
 .card__price { display: block; margin-top: 10px; font-size: 14px; letter-spacing: .02em; }
+/* 참고 금액 (사장님 지시 2026-12-17 · shop.js fxText): 영어 화면 '≈ US$59' · 일본어 화면 '約9,580円' — 원화 옆에 작고 옅게 · 결제는 원화 */
+.fx { margin-left: 6px; font-size: 12px; font-weight: 300; letter-spacing: .02em; color: var(--muted); white-space: nowrap; }
+.card__price .fx { font-size: .86em; }
+.fx--block { display: block; margin: 4px 0 0; }
+.co-sum__fx { margin: 8px 0 0; font-size: 11px; line-height: 1.6; color: var(--muted); }
 .card__note { display: block; margin-top: 4px; font-size: 12px; letter-spacing: .02em; color: var(--muted); }
 .card__tag { display: block; margin: 0 0 4px; font-size: 11px; line-height: 1.5; letter-spacing: .16em; }   /* 이름 위 작은 글씨: NEW(초록 · 새 식물 3일) · SOLD OUT(회색) — 사장님 지시 2026-12-14 */
 .card__tag--new { color: #5f7d52; }

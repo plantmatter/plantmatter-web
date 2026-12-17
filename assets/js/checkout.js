@@ -127,7 +127,7 @@
       <div><dt>${esc(t('subtotal'))}</dt><dd>${esc(won(subtotal))}</dd></div>
       ${S.shipRowHtml(shipping, t, pickup)}
       ${usePts ? `<div class="co-sum__use"><dt>${esc(t('coPtsUsed'))}</dt><dd>− ${esc(won(usePts))}</dd></div>` : ''}
-      <div class="co-sum__total"><dt>${esc(t('payTotal'))}</dt><dd>${esc(won(amount))}</dd></div>
+      <div class="co-sum__total"><dt>${esc(t('payTotal'))}</dt><dd>${esc(won(amount))}${S.fxHtml(amount, lang, ' fx--block')}</dd></div>${S.fxText(amount, lang) ? `<p class="co-sum__fx">${esc(t('fxNote'))}</p>` : ''}
       ${member ? `<div class="co-sum__pts"><dt>${esc(t('coPoints'))}${S.isTest && S.isTest() ? `<small>${esc(t('coPointsTest'))}</small>` : ''}</dt><dd>${esc(won(Math.floor(Math.max(0, subtotal - usePts) * POINT_RATE)))}</dd></div>` : ''}`;
     payBtn.textContent = amount === 0 && usePts ? t('payPointsBtn') : t('payBtn', { amount: won(amount) });
     syncPts();

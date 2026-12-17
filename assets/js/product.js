@@ -371,6 +371,7 @@
     const field = main.querySelector('[data-qty-field]');
     if (field.tagName === 'INPUT') { if (!keepField) field.value = qty; } else field.textContent = qty;
     main.querySelector('[data-total]').textContent = won(p.price * qty);
+    const tfx = main.querySelector('.pd__total [data-fx]'); if (tfx) tfx.textContent = S.fxText(p.price * qty);
     main.querySelector('[data-pcs]').textContent = pcs(qty);
     const down = main.querySelector('[data-step="-1"]');
     const up = main.querySelector('[data-step="1"]');
@@ -544,7 +545,7 @@
       <div class="pd__info"><div class="pd__inner">
         <h1 class="pd__name">${esc(name)}</h1>
         <p class="pd__sci">${S.sciHtml(p)}</p>
-        <p class="pd__price">${esc(p.price == null ? t('priceAsk') : won(p.price))}</p>
+        <p class="pd__price">${esc(p.price == null ? t('priceAsk') : won(p.price))}${p.price == null ? '' : S.fxHtml(p.price, lang)}</p>
         ${S.isPre(p) ? `<div class="pd__pre"><p class="pd__exact"><span>${esc(t(p.pre.closed ? 'preClosed' : 'preTag'))}</span>${esc(t('preShip', { date: S.dateText(p.pre.ship, lang) }))}${p.pre.until ? ` · ${esc(t('preUntil', { date: S.dateText(p.pre.until, lang, true) }))}` : ''}</p>${p.pre.closed ? '' : `<p class="pd__pre-text">${esc(t('preText'))}</p>`}</div>` : ''}
         ${p.exact ? `<p class="pd__exact"><span>${esc(t('exactShip'))}</span>${esc(t('exactShipText'))}</p>` : ''}
         ${desc ? `<p class="pd__desc">${esc(desc)}</p>` : ''}
@@ -560,7 +561,7 @@
             ${max > 1 ? `<button class="qty__btn" type="button" data-step="1" aria-label="${esc(t('qtyUp'))}">${PLUS}</button>` : ''}
           </div>
         </div>
-        <div class="pd__total"><span>${esc(t('total'))}</span><span><strong data-total>${esc(won(p.price * qty))}</strong> <small data-pcs>${esc(pcs(qty))}</small></span></div>
+        <div class="pd__total"><span>${esc(t('total'))}</span><span><strong data-total>${esc(won(p.price * qty))}</strong> <small data-pcs>${esc(pcs(qty))}</small>${S.fxHtml(p.price * qty, lang, ' fx--block')}</span></div>
         <div class="pd__cta">
           ${window.PM_CART ? `<button class="btn-buy btn-buy--line" type="button" data-cart-add="${esc(p.id)}" data-qty="${qty}">${esc(t('addToCart'))}</button>` : ''}
           <a class="btn-buy" data-buy href="${buyHref()}">${esc(t(S.isPre(p) ? 'preBuy' : 'buyNow'))}</a>

@@ -127,7 +127,7 @@
       <dl class="cart-sum">
         ${S.config.shippingFee > 0 ? `<div><dt>${esc(t('subtotal'))}</dt><dd>${esc(won(subtotal))}</dd></div>
         ${S.shipRowHtml(shipping, t)}` : ''}
-        <div class="cart-sum__total"><dt>${esc(t('cartTotal'))}</dt><dd>${esc(won(subtotal + shipping))}</dd></div>
+        <div class="cart-sum__total"><dt>${esc(t('cartTotal'))}</dt><dd>${esc(won(subtotal + shipping))}${S.fxHtml(subtotal + shipping, lang, ' fx--block')}</dd></div>
       </dl>
       ${mix ? `<p class="cart__warn" role="alert">${esc(t('preMixNote'))}</p>` : ''}
       ${ok.length && !mix

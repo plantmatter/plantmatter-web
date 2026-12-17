@@ -248,11 +248,15 @@ window.PM_PRODUCTS = [
   };
   /* 하위 카테고리 (site_categories · supabase/web32) 도 함께 읽어 메뉴 · 분류 탭을 맞춤 (layout.js PM_SET_CATEGORIES) */
   var CATS_URL = 'https://qssrtzvipwvxcfszxomo.supabase.co/rest/v1/site_categories?select=kind,id,name,img,match,sort&order=sort.asc,id.asc';
-  var load = Promise.all([get(URL), get(CATS_URL)]);
-  var timeout = new Promise(function (res) { setTimeout(function () { res([null, null]); }, 4000); });
+  /* 참고 금액용 환율 (fx_rates · supabase/web39 · 하루 한 번 자동 갱신) → window.PM_FX = { USD, JPY } (1원 = ?) · shop.js fxText */
+  var FX_URL = 'https://qssrtzvipwvxcfszxomo.supabase.co/rest/v1/fx_rates?select=rates&base=eq.KRW';
+  var load = Promise.all([get(URL), get(CATS_URL), get(FX_URL)]);
+  var timeout = new Promise(function (res) { setTimeout(function () { res([null, null, null]); }, 4000); });
   window.PM_PRODUCTS_READY = Promise.race([load, timeout]).then(function (got) {
     var rows = got[0];
     var cats = got[1];
+    var fx = got[2];
+    if (Array.isArray(fx) && fx[0] && fx[0].rates) window.PM_FX = fx[0].rates;
     if (Array.isArray(cats) && cats.length && window.PM_SET_CATEGORIES) window.PM_SET_CATEGORIES(cats);
     if (Array.isArray(rows) && rows.length) window.PM_PRODUCTS = plantsNewestFirst(rows).map(fromRow);
     return window.PM_PRODUCTS;
