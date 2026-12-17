@@ -630,30 +630,39 @@
     })();
 
     /* ---------- 적립금 (supabase/web26): 배송 완료된 주문의 상품 금액(배송비 제외) × 1% — 사장님 지시 2026-12
-       보유 적립금(my_points) · 적립 예정(입금 대기 · 결제 완료 · 배송 중인 실제 주문) · 내역 (적립 + / 회수 −)
-       테스트 결제 주문은 적립되지 않음 · 지금은 적립만 (결제할 때 쓰는 기능은 나중에)
-       적립률을 바꾸면 supabase 의 shop_points_rate() · checkout.js 의 POINT_RATE 도 같게 */
+       화면은 탬버린즈 적립금 화면 참고 (사장님 지시 2026-12-18): 적립금 현황(현재 · 사용한 · 적립 예정) · 이용 내역(전체 · 적립 · 사용) · 사용기준
+       현재 = my_points · 사용한 = 결제에 쓴 적립금 − 취소로 돌려받은 것 · 적립 예정 = 입금 대기 · 결제 완료 · 배송 중인 실제 주문
+       테스트 결제 주문은 적립되지 않음 · 단위는 P (1P = 1원)
+       적립률을 바꾸면 supabase 의 shop_points_rate() · checkout.js 의 POINT_RATE · i18n ptsRule2 도 같게 */
     const POINT_RATE = 0.01;
     const loadPoints = (() => {
       const box = root.querySelector('[data-points]');
       if (!box) return () => {};
       const balEl = box.querySelector('[data-pts-balance]');
+      const usedEl = box.querySelector('[data-pts-used]');
       const penEl = box.querySelector('[data-pts-pending]');
       const listEl = box.querySelector('[data-pts-list]');
-      const won = (n) => (window.PM_SHOP ? window.PM_SHOP.won(n) : `₩ ${Number(n).toLocaleString('ko-KR')}`);
+      const filterEl = box.querySelector('[data-pts-filter]');
+      const pt = (n) => `${Number(n).toLocaleString('ko-KR')} P`;
       const ymd = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
-      let data = null;   // { balance, pending, rows } · 'fail'
+      const note = (msg) => `<tr class="pts__none"><td colspan="3">${esc(msg)}</td></tr>`;
+      let data = null;   // { balance, used, pending, rows } · 'fail'
       const render = () => {
-        if (data === 'fail') { balEl.textContent = penEl.textContent = '–'; listEl.innerHTML = `<li class="pts__none">${esc(t('ptsLoadFail'))}</li>`; return; }
-        if (!data) { balEl.textContent = penEl.textContent = '…'; listEl.innerHTML = ''; return; }
-        balEl.textContent = won(data.balance);
-        penEl.textContent = won(data.pending);
-        listEl.innerHTML = data.rows.length ? data.rows.map((r) => `<li class="pts__row">
-            <span class="pts__date">${esc(ymd(r.created_at))}</span>
-            <span class="pts__what">${esc(t({ earn: 'ptsEarn', revoke: 'ptsRevoke', use: 'ptsUse', refund: 'ptsRefund' }[r.kind] || 'ptsAdjust'))}${r.order_id ? `<small>${esc(r.order_id)}</small>` : r.note ? `<small>${esc(r.note)}</small>` : ''}</span>
-            <b class="pts__amt${r.amount < 0 ? ' is-minus' : ''}">${r.amount > 0 ? '+' : '−'}${esc(won(Math.abs(r.amount)).replace(/^₩\s*/, ''))}</b>
-          </li>`).join('') : `<li class="pts__none">${esc(t('ptsEmpty'))}</li>`;
+        const sums = [balEl, usedEl, penEl];
+        if (data === 'fail') { sums.forEach((el) => { el.textContent = '–'; }); listEl.innerHTML = note(t('ptsLoadFail')); return; }
+        if (!data) { sums.forEach((el) => { el.textContent = '…'; }); listEl.innerHTML = ''; return; }
+        balEl.textContent = pt(data.balance);
+        usedEl.textContent = pt(data.used);
+        penEl.textContent = pt(data.pending);
+        const f = filterEl ? filterEl.value : 'all';
+        const rows = data.rows.filter((r) => f === 'all' || (f === 'plus' ? r.amount > 0 : r.amount < 0));
+        listEl.innerHTML = !data.rows.length ? note(t('ptsEmpty')) : !rows.length ? note(t('ptsNone')) : rows.map((r) => `<tr>
+            <td class="pts__date">${esc(ymd(r.created_at))}</td>
+            <td class="pts__what">${esc(t({ earn: 'ptsEarn', revoke: 'ptsRevoke', use: 'ptsUse', refund: 'ptsRefund' }[r.kind] || 'ptsAdjust'))}${r.order_id ? `<small>${esc(r.order_id)}</small>` : r.note ? `<small>${esc(r.note)}</small>` : ''}</td>
+            <td class="pts__amt${r.amount < 0 ? ' is-minus' : ''}">${r.amount > 0 ? '+' : '−'}${esc(pt(Math.abs(r.amount)))}</td>
+          </tr>`).join('');
       };
+      if (filterEl) filterEl.addEventListener('change', render);
       PM.onLang(render);
       return async () => {
         const c = A.client && A.client();
@@ -662,14 +671,20 @@
         data = null;
         render();
         try {
-          const [rows, bal, pend] = await Promise.all([
+          const [rows, bal, pend, spent] = await Promise.all([
             c.from('shop_points').select('id,order_id,kind,amount,note,created_at').eq('user_id', u.id).order('created_at', { ascending: false }).limit(100),
             c.rpc('my_points'),
             c.from('shop_orders').select('subtotal,amount,shipping,points_used').eq('user_id', u.id).eq('test', false).in('status', ['waiting', 'paid', 'shipped']).limit(100),
+            c.from('shop_points').select('amount').eq('user_id', u.id).in('kind', ['use', 'refund']),   // 사용한 적립금 (사용 − 취소로 반환)
           ]);
-          if (rows.error || bal.error || pend.error) throw rows.error || bal.error || pend.error;
+          if (rows.error || bal.error || pend.error || spent.error) throw rows.error || bal.error || pend.error || spent.error;
           const base = (o) => Math.max(0, (o.subtotal != null ? o.subtotal : (o.amount || 0) - (o.shipping || 0)) - (o.points_used || 0));   // 적립금으로 낸 부분은 적립 제외 (supabase/web30)
-          data = { balance: Number(bal.data) || 0, pending: (pend.data || []).reduce((sum, o) => sum + Math.floor(base(o) * POINT_RATE), 0), rows: rows.data || [] };
+          data = {
+            balance: Number(bal.data) || 0,
+            used: Math.max(0, -(spent.data || []).reduce((sum, r) => sum + (Number(r.amount) || 0), 0)),
+            pending: (pend.data || []).reduce((sum, o) => sum + Math.floor(base(o) * POINT_RATE), 0),
+            rows: rows.data || [],
+          };
         } catch (err) {
           console.error(err);
           data = 'fail';
