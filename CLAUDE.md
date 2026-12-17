@@ -67,6 +67,12 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
   **매일 16:30 UTC(한국 새벽 1:30) 자동 갱신** (pg_cron `fx-rates-daily` → pg_net) · 6시간 안에 고쳤으면 그대로 · 이상한 값(정상 범위 밖)은 버림 · 사이트는 products.js 가 읽어 `window.PM_FX`
 - 국가는 접속 위치(IP)가 아니라 **사이트 언어**로 정함 (방문자 IP 를 외부에 보내지 않음 → 개인정보처리방침 변경 없음)
 
+## 일본어 화면 줄바꿈 (2026-12-18)
+
+- 한국어는 어절 단위(`word-break: keep-all`) · **일본어는 글자 사이 어디서나(normal · line-break strict)** — style.css 위쪽 `:root:lang(ja) :where(body, …)`
+  keep-all 이면 일본어 문장이 한 덩어리가 되어 칸 밖으로 나감 (예전 모바일 일본어 상품 화면이 옆으로 넓어져 작게 보였음)
+- 일본어 화면에서 번역 없이 한국어로 보이는 글(약관 · 안내 · 행사 소개 · 사업자 정보 · 공지 등)은 layout.js 맨 아래가 자동으로 `lang="ko"` 를 붙여 다시 keep-all (style.css 맨 아래 `:root:lang(ja) [lang="ko"]`) — 한글만 있고 가나 · 한자가 없는 글만
+
 ## 원산지 지도 (사장님 지시 2026-12-17)
 
 - 상품 화면 이름 · 학명 · 가격 줄 **오른쪽에 원산지 모양(섬 · 나라 · 지역)만 녹색으로** — 위치 점 · 지명은 넣지 않음 ("두 개는 필요 없어")
@@ -203,7 +209,8 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 ## 모바일 화면 한 가지 문법 (사장님 지시 2026-12-18 · 모바일 전반 정리 5가지)
 
 - **버튼은 모두 둥글게 · 입력 칸은 아래 선만 · 긴 글 칸은 옅은 둥근 테두리 · 화면 제목은 왼쪽 26px** — 마이페이지 시안 B · 계정정보 세 칸과 같은 모양을 로그인 · 회원가입 · 비회원 주문 조회 · CONTACT · 장바구니 · 결제 · 재입고 알림까지 (모바일 style.css 맨 아래 '모바일 한 가지 문법' 묶음) · 동의 칸은 상자 대신 위아래 얇은 선 · 관리자 페이지(/admin/)의 입력 칸은 그대로
-- **목록 · CONTACT 제목 = 메뉴 이름** (PLANT · PRODUCT · COLLAB · MATTER · CONTACT) — 고른 분류는 아래 탭으로만 · 탭을 바꿔도 제목은 움직이지 않음 · layout.js `PM_FIXED_TITLE` (모바일 true · PC false = 예전처럼 분류 이름 ALL · Orchid …) · plant.js · group.js · events.js · contact.js
+- **목록 제목은 고른 분류 이름 그대로** (ALL · Tropical Plant · Orchid … — PC 와 같음) — 메뉴 이름(PLANT · PRODUCT …)으로 바꿨다가 사장님 지시로 되돌림 (2026-12-18 "ALL, Tropical Plant 이렇게 다시 돌리자") · layout.js `PM_FIXED_TITLE` 모바일 · PC 모두 false
+  CONTACT 제목만 모바일에서 'CONTACT' 그대로 (탭 이름 Customer Support 를 되풀이하지 않게) — layout.js `PM_CONTACT_TITLE` (모바일 true · PC false) · contact.js
 - **하단 사업자 정보는 '플랜트매터 (PLANT MATTER) 사업자 정보 ⌄' 한 줄로 접고 누르면 펼침** (모바일 layout.js `foot__bizd` · i18n `footBizInfo`) — 법으로 보여야 하는 정보(전자상거래법 제10조)라 지우지 않고 접기만 · 사업자정보확인 링크도 그 안에
 - **검색 화면**: 닫기 = ☰ 메뉴와 같은 X · 검색어가 없으면 **추천 카테고리 5개**(방문자 많은 카테고리 순 · 사장님 지시 2026-12-18) + **새롭게 입고된 식물** 3개(판매 중인 것 먼저 · 문구 사장님 지시) — 모바일 main.js `renderBrowse` · i18n `searchBrowse` · `searchNew` · 입력하면 숨고 검색 결과
   추천 순서 = Supabase `popular_categories` (supabase/web41 · 최근 30일 상품 페이지 /product/?id= 방문자를 그 상품의 카테고리별로 · 같은 날 같은 사람은 한 번 · 순서만 돌려줌, 숫자 · 방문 기록은 안 보임) — 목록 페이지(?c=)는 방문 기록에 안 남아 상품 페이지만 셈 · 기록이 없는 카테고리는 판매 중인 상품이 많은 순 · 상품이 없는 카테고리는 뺌 · 받은 순서는 1시간 기억(sessionStorage `pm-popcats`)
