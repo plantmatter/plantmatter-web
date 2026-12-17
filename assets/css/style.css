@@ -39,6 +39,9 @@ body {
   word-break: keep-all;
 }
 p, h1 { margin: 0; }
+/* 일본어 화면은 한국어용 줄바꿈(keep-all)을 풀어 줌 — 일본어는 띄어쓰기가 없어 keep-all 이면 문장이 통째로 한 덩어리가 되어 칸 밖으로 나감
+   (상품 화면 '배송 · 교환 · 환불' 칸 때문에 모바일 일본어 상품 화면이 옆으로 넓어져 작게 보였음 · 2026-12-18) · 일본어 줄 끝 규칙은 strict */
+:root:lang(ja) :is(body, .foot__biz, .legal__body, .acc__pol dd, .ntc-row__title, .ntc-doc__title, .ntc-doc__body, .co-dlv__at) { word-break: normal; line-break: strict; }
 a { color: inherit; text-decoration: none; }
 img { display: block; max-width: 100%; }
 button, input, select { font: inherit; color: inherit; }
