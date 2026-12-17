@@ -273,6 +273,7 @@ button, input, select { font: inherit; color: inherit; }
 .pd__name { margin: 0; font-size: 26px; font-weight: 300; line-height: 1.35; letter-spacing: .01em; }
 .pd__sci { margin-top: 4px; font-size: 14px; color: var(--muted); }
 .pd__sci i, .acc__body i, .co-item__sci i { font-style: italic; }
+.nm-from { display: block; }   /* 이름 · 학명 끝 '(from 산지)' 는 다음 줄 (shop.js nameHtml · 사장님 지시 2026-12-17) */
 /* 원산지 지도 (사장님 지시 2026-12-17 · product.js mapHtml · 상품 origin_map) — 이름 · 학명 · 가격 줄 오른쪽에 원산지 모양만 녹색 (점 · 지명 없음) */
 .pd__head.has-map { display: flex; align-items: flex-start; gap: 28px; }
 .pd__head.has-map .pd__head-text { flex: 1; min-width: 0; }

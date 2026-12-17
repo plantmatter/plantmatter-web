@@ -78,7 +78,7 @@
     return `<li class="cart-item${ok ? '' : ' is-off'}" data-id="${esc(p.id)}">
       <a class="cart-item__img" href="${href}" tabindex="-1" aria-hidden="true"><img src="${esc(p.image)}" alt="" width="750" height="1000" loading="lazy"></a>
       <div class="cart-item__text">
-        <a class="cart-item__name" href="${href}">${esc(name)}</a>
+        <a class="cart-item__name" href="${href}">${S.nameHtml(name)}</a>
         <span class="cart-item__sci">${S.sciHtml(p)}</span>
         ${ok && S.isPre(p) ? `<span class="cart-item__note cart-item__note--pre">${esc(t('preCard', { date: S.dateText(p.pre.ship, lang, true) }))}</span>` : ''}
         ${p.exact ? `<span class="cart-item__note">${esc(t('exactShip'))}</span>` : ''}

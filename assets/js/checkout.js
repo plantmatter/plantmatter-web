@@ -120,7 +120,7 @@
     itemsEl.innerHTML = lines.map(({ p, qty }) => `<li class="co-item">
       <a class="co-item__img${p.plain ? ' is-plain' : ''}" href="/product/?id=${encodeURIComponent(p.id)}"><img src="${esc(p.image)}" alt="" width="750" height="1000"></a>
       <span class="co-item__text">
-        <span class="co-item__name">${esc(S.nameOf(p, lang))}</span>
+        <span class="co-item__name">${S.nameHtml(S.nameOf(p, lang))}</span>
         <span class="co-item__sci">${S.sciHtml(p)}</span>
         <span class="co-item__meta">${esc(t('qty'))} ${qty} · ${esc(S.money(p.price, lang, qty))}</span>
         ${S.isPre(p) ? `<span class="co-item__pre">${esc(t('preCard', { date: S.dateText(p.pre.ship, lang, true) }))}</span>` : ''}

@@ -203,11 +203,16 @@
     return `<i>${esc(italic)}</i>${rest ? ' ' + esc(rest) : ''}`;
   };
   const codeHtml = (p) => (p && p.code ? `<span class="sci-code">${esc(p.code)}</span>` : '');
+  /* 이름 끝의 '(from 산지)' 는 다음 줄로 (사장님 지시 2026-12-17) — 화면의 이름 · 학명 줄 (목록 카드 · 상품 화면 · 장바구니 · 결제)
+     글자는 그대로라 복사 · 화면 낭독은 한 줄처럼 · style.css .nm-from */
+  const FROM_RE = /\s*(\((?:from|From) [^()]*\))\s*$/;
+  const fromBreak = (html) => html.replace(FROM_RE, ' <span class="nm-from">$1</span>');
+  const nameHtml = (name) => fromBreak(esc(name));
   const sciHtml = (p) => {
     if (p.sub) return esc(p.sub);
-    if (hasTaxon(p)) return taxonHtml(taxonOf(p));   // 유통명: 명명자 없이
+    if (hasTaxon(p)) return fromBreak(taxonHtml(taxonOf(p)));   // 유통명: 명명자 없이
     const [italic = '', rest = ''] = p.sci || [];
-    return `<i>${esc(italic)}</i>${rest ? ' ' + esc(rest) : ''}`;
+    return fromBreak(`<i>${esc(italic)}</i>${rest ? ' ' + esc(rest) : ''}`);
   };
   /* 언어별 글 { ko, en, ja } → 지금 언어 (없으면 한국어) */
   const textOf = (v, lang) => (v && typeof v === 'object' ? v[lang] || v.ko || '' : v || '');
@@ -237,7 +242,7 @@
         <span class="card__img${p.plain ? ' is-plain' : ''}"><img src="${esc(p.image)}" alt="${esc(name)}" width="750" height="1000" loading="lazy"></span>
         <span class="card__body">
           ${sold ? `<span class="card__tag card__tag--sold">${esc(soldLabel(p, t))}</span>` : isNew(p) ? `<span class="card__tag card__tag--new">${esc(t('newTag'))}</span>` : ''}
-          <span class="card__name">${esc(name)}</span>
+          <span class="card__name">${nameHtml(name)}</span>
           <span class="card__sci">${sciHtml(p)}</span>
           <span class="card__price">${esc(p.price == null ? t('priceAsk') : money(p.price, lang))}</span>
           ${isPre(p) && !sold ? `<span class="card__note card__note--pre">${esc(t('preCard', { date: dateText(p.pre.ship, lang, true) }))}</span>` : ''}
@@ -262,6 +267,6 @@
   const saveOrder = (o) => { try { sessionStorage.setItem(ORDER_KEY, JSON.stringify(o)); } catch (e) {} };
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
-  window.PM_SHOP = { config, esc, won, fx, money, moneySum, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest,
+  window.PM_SHOP = { config, esc, nameHtml, won, fx, money, moneySum, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest,
     isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, withRegion, regionName, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
 })();

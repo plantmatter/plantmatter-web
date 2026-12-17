@@ -563,7 +563,7 @@
       ${mediaHtml(images, name)}
       <div class="pd__info"><div class="pd__inner">
         <div class="pd__head${p.originMap ? ' has-map' : ''}"><div class="pd__head-text">
-        <h1 class="pd__name">${esc(name)}</h1>
+        <h1 class="pd__name">${S.nameHtml(name)}</h1>
         <p class="pd__sci">${S.sciHtml(p)}</p>
         <p class="pd__price">${esc(p.price == null ? t('priceAsk') : S.money(p.price, lang))}</p>
         </div>${mapHtml()}</div>
