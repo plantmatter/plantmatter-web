@@ -356,8 +356,10 @@
             </dl>
             ${vendors}${sponsors}
             ${editionsHtml()}
-            ${link ? `<div class="ev__actions"><a class="btn-buy" href="${esc(link)}" target="_blank" rel="noopener">${esc(t('evMore'))}</a></div>` : ''}
-            <p class="ev__foot ntc-doc__foot"><a class="btn-line" href="/matter/">${esc(t('ntcList'))}</a></p>
+            ${link
+    /* [자세히 보기]가 있으면 [목록]과 양옆에 나란히 (사장님 지시 2026-12-18) · 없으면 [목록]만 공지사항처럼 */
+    ? `<div class="ev__actions"><a class="btn-buy" href="${esc(link)}" target="_blank" rel="noopener">${esc(t('evMore'))}</a><a class="btn-line" href="/matter/">${esc(t('ntcList'))}</a></div>`
+    : `<p class="ev__foot ntc-doc__foot"><a class="btn-line" href="/matter/">${esc(t('ntcList'))}</a></p>`}
           </div>
         </div>`;
       setupGal();

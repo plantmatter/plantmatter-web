@@ -1215,8 +1215,8 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 }
 .ev-sib + .ev__actions { margin-top: 32px; }
 .ev__map { margin-left: 8px; white-space: nowrap; font-size: 13px; color: var(--mid); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
-.ev__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 32px; }
-.ev__actions .btn-buy, .ev__actions .btn-line { flex: 1 1 200px; width: auto; height: 52px; }
+.ev__actions { display: flex; gap: 16px; margin-top: 36px; }   /* [자세히 보기] · [목록] 양옆에 나란히 · 같은 너비 (사장님 지시 2026-12-18) */
+.ev__actions .btn-buy, .ev__actions .btn-line { flex: 1 1 0; min-width: 0; width: auto; height: 52px; font-size: 15px; letter-spacing: .06em; }   /* 두 버튼 글씨 같게 */
 
 /* 관리자 · 행사 (EVENTS 탭) */
 .adm-evs { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
