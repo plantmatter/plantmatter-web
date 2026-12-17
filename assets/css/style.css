@@ -760,7 +760,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 }
 /* 적립금 (마이페이지 · account.js loadPoints · supabase/web26) — 위: 보유 · 적립 예정 / 아래: 내역 (날짜 · 내용 · +금액) */
 /* 마이페이지 › 적립금 — 탬버린즈 적립금 화면 참고 (사장님 지시 2026-12-18 · account.js loadPoints): 현황 · 이용 내역 · 사용기준 */
-.my-panel.pts { max-width: 684px; margin-inline: auto; }   /* 760px 에서 좌우로 1cm(38px)씩 줄임 · 칸 가운데 (사장님 지시 2026-12-18) */
+.my-panel.pts { max-width: 774px; margin-inline: auto; }   /* 주문 및 배송(.ords)과 같은 너비 — 제목 아래 선 길이를 같게 (사장님 지시 2026-12-18 "이거 길이 같게") · 칸 가운데 */
 .pts > .my__ptitle { display: none; }   /* PC: 첫 소제목 '적립금 현황'이 제목 (탬버린즈처럼) */
 .pts .my__pad { max-width: none; }
 .pts__h { margin: 0 0 20px; font-size: 16px; font-weight: 500; line-height: 1.4; letter-spacing: .02em; }
