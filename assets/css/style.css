@@ -567,7 +567,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .ords__count b { font-weight: 500; color: var(--text); }
 .ords__links { display: flex; gap: 16px; margin: 0; }
 .ords__links button { padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: var(--mid); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-.my-panel.ords { max-width: 684px; margin-inline: auto; }   /* 주문 및 배송 = 적립금과 같은 너비 684px — 제목 아래 선 길이 같게, 짧은 쪽으로 (사장님 지시 2026-12-18) · 칸 가운데 */
+.my-panel.ords, .my-panel.adu { max-width: 684px; margin-inline: auto; }   /* 주문 및 배송 · 이용자 관리 · 주문 관리(.adu) = 적립금과 같은 너비 684px — 제목 아래 선 길이 같게, 짧은 쪽으로 (사장님 지시 2026-12-18) · 칸 가운데 */
 .ords > .my__ptitle { margin-bottom: 16px; }   /* 제목 바로 아래 배송 현황 표 */
 .ords__none { margin: 0; text-align: center; color: var(--muted); border-top: 1px solid var(--text); border-bottom: 1px solid var(--line); }
 .ords__empty { text-align: center; }
@@ -746,7 +746,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .adu-rank li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #f0f0ee; counter-increment: r; }
 .adu-rank li span { min-width: 0; overflow-wrap: anywhere; }
 .adu-rank li span::before { content: counter(r) ". "; color: var(--muted); }
-.adu-rank b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.adu-rank b { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }   /* ₩ 80,000 · 100% (1/1) 이 두 줄로 갈라지지 않게 (684px 칸의 세 칸 순위) */
 @media (max-width: 760px) {
   .adu-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .adu-two { grid-template-columns: minmax(0, 1fr); }
