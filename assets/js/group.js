@@ -42,9 +42,11 @@
   if (window.PM_TITLE_FOLLOW) window.PM_TITLE_FOLLOW(titleEl.closest('.list__head'), document.querySelector('.list__bar'));   // 제목 길이에 맞춰 탭이 따라 움직임 (layout.js)
 
   /* COLLABORATION 의 ALL: 협업 카드 (PLANT 목록의 식물 카드와 같은 모양) */
+  /* 메뉴 사진을 아직 안 올린 협업은 그 협업의 첫 상품 사진으로 (빈 회색 칸 대신 · 사장님 지시 2026-12-18 · 관리자에서 사진을 올리면 그 사진) */
+  const cardImg = (c) => c.img || ((window.PM_PRODUCTS || []).find((p) => p && p[G.field] === c.id && p.image) || {}).image || '';
   const card = (c) => `<li class="card">
       <a class="card__link" href="${urlFor(c.id)}">
-        <span class="card__img">${c.img ? `<img src="${esc(c.img)}" alt="${esc(c.name)}" width="750" height="1000" loading="lazy">` : ''}</span>
+        <span class="card__img">${cardImg(c) ? `<img src="${esc(cardImg(c))}" alt="${esc(c.name)}" width="750" height="1000" loading="lazy">` : ''}</span>
         <span class="card__body"><span class="card__name">${esc(c.name)}</span></span>
       </a>
     </li>`;

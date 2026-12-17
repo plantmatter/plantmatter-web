@@ -198,17 +198,29 @@ window.PM_TITLE_FOLLOW = function (headEl, barEl) {
 
   /* marquee: 이름이 칸보다 길면 두 줄로 내려가지 않고 한 줄로 옆으로 흐름 (COLLAB · MATTER 메뉴 — 아래 setupMarquee)
      두 메뉴는 칸(사진)을 조금 넓혀(style.css 192px) 지금 이름은 모두 한 줄에 들어감 (사장님 지시 2026-12-14) */
-  var megaList = function (items, base, marquee) {
-    return items.map(function (c) {
+  /* 메뉴 사진이 없는 분류(사장님 지시 2026-12-18 · 대안 A): 그 분류의 첫 상품 사진으로 채우고, 사진도 상품도 없는 분류는 메뉴에서 숨김
+     관리자 › 하위 카테고리에서 사진을 올리면 그 사진 · 상품은 products.js 가 읽은 뒤 다시 그림 (아래 PM_PRODUCTS_READY) */
+  var MENU_FIELD = { plant: 'category', product: 'line', collab: 'collab' };
+  var productsKnown = false;
+  var firstOf = function (kind, id) {
+    var f = MENU_FIELD[kind], list = window.PM_PRODUCTS || [];
+    if (!f) return null;
+    for (var i = 0; i < list.length; i++) { if (list[i] && list[i][f] === id) return list[i]; }
+    return null;
+  };
+  var megaList = function (items, base, marquee, kind) {
+    return items.filter(function (c) { return c.img || !productsKnown || !MENU_FIELD[kind] || firstOf(kind, c.id); }).map(function (c) {
+      var p = c.img ? null : firstOf(kind, c.id);
+      var src = c.img || (p && p.image) || '';
       return '        <li><a class="mega__item" href="' + base + '?c=' + escC(c.id) + '"><span class="mega__img">' +
-        (c.img ? '<img src="' + escC(c.img) + '" alt="" width="720" height="960" loading="lazy">' : '') +
+        (src ? '<img src="' + escC(src) + '" alt="" width="720" height="960" loading="lazy">' : '') +
         '</span><span class="mega__name' + (marquee ? ' is-marquee"><span class="mega__track"><span class="mega__txt">' + escC(c.name) + '</span></span>' : '">' + escC(c.name)) + '</span></a></li>';
     }).join('\n');
   };
-  var megaItems = megaList(CATEGORIES, '/plant/');
-  var collabItems = megaList(COLLABS, '/collaboration/', true);
-  var matterItems = megaList(MATTERS, '/matter/', true);
-  var productItems = megaList(PRODUCT_LINES, '/products/');
+  var megaItems = megaList(CATEGORIES, '/plant/', false, 'plant');
+  var collabItems = megaList(COLLABS, '/collaboration/', true, 'collab');
+  var matterItems = megaList(MATTERS, '/matter/', true, 'matter');
+  var productItems = megaList(PRODUCT_LINES, '/products/', false, 'product');
 
   /* 로고(PLANT MATTER 워드마크) — 아이콘처럼 SVG 로 넣어 글자색(currentColor)을 따름: 어두운 첫 화면에서 흰색
      (예전 PNG + filter 방식은 삼성 인터넷 다크 모드 등에서 흰색으로 안 바뀌는 일이 있었음 · 사장님 지시 2026-12 · 원본 assets/img/wordmark.png 를 따라 그림 · 2026-12-17 새 로고로 바꿈 — 너비는 그대로) */
@@ -468,10 +480,14 @@ ${collabItems}
   redrawCats = function () {
     [['plant', CATEGORIES, '/plant/'], ['product', PRODUCT_LINES, '/products/'], ['collab', COLLABS, '/collaboration/', true], ['matter', MATTERS, '/matter/', true]].forEach(function (m) {
       var ul = document.querySelector('#menu-' + m[0] + ' .mega__list');
-      if (ul) ul.innerHTML = megaList(m[1], m[2], m[3]);
+      if (ul) ul.innerHTML = megaList(m[1], m[2], m[3], m[0]);
     });
     setupMarquee();
   };
+  /* 상품을 다 읽으면 메뉴를 한 번 더 그림 — 사진 없는 분류에 첫 상품 사진 · 빈 분류 숨김 (products.js 는 defer 라 DOMContentLoaded 때 PM_PRODUCTS_READY 가 있음) */
+  document.addEventListener('DOMContentLoaded', function () {
+    if (window.PM_PRODUCTS_READY) window.PM_PRODUCTS_READY.then(function () { productsKnown = true; redrawCats(); });
+  });
 
   function insertHere(html) { document.currentScript.insertAdjacentHTML('afterend', html); }
   window.PM_LAYOUT = {

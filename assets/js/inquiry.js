@@ -35,6 +35,15 @@
   const qOrder = (qs.get('order') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 40);
   if (qOrder) { F.orderId.value = qOrder; if (!qs.get('topic')) F.topic.value = 'order'; }
   if (['order', 'shipping', 'return', 'product', 'member', 'etc'].includes(qs.get('topic'))) F.topic.value = qs.get('topic');
+  /* ?product=상품 아이디 — 가격 문의 상품의 [1:1 문의하기]에서 옴 (product.js): 유형 '상품' + 제목 '가격 문의 — 상품 이름' */
+  const qProduct = (qs.get('product') || '').slice(0, 80);
+  if (qProduct) {
+    F.topic.value = 'product';
+    (window.PM_PRODUCTS_READY || Promise.resolve()).then(() => {
+      const S = window.PM_SHOP; const p = S && S.find && S.find(qProduct);
+      if (p && !F.title.value) F.title.value = `${t('inqAskTitle')} — ${S.nameOf(p, PM.getLang())}`.slice(0, 100);
+    });
+  }
 
   const showErr = (key) => { errBox.textContent = key ? t(key) : ''; errBox.hidden = !key; };
 

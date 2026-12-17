@@ -25,13 +25,14 @@
   const stateOf = (e, d = todayKst()) => (endOf(e) < d ? 'past' : e.starts_on > d ? 'soon' : 'now');
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const parts = (s) => { const [y, m, d] = String(s).split('-').map(Number); return { y, m, d }; };
+  const p2 = (n) => String(n).padStart(2, '0');
   const dayLabel = (s, lang) => {
     const a = parts(s);
     if (lang === 'en') return `${MONTHS[a.m - 1]} ${a.d}, ${a.y}`;
     if (lang === 'ja') return `${a.y}年${a.m}月${a.d}日`;
-    return `${a.y}. ${a.m}. ${a.d}`;
+    return `${a.y}.${p2(a.m)}.${p2(a.d)}`;
   };
-  /* 기간: 2026. 9. 12~13 · Sep 12–13, 2026 · 2026年9月12日〜13日 (앱과 같은 표기) */
+  /* 기간: 2026.09.12~13 · Sep 12–13, 2026 · 2026年9月12日〜13日 (앱과 같은 표기) */
   const dateRange = (e, lang) => {
     const a = parts(e.starts_on);
     const b = e.ends_on && e.ends_on !== e.starts_on ? parts(e.ends_on) : null;
@@ -39,7 +40,8 @@
     const sameMonth = b.y === a.y && b.m === a.m;
     if (lang === 'en') return sameMonth ? `${MONTHS[a.m - 1]} ${a.d}–${b.d}, ${a.y}` : `${MONTHS[a.m - 1]} ${a.d}, ${a.y} – ${MONTHS[b.m - 1]} ${b.d}, ${b.y}`;
     if (lang === 'ja') return sameMonth ? `${a.y}年${a.m}月${a.d}日〜${b.d}日` : `${a.y}年${a.m}月${a.d}日〜${b.y !== a.y ? `${b.y}年` : ''}${b.m}月${b.d}日`;
-    return sameMonth ? `${a.y}. ${a.m}. ${a.d}~${b.d}` : `${a.y}. ${a.m}. ${a.d} ~ ${b.y !== a.y ? `${b.y}. ` : ''}${b.m}. ${b.d}`;
+    /* 한국어 날짜는 공지사항과 같은 2026.12.19 형식 (사장님 지시 2026-12-18 · 예전 2026. 12. 19) */
+    return sameMonth ? `${a.y}.${p2(a.m)}.${p2(a.d)}~${p2(b.d)}` : `${a.y}.${p2(a.m)}.${p2(a.d)} ~ ${b.y !== a.y ? `${b.y}.` : ''}${p2(b.m)}.${p2(b.d)}`;
   };
   const STATE_KEY = { now: 'evNow', soon: 'evSoon', past: 'evPast' };
   const stateHtml = (e) => { const s = stateOf(e); return `<span class="ev-state ev-state--${s}">${esc(t(STATE_KEY[s]))}</span>`; };
@@ -354,10 +356,8 @@
             </dl>
             ${vendors}${sponsors}
             ${editionsHtml()}
-            <div class="ev__actions">
-              ${link ? `<a class="btn-buy" href="${esc(link)}" target="_blank" rel="noopener">${esc(t('evMore'))}</a>` : ''}
-              <a class="btn-line" href="/matter/">${esc(t('evBack'))}</a>
-            </div>
+            ${link ? `<div class="ev__actions"><a class="btn-buy" href="${esc(link)}" target="_blank" rel="noopener">${esc(t('evMore'))}</a></div>` : ''}
+            <p class="ev__foot ntc-doc__foot"><a class="btn-line" href="/matter/">${esc(t('ntcList'))}</a></p>
           </div>
         </div>`;
       setupGal();

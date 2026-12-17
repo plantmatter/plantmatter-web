@@ -1579,3 +1579,45 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 
 /* 일본어 화면 속 한국어 글(약관 · 안내 · 행사 소개 · 사업자 정보 등 · layout.js 가 lang="ko" 를 붙임)은 한국어처럼 어절 단위로 줄바꿈 — 맨 아래에 두어 위의 일본어용 word-break: normal 보다 앞섬 */
 :root:lang(ja) [lang="ko"] { word-break: keep-all; line-break: auto; }
+
+/* ---------- PC 도 모바일과 한 가지 문법 — 버튼은 둥글게 · 입력 칸은 아래 선만 · 긴 글 칸은 옅은 둥근 테두리 (사장님 지시 2026-12-18 · 수정 대안 ③) ----------
+   로그인 · 회원가입 · 비밀번호 찾기 · 비회원 주문 조회 · CONTACT · 장바구니 · 결제 · 재입고 알림 — 마이페이지 칸과 같은 모양
+   관리자 페이지(/admin/ · body.page-adm)의 입력 칸은 그대로 · 화면 제목은 PC 그대로 */
+.btn-buy, .btn-line, .btn-solid, .ord__cancel, .file__btn, .co__test { border-radius: 999px; }
+.co-pay__opt span { border-radius: 999px; }
+.qty__val, input.qty__val { border-radius: 999px; }
+body:not(.page-adm) :is(.field input, .co-pts__field input, .pd-rs__input) { height: 48px; padding-left: 0; padding-right: 0; border: 0; border-bottom: 1px solid #d6d6d6; border-radius: 0; background: transparent; }
+body:not(.page-adm) :is(.field input, .co-pts__field input, .pd-rs__input):focus { border-bottom-color: var(--text); }
+body:not(.page-adm) .field.is-invalid input { border-bottom-color: #b3261e; }
+body:not(.page-adm) .field input[readonly] { border-bottom-color: #ececec; background: transparent; color: var(--mid); }
+body:not(.page-adm) .co-pts__field input { padding-right: 26px; }
+body:not(.page-adm) .co-pts__field input:disabled { border-bottom-color: #ececec; background: transparent; }
+body:not(.page-adm) .co-pts__field span { right: 0; }
+body:not(.page-adm) .pw input { padding-right: 44px; }
+body:not(.page-adm) .pw__toggle { justify-items: end; }
+body:not(.page-adm) .field .select select { height: 48px; padding: 0 28px 0 0; border: 0; border-bottom: 1px solid #d6d6d6; border-radius: 0; background: transparent; }
+body:not(.page-adm) .field .select select:focus, body:not(.page-adm) .field .select select:focus-visible { box-shadow: none; border-bottom-color: var(--text); }
+body:not(.page-adm) .field.is-invalid .select select { border-bottom-color: #b3261e; }
+body:not(.page-adm) .field .select__chev { right: 2px; }
+body:not(.page-adm) .file { padding-left: 0; border: 0; border-bottom: 1px solid #d6d6d6; background: transparent; }
+body:not(.page-adm) .file:focus-within { border-bottom-color: var(--text); }
+body:not(.page-adm) .field.is-invalid .file { border-bottom-color: #b3261e; }
+body:not(.page-adm) :is(.field textarea, .inq__form textarea, .olk-cx__f textarea) { padding: 14px; border: 1px solid #e2e2e2; border-radius: 12px; background: #fff; }
+body:not(.page-adm) :is(.field textarea, .inq__form textarea, .olk-cx__f textarea):focus { border-color: var(--text); }
+body:not(.page-adm) .field.is-invalid textarea { border-color: #b3261e; }
+/* 동의 칸: 상자 대신 위아래 얇은 선 */
+body:not(.page-adm) .agree { padding: 6px 0 2px; border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+body:not(.page-adm) .agree.is-invalid { border-top-color: #b3261e; border-bottom-color: #b3261e; }
+/* 남은 네모 상자는 모서리만 부드럽게 */
+.pd-rs, .ws-done, .olk-cx { border-radius: 14px; }
+/* 비회원 주문 조회 = 로그인과 같은 너비 420px · 버튼 높이 56px (예전 360px · 48px) */
+.olk .olk__form, .olk-tabs { max-width: 420px; }
+.olk__form .btn-buy, .olk__form .olk__join { height: 56px; font-size: 15px; }
+/* ---------- 수정 대안 ⑤ (사장님 지시 2026-12-18) ---------- */
+/* 행사 화면 [목록] = 공지사항과 같은 가운데 180px (events.js .ev__foot.ntc-doc__foot · 예전 전체 폭 [목록으로]) */
+.ev__foot { margin-top: 36px; }
+/* CONTACT: 제목 아래 검은 선이 양식 끝(640px)에서 끝나게 — 왼쪽 이름 칸 1 : 오른쪽 양식 2 → 양식 칸이 딱 640px */
+.ct__sec { max-width: 1000px; }
+/* 회원가입 · 비밀번호 변경: 비밀번호 조건 글씨가 너무 옅어 읽히는 회색으로 (조건을 채우면 검정은 그대로) */
+.pw-rules { color: var(--muted); }
+
