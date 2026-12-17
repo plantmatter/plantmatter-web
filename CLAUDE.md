@@ -147,7 +147,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 
 ## 관리자 메뉴 (사장님 지시 2026-12)
 
-- **마이페이지 안 버튼은 모두 둥글게** (사장님 지시 2026-12-17 · [쇼핑하러 가기]부터) — 모든 칸(회원 정보 · 주소록 · 비밀번호 · 적립금 · 주문 · 관리자 칸)과 주문 취소 · 회원 탈퇴 창의 `.btn-buy` · `.btn-line` · `.ord__cancel` (style.css `.my-main :is(…)` · `.ocx`) — 왼쪽 메뉴는 글씨 + 밑줄 그대로 · 주소록 흰 칸(`.addr-item`)은 모서리 5px
+- **마이페이지 안 버튼은 모두 둥글게** (사장님 지시 2026-12-17 · [쇼핑하러 가기]부터) — 모든 칸(회원 정보 · 주소록 · 비밀번호 · 적립금 · 주문 · 관리자 칸)과 주문 취소 · 회원 탈퇴 창의 `.btn-buy` · `.btn-line` · `.ord__cancel` (style.css `.my-main :is(…)` · `.ocx`) — 왼쪽 메뉴는 글씨 + 밑줄 그대로 · 주소록 흰 칸(`.addr-item`)은 모서리 5px · 테두리 선은 글씨색의 절반 진하기
 - 마이페이지 왼쪽 메뉴 맨 아래 '관리자' 묶음 (관리자 계정만 · account.js `showAdminLink`): **이용자 관리** = 마이페이지 `#users` 칸 (assets/js/admin-users.js) · **주문 관리** = `#sales` 칸 (assets/js/admin-orders.js) · **페이지 관리** = /admin/
 - 페이지 관리(/admin/) 탭 = 사이트 상단 메뉴 이름 그대로 (사장님 지시 2026-12-10): **PLANT · PRODUCT · COLLAB · MATTER · CONTACT · NOTICE**
   PLANT · PRODUCT · COLLAB · MATTER 맨 위 '하위 카테고리' = 추가 · 이름 · 메뉴 사진(3:4 · MATTER 만 A 판형 720×1018) · 순서 · 삭제 (상품이 들어 있으면 삭제 불가) — 표 `site_categories` (supabase/web32)
