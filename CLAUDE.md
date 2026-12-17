@@ -205,7 +205,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - **버튼은 모두 둥글게 · 입력 칸은 아래 선만 · 긴 글 칸은 옅은 둥근 테두리 · 화면 제목은 왼쪽 26px** — 마이페이지 시안 B · 계정정보 세 칸과 같은 모양을 로그인 · 회원가입 · 비회원 주문 조회 · CONTACT · 장바구니 · 결제 · 재입고 알림까지 (모바일 style.css 맨 아래 '모바일 한 가지 문법' 묶음) · 동의 칸은 상자 대신 위아래 얇은 선 · 관리자 페이지(/admin/)의 입력 칸은 그대로
 - **목록 · CONTACT 제목 = 메뉴 이름** (PLANT · PRODUCT · COLLAB · MATTER · CONTACT) — 고른 분류는 아래 탭으로만 · 탭을 바꿔도 제목은 움직이지 않음 · layout.js `PM_FIXED_TITLE` (모바일 true · PC false = 예전처럼 분류 이름 ALL · Orchid …) · plant.js · group.js · events.js · contact.js
 - **하단 사업자 정보는 '플랜트매터 (PLANT MATTER) 사업자 정보 ⌄' 한 줄로 접고 누르면 펼침** (모바일 layout.js `foot__bizd` · i18n `footBizInfo`) — 법으로 보여야 하는 정보(전자상거래법 제10조)라 지우지 않고 접기만 · 사업자정보확인 링크도 그 안에
-- **검색 화면**: 닫기 = ☰ 메뉴와 같은 X · 검색어가 없으면 분류 바로가기(PLANT · PRODUCT · COLLAB 하위 분류) + 새로 들어온 식물 3개(판매 중인 것 먼저) — 모바일 main.js `renderBrowse` · i18n `searchBrowse` · `searchNew` · 입력하면 숨고 검색 결과
+- **검색 화면**: 닫기 = ☰ 메뉴와 같은 X · 검색어가 없으면 분류 바로가기(PLANT · PRODUCT · COLLAB 하위 분류) + 새롭게 입고된 식물 3개(판매 중인 것 먼저) — 모바일 main.js `renderBrowse` · i18n `searchBrowse` · `searchNew` · 입력하면 숨고 검색 결과
 - **배송 · 교환 · 환불 안내 (/guide/)**: 맨 위 '한눈에' 네 줄 + 항목(배송 · 방문 수령 · 프리오더 · 주문 취소 · 교환 · 반품 · 환불 · 신청)은 눌러서 펼침 · 주소 끝 #pickup 처럼 오면 그 항목이 열림 — 모바일 guide/index.html (PC 는 그대로 펼친 글)
 - **상품 · 행사 화면 위치 표시**(HOME / PLANT / …): 맨 아래 가운데 두 줄 → 이름 위 왼쪽 작은 한 줄 (넘치면 …) — layout.js `PM_CRUMB_TOP` (모바일 true · PC false = 맨 아래) · product.js · events.js · 수량 칸도 둥글게
 - ☰ 메뉴는 그대로 (위 '모바일 ☰ 메뉴는 원래 모양 그대로')

@@ -16,8 +16,8 @@ window.PM_I18N = {
     searchCount: '검색 결과 {n}',
     searchNone: '‘{q}’ 검색 결과가 없습니다.',
     searchEmpty: '검색어를 입력해 주세요.',
-    searchBrowse: '분류',   // 검색 창 아래 분류 바로가기 · 새로 들어온 식물 (모바일 layout.js · 사장님 지시 2026-12-18)
-    searchNew: '새로 들어온 식물',
+    searchBrowse: '분류',   // 검색 창 아래 분류 바로가기 · 새롭게 입고된 식물 (모바일 layout.js · 사장님 지시 2026-12-18)
+    searchNew: '새롭게 입고된 식물',   // 사장님 지시 2026-12-18 (처음엔 '새로 들어온 식물')
     account: '내 정보',
     cart: '장바구니',
     soon: '{name} · 준비 중입니다',
@@ -1239,7 +1239,7 @@ window.PM_I18N = {
     searchNone: '「{q}」に一致する植物はありません。',
     searchEmpty: '検索ワードを入力してください。',
     searchBrowse: 'カテゴリー',
-    searchNew: '新着の植物',
+    searchNew: '新入荷の植物',
     account: 'マイページ',
     cart: 'カート',
     soon: '{name} · 準備中です',
