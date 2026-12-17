@@ -67,6 +67,12 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
   **매일 16:30 UTC(한국 새벽 1:30) 자동 갱신** (pg_cron `fx-rates-daily` → pg_net) · 6시간 안에 고쳤으면 그대로 · 이상한 값(정상 범위 밖)은 버림 · 사이트는 products.js 가 읽어 `window.PM_FX`
 - 국가는 접속 위치(IP)가 아니라 **사이트 언어**로 정함 (방문자 IP 를 외부에 보내지 않음 → 개인정보처리방침 변경 없음)
 
+## 일본어 화면 줄바꿈 (2026-12-18)
+
+- 한국어는 어절 단위(`word-break: keep-all`) · **일본어는 글자 사이 어디서나(normal · line-break strict)** — style.css 위쪽 `:root:lang(ja) :where(body, …)`
+  keep-all 이면 일본어 문장이 한 덩어리가 되어 칸 밖으로 나감 (예전 모바일 일본어 상품 화면이 옆으로 넓어져 작게 보였음)
+- 일본어 화면에서 번역 없이 한국어로 보이는 글(약관 · 안내 · 행사 소개 · 사업자 정보 · 공지 등)은 layout.js 맨 아래가 자동으로 `lang="ko"` 를 붙여 다시 keep-all (style.css 맨 아래 `:root:lang(ja) [lang="ko"]`) — 한글만 있고 가나 · 한자가 없는 글만
+
 ## 원산지 지도 (사장님 지시 2026-12-17)
 
 - 상품 화면 이름 · 학명 · 가격 줄 **오른쪽에 원산지 모양(섬 · 나라 · 지역)만 녹색으로** — 위치 점 · 지명은 넣지 않음 ("두 개는 필요 없어")

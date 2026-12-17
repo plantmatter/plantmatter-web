@@ -536,3 +536,33 @@ ${collabItems}
     if (document.readyState === 'complete') setTimeout(send, 800); else window.addEventListener('load', function () { setTimeout(send, 800); });
   } catch (e) { /* 방문 통계는 실패해도 그만 */ }
 })();
+
+/* 일본어 화면 속 한국어 글 — 번역이 없어 한국어로 보이는 약관 · 안내 · 행사 소개 · 사업자 정보 · 공지 등에 lang="ko" 를 붙임
+   일본어는 글자 사이 어디서나 줄을 바꾸고(word-break: normal) 한국어는 어절 단위로(keep-all) 바꿔야 해서 (style.css 맨 아래 :root:lang(ja) [lang="ko"])
+   한글이 있고 가나 · 한자가 없는 글만 · 나중에 일본어로 바뀐 칸은 표시를 뗌 · 화면 읽기 프로그램도 한국어로 읽음 */
+(function () {
+  var HANGUL = /[\uAC00-\uD7A3]/, JA = /[\u3040-\u30FF\u3400-\u9FFF]/;
+  var queued = false;
+  var mark = function () {
+    queued = false;
+    var ja = document.documentElement.lang === 'ja';
+    document.querySelectorAll('[data-ko-auto]').forEach(function (el) {
+      if (!ja || JA.test(el.textContent) || !HANGUL.test(el.textContent)) { el.removeAttribute('lang'); el.removeAttribute('data-ko-auto'); }
+    });
+    if (!ja || !document.body) return;
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), n, seen = [];
+    while ((n = w.nextNode())) {
+      var el = n.parentElement;
+      if (!el || !HANGUL.test(n.data) || seen.indexOf(el) >= 0) continue;
+      seen.push(el);
+      if (el.hasAttribute('lang') || /^(SCRIPT|STYLE|TEXTAREA|INPUT|OPTION)$/.test(el.tagName) || JA.test(el.textContent)) continue;
+      el.setAttribute('lang', 'ko'); el.setAttribute('data-ko-auto', '');
+    }
+  };
+  var queue = function () { if (!queued) { queued = true; (window.requestAnimationFrame || setTimeout)(mark); } };
+  var start = function () {
+    queue();
+    if (window.MutationObserver) new MutationObserver(queue).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['lang'] });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();

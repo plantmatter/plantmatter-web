@@ -55,6 +55,13 @@
       p.classList.toggle('is-active', on);
       if (on) p.setAttribute('aria-current', 'page'); else p.removeAttribute('aria-current');
     });
+    /* 고른 탭이 옆으로 밀리는 줄(모바일) 밖에 있으면 보이게 — 링크로 바로 들어왔을 때 'THICHI YUIITSUMUN|' 처럼 잘려 보이지 않게 · 페이지는 움직이지 않고 탭 줄만 */
+    const on = pills.find((p) => p.classList.contains('is-active'));
+    if (on && pillsEl.scrollWidth > pillsEl.clientWidth + 1) {
+      const a = pillsEl.getBoundingClientRect(); const b = on.getBoundingClientRect();
+      if (b.right > a.right) pillsEl.scrollLeft += b.right - a.right + 16;
+      else if (b.left < a.left) pillsEl.scrollLeft -= a.left - b.left + 16;
+    }
   };
   /* '판매 중인 상품만 보기' 체크 — 제품 목록이 있는 PRODUCT · COLLAB 만 (COLLAB 의 ALL 협업 카드 화면에서는 숨김) */
   const sale = G.field !== 'matter' && window.PM_SHOP && window.PM_SHOP.mountSaleToggle ? window.PM_SHOP.mountSaleToggle(countEl, () => renderContent()) : null;

@@ -639,6 +639,13 @@
       + (col ? `<a href="${col.base}">${col.section}</a><span aria-hidden="true">/</span><a href="${col.base}?c=${esc(col.id)}">${esc(col.name)}</a>`
         : `<a href="/plant/">PLANT</a>` + (cat ? `<span aria-hidden="true">/</span><a href="/plant/?c=${esc(cat.id)}">${esc(cat.name)}</a>` : ''))
       + `<span aria-hidden="true">/</span><span aria-current="page">${esc(name)}</span>`;
+    /* 상단 메뉴(PC): 이 상품이 속한 메뉴(PLANT · PRODUCT · COLLAB · MATTER)에 밑줄 — 목록 화면 · 행사 화면과 같게 (모바일은 상단 메뉴 글자가 없어 그냥 지나감) */
+    const navBase = col ? col.base : '/plant/';
+    document.querySelectorAll('.gnb__menu a[href]').forEach((a) => {
+      const on = new URL(a.href, location.href).pathname.replace(/^\/ja(?=\/)/, '') === navBase;
+      a.classList.toggle('is-here', on);
+      if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+    });
     if (window.PM_CRUMB_TOP) { const head = main.querySelector('.pd__head'); if (head) { crumb.classList.add('is-top'); head.before(crumb); } }   // 모바일: 위치 표시를 이름 위 작은 한 줄로 (layout.js PM_CRUMB_TOP · 사장님 지시 2026-12-18) · PC 는 맨 아래 그대로
     if (canBuy) update();
     setupGallery();
