@@ -273,6 +273,17 @@ button, input, select { font: inherit; color: inherit; }
 .pd__name { margin: 0; font-size: 26px; font-weight: 300; line-height: 1.35; letter-spacing: .01em; }
 .pd__sci { margin-top: 4px; font-size: 14px; color: var(--muted); }
 .pd__sci i, .acc__body i, .co-item__sci i { font-style: italic; }
+/* 원산지 지도 (사장님 지시 2026-12-17 · 테스트 · product.js mapHtml · 상품 origin_map) — 이름 · 학명 · 가격 줄 오른쪽에 녹색 섬 + 자생지 점 */
+.pd__head.has-map { display: flex; align-items: flex-start; gap: 28px; }
+.pd__head.has-map .pd__head-text { flex: 1; min-width: 0; }
+.pd__head.has-map + .pd__cta { margin-top: 32px; }
+.pd-map { flex: none; width: 132px; margin: 4px 0 0; text-align: center; }
+.pd-map__box { display: block; aspect-ratio: 1 / 1; }
+.pd-map__box svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.pd-map__land { fill: #7c9a6c; }
+.pd-map__ring { fill: rgba(255, 255, 255, .35); stroke: #fff; stroke-width: 1.5; }
+.pd-map__dot { fill: #171717; stroke: #fff; stroke-width: 1.6; }
+.pd-map__label { margin-top: 6px; font-size: 11px; line-height: 1.4; letter-spacing: .04em; color: var(--muted); }
 .sci-code { font-style: normal; letter-spacing: .03em; white-space: nowrap; }   /* 계통 코드 (예: LA0515-05) · 학명 뒤 */
 .pd__price { margin-top: 20px; font-size: 22px; letter-spacing: .01em; }
 .pd__exact { margin-top: 16px; font-size: 13px; line-height: 1.7; color: var(--mid); }

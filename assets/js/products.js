@@ -214,6 +214,7 @@ window.PM_PRODUCTS = [
     if (r.sub) p.sub = r.sub;
     if (r.code) p.code = r.code;
     if (r.origin) p.origin = r.origin;     // 원산지 { ko, en, ja } (web13)
+    if (r.origin_map && r.origin_map.shape) p.originMap = r.origin_map;   // 원산지 지도 { shape, lat, lon, label } (web40 · 상품 화면 이름 옆 · 테스트)
     if (r.habitat) p.habitat = r.habitat;  // 자생 환경 { ko, en, ja }
     if (r.climate) p.climate = r.climate;  // 자생 해발 · 주간/야간 기온 · 습도 (web17)
     if (r.specimen) p.specimen = r.specimen;   // 증식지 · 증식 방식 · 판매 형태 · 발근 · 크기 (web14)

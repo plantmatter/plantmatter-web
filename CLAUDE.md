@@ -66,6 +66,13 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
   **매일 16:30 UTC(한국 새벽 1:30) 자동 갱신** (pg_cron `fx-rates-daily` → pg_net) · 6시간 안에 고쳤으면 그대로 · 이상한 값(정상 범위 밖)은 버림 · 사이트는 products.js 가 읽어 `window.PM_FX`
 - 국가는 접속 위치(IP)가 아니라 **사이트 언어**로 정함 (방문자 IP 를 외부에 보내지 않음 → 개인정보처리방침 변경 없음)
 
+## 원산지 지도 (사장님 지시 2026-12-17 · 테스트 중)
+
+- 상품 화면 이름 · 학명 · 가격 줄 **오른쪽에 녹색 섬 모양 + 자생지 점 + 지명** (PC 너비 132px · 모바일 96px) — product.js `mapHtml` · `fillMap` · style.css `.pd-map`
+- 상품마다 `shop_products.origin_map` = `{ "shape": "borneo", "lat": 위도, "lon": 경도, "label": { ko, en, ja } }` (supabase/web40) · 비어 있으면 지도 없음 (예전 모양 그대로)
+- 모양 = `assets/maps/<shape>.json` (Natural Earth 50m 땅 윤곽을 SVG 로 · 투영값 x0 · y1 · k · sc 로 위도 · 경도 → 점 위치) — 지금은 borneo 하나
+- 지금 켠 상품: 피커스 sp. '무룽 라야' (무룽 라야 군 가운데쯤 -0.15, 114.3)
+
 ## 배송비 표시 (사장님 지시 2026-12)
 
 - 배송비는 **장바구니 · 주문/결제에서만** 보임: `배송비 [5만원 이상 구매 시 무료]   ₩ 4,500` (무료면 ₩ 0) — shop.js `shipRowHtml` · style.css `.ship-badge`
