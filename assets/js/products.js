@@ -248,7 +248,7 @@ window.PM_PRODUCTS = [
   };
   /* 하위 카테고리 (site_categories · supabase/web32) 도 함께 읽어 메뉴 · 분류 탭을 맞춤 (layout.js PM_SET_CATEGORIES) */
   var CATS_URL = 'https://qssrtzvipwvxcfszxomo.supabase.co/rest/v1/site_categories?select=kind,id,name,img,match,sort&order=sort.asc,id.asc';
-  /* 참고 금액용 환율 (fx_rates · supabase/web39 · 하루 한 번 자동 갱신) → window.PM_FX = { USD, JPY } (1원 = ?) · shop.js fxText */
+  /* 참고 금액용 환율 (fx_rates · supabase/web39 · 하루 한 번 자동 갱신) → window.PM_FX = { USD, JPY } (1원 = ?) · shop.js fx (영어 · 일본어 화면 금액) */
   var FX_URL = 'https://qssrtzvipwvxcfszxomo.supabase.co/rest/v1/fx_rates?select=rates&base=eq.KRW';
   var load = Promise.all([get(URL), get(CATS_URL), get(FX_URL)]);
   var timeout = new Promise(function (res) { setTimeout(function () { res([null, null, null]); }, 4000); });

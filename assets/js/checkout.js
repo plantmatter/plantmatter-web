@@ -114,20 +114,23 @@
   const renderSummary = () => {
     const lang = PM.getLang();
     document.title = `${t('checkout')} — PLANT MATTER`;
+    /* 영어 · 일본어: 환산 금액(올림) — 합계 = 줄마다 올림한 상품 + 배송비 − 적립금(내림) · 실제 결제는 아래 원화 금액 (shop.js fx) */
+    const F = S.fx(lang);
+    const localTotal = F ? Math.max(0, lines.reduce((s2, { p, qty }) => s2 + F.unit(p.price) * qty, 0) + F.unit(shipping) - (usePts ? Math.floor(usePts * Number(window.PM_FX[F.cur]) / (F.cur === 'JPY' ? 100 : 1)) * (F.cur === 'JPY' ? 100 : 1) : 0)) : 0;
     itemsEl.innerHTML = lines.map(({ p, qty }) => `<li class="co-item">
       <a class="co-item__img${p.plain ? ' is-plain' : ''}" href="/product/?id=${encodeURIComponent(p.id)}"><img src="${esc(p.image)}" alt="" width="750" height="1000"></a>
       <span class="co-item__text">
         <span class="co-item__name">${esc(S.nameOf(p, lang))}</span>
         <span class="co-item__sci">${S.sciHtml(p)}</span>
-        <span class="co-item__meta">${esc(t('qty'))} ${qty} · ${esc(won(p.price * qty))}</span>
+        <span class="co-item__meta">${esc(t('qty'))} ${qty} · ${esc(S.money(p.price, lang, qty))}</span>
         ${S.isPre(p) ? `<span class="co-item__pre">${esc(t('preCard', { date: S.dateText(p.pre.ship, lang, true) }))}</span>` : ''}
       </span>
     </li>`).join('');
     sumEl.innerHTML = `
-      <div><dt>${esc(t('subtotal'))}</dt><dd>${esc(won(subtotal))}</dd></div>
+      <div><dt>${esc(t('subtotal'))}</dt><dd>${esc(S.moneySum(lines.map(({ p, qty }) => [p.price, qty]), lang))}</dd></div>
       ${S.shipRowHtml(shipping, t, pickup)}
-      ${usePts ? `<div class="co-sum__use"><dt>${esc(t('coPtsUsed'))}</dt><dd>− ${esc(won(usePts))}</dd></div>` : ''}
-      <div class="co-sum__total"><dt>${esc(t('payTotal'))}</dt><dd>${esc(won(amount))}${S.fxHtml(amount, lang, ' fx--block')}</dd></div>${S.fxText(amount, lang) ? `<p class="co-sum__fx">${esc(t('fxNote'))}</p>` : ''}
+      ${usePts ? `<div class="co-sum__use"><dt>${esc(t('coPtsUsed'))}</dt><dd>− ${esc(F ? F.fmt(Math.floor(usePts * Number(window.PM_FX[F.cur]) / (F.cur === 'JPY' ? 100 : 1)) * (F.cur === 'JPY' ? 100 : 1)) : won(usePts))}</dd></div>` : ''}
+      <div class="co-sum__total"><dt>${esc(t('payTotal'))}</dt><dd>${esc(F ? F.fmt(localTotal) : won(amount))}</dd></div>${F ? `<div class="co-sum__krw"><dt>${esc(t('fxCharge'))}</dt><dd>${esc(won(amount))}</dd></div><p class="co-sum__fx">${esc(t('fxNote'))}</p>` : ''}
       ${member ? `<div class="co-sum__pts"><dt>${esc(t('coPoints'))}${S.isTest && S.isTest() ? `<small>${esc(t('coPointsTest'))}</small>` : ''}</dt><dd>${esc(won(Math.floor(Math.max(0, subtotal - usePts) * POINT_RATE)))}</dd></div>` : ''}`;
     payBtn.textContent = amount === 0 && usePts ? t('payPointsBtn') : t('payBtn', { amount: won(amount) });
     syncPts();

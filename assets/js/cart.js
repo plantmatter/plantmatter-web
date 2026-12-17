@@ -74,7 +74,7 @@
           <button class="qty__btn" type="button" data-cart-step="1" aria-label="${esc(t('qtyUp'))}"${qty >= max ? ' disabled' : ''}>${PLUS}</button>
         </div>`
       : `<span class="cart-item__one">${esc(t('qty'))} 1</span>`;
-    const price = !ok ? (p.status === 'soldout' ? S.soldLabel(p, t) : t('priceAsk')) : won(p.price * qty);
+    const price = !ok ? (p.status === 'soldout' ? S.soldLabel(p, t) : t('priceAsk')) : S.money(p.price, lang, qty);
     return `<li class="cart-item${ok ? '' : ' is-off'}" data-id="${esc(p.id)}">
       <a class="cart-item__img" href="${href}" tabindex="-1" aria-hidden="true"><img src="${esc(p.image)}" alt="" width="750" height="1000" loading="lazy"></a>
       <div class="cart-item__text">
@@ -110,7 +110,7 @@
       all.forEach((x) => {
         const li = bodyEl.querySelector(`.cart-item[data-id="${CSS.escape(x.id)}"]`);
         if (!li || !x.ok) return;
-        li.querySelector('.cart-item__price').textContent = won(x.p.price * x.qty);
+        li.querySelector('.cart-item__price').textContent = S.money(x.p.price, lang, x.qty);
         const down = li.querySelector('[data-cart-step="-1"]');
         const up = li.querySelector('[data-cart-step="1"]');
         if (down) down.disabled = x.qty <= 1;
@@ -125,9 +125,9 @@
     const shipping = ok.length ? S.shippingFor(subtotal) : 0;
     footEl.innerHTML = `
       <dl class="cart-sum">
-        ${S.config.shippingFee > 0 ? `<div><dt>${esc(t('subtotal'))}</dt><dd>${esc(won(subtotal))}</dd></div>
+        ${S.config.shippingFee > 0 ? `<div><dt>${esc(t('subtotal'))}</dt><dd>${esc(S.moneySum(ok.map((x) => [x.p.price, x.qty]), lang))}</dd></div>
         ${S.shipRowHtml(shipping, t)}` : ''}
-        <div class="cart-sum__total"><dt>${esc(t('cartTotal'))}</dt><dd>${esc(won(subtotal + shipping))}${S.fxHtml(subtotal + shipping, lang, ' fx--block')}</dd></div>
+        <div class="cart-sum__total"><dt>${esc(t('cartTotal'))}</dt><dd>${esc(S.moneySum(ok.map((x) => [x.p.price, x.qty]).concat([[shipping, 1]]), lang))}</dd></div>
       </dl>
       ${mix ? `<p class="cart__warn" role="alert">${esc(t('preMixNote'))}</p>` : ''}
       ${ok.length && !mix
