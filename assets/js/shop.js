@@ -203,16 +203,16 @@
     return `<i>${esc(italic)}</i>${rest ? ' ' + esc(rest) : ''}`;
   };
   const codeHtml = (p) => (p && p.code ? `<span class="sci-code">${esc(p.code)}</span>` : '');
-  /* 이름 끝의 '(from 산지)' 는 다음 줄로 (사장님 지시 2026-12-17) — 화면의 이름 · 학명 줄 (목록 카드 · 상품 화면 · 장바구니 · 결제)
+  /* 이름 끝의 '(from 산지)' 는 다음 줄로 (사장님 지시 2026-12-17) — 화면의 이름 줄만 (목록 카드 · 상품 화면 · 장바구니 · 결제) · 아래 학명 줄은 한 줄 그대로 ("밑에 영어는 줄 내리지 말고")
      글자는 그대로라 복사 · 화면 낭독은 한 줄처럼 · style.css .nm-from */
   const FROM_RE = /\s*(\((?:from|From) [^()]*\))\s*$/;
   const fromBreak = (html) => html.replace(FROM_RE, ' <span class="nm-from">$1</span>');
   const nameHtml = (name) => fromBreak(esc(name));
   const sciHtml = (p) => {
     if (p.sub) return esc(p.sub);
-    if (hasTaxon(p)) return fromBreak(taxonHtml(taxonOf(p)));   // 유통명: 명명자 없이
+    if (hasTaxon(p)) return taxonHtml(taxonOf(p));   // 유통명: 명명자 없이
     const [italic = '', rest = ''] = p.sci || [];
-    return fromBreak(`<i>${esc(italic)}</i>${rest ? ' ' + esc(rest) : ''}`);
+    return `<i>${esc(italic)}</i>${rest ? ' ' + esc(rest) : ''}`;
   };
   /* 언어별 글 { ko, en, ja } → 지금 언어 (없으면 한국어) */
   const textOf = (v, lang) => (v && typeof v === 'object' ? v[lang] || v.ko || '' : v || '');
