@@ -183,7 +183,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
   PLANT · PRODUCT · COLLAB · MATTER 맨 위 '하위 카테고리' = 추가 · 이름 · 메뉴 사진(3:4 · MATTER 만 A 판형 720×1018) · 순서 · 삭제 (상품이 들어 있으면 삭제 불가) — 표 `site_categories` (supabase/web32)
   사이트는 layout.js 기본 목록 → 저장해 둔 목록(`pm-cats`) → products.js 가 DB 를 읽어 바뀌면 `PM_SET_CATEGORIES` 로 메뉴 · 분류 탭을 다시 그림 (layout.js 기본 목록도 가끔 DB 와 맞춰 둘 것)
   PC 상단 내려오는 메뉴: COLLAB · MATTER 는 칸(사진)을 192px 로 조금 크게 — 이름이 한 줄 (넘치면 옆으로 흐름 · layout.js setupMarquee · 사장님 지시 2026-12-14) · PLANT · PRODUCT 는 160px
-  **모바일 ☰ 메뉴 = 시안 5** (사장님 지시 2026-12-18): 위 로고 · 닫기 / 왼쪽 탭(PLANT · PRODUCT · COLLAB · MATTER + CONTACT 링크 · 회색 바탕, 고른 탭은 흰색) + 오른쪽에 고른 탭의 'PLANT 전체 보기 ›' 와 하위 항목 사진 2칸(3:4 · MATTER 는 1:√2 · 사진 없으면 회색 칸) / 맨 아래 마이페이지 | 주문 조회 | 언어 설정 | 인스타그램 한 줄 — 모바일 layout.js `NAV_TABS` · `navCards` · main.js `showTab` · style.css `.nav__*` · 처음 열리는 탭 = 지금 보는 메뉴(없으면 PLANT) · 메뉴 사진은 메뉴를 열 때 불러옴 (`PM_NAV_FILL`)
+  모바일 ☰ 메뉴는 원래 모양 그대로 (큰 글씨 줄 목록 · 줄을 누르면 하위 분류가 글자로 펼쳐짐) — 시안 5(왼쪽 탭 + 오른쪽 사진)는 올려 봤다가 사장님 지시로 되돌림 (2026-12-18)
   MATTER 썸네일은 A2 포스터 비율 1:√2 (사장님 지시 2026-12-14): 행사 목록 카드 · 상단 MATTER 메뉴 · 행사 상세 회차 줄 · 관리자 행사 목록 · 포스터 칸 (style.css `420 / 594`) — 다른 메뉴는 3:4
   그 아래 그 메뉴의 상품 (PLANT = category · PRODUCT = line · COLLAB = collab) · MATTER 는 상품 없이 행사 소식만 (사장님 지시 2026-12-12) · CONTACT = 도매 문의 · 협업 제안 · NOTICE = 공지사항 · 예전 주소 ?t=orders → 주문 관리
 - **주문 관리** (사장님 지시 2026-12-10): 기간(7 · 30 · 90일) · '매출 · 통계에 테스트 결제 포함'(한눈에 · 제품 통계 · 매출 숫자만 — **주문 목록에는 테스트 주문도 늘 보임**, 카드에 '테스트' · 사장님 지시 2026-12-17) → 한눈에(오늘 주문 · 기간 매출 · 발송 대기 · 취소 요청) · 주문(상태별 칸 · 찾기 · 결제 확인 · 발송 · 취소 처리 — 예전 ORDERS 그대로)
