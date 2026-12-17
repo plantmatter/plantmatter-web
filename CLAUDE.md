@@ -58,6 +58,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 
 - 배송비는 **장바구니 · 주문/결제에서만** 보임: `배송비 [5만원 이상 구매 시 무료]   ₩ 4,500` (무료면 ₩ 0) — shop.js `shipRowHtml` · style.css `.ship-badge`
 - 제품 상세 페이지(상품)에는 배송비를 넣지 않음.
+- 상품 화면 버튼(`.pd__cta` — 장바구니에 담기 · 구매하기 · 품절 · 재입고 알림 신청)은 완전히 둥글게 (사장님 지시 2026-12-17)
 - 금액: 4,500원, 상품 합계 50,000원 이상 무료 — shop.js `shippingFee` · `freeShippingOver` = 함수 `SHIPPING` (세 곳 같게)
 
 ## 상품 목록 순서 (사장님 지시 2026-12-14)
