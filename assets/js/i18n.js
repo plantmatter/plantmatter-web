@@ -16,7 +16,7 @@ window.PM_I18N = {
     searchCount: '검색 결과 {n}',
     searchNone: '‘{q}’ 검색 결과가 없습니다.',
     searchEmpty: '검색어를 입력해 주세요.',
-    searchBrowse: '분류',   // 검색 창 아래 분류 바로가기 · 새롭게 입고된 식물 (모바일 layout.js · 사장님 지시 2026-12-18)
+    searchBrowse: '추천 카테고리',   // 검색 창 아래 추천 카테고리(방문자 많은 순 5개) · 새롭게 입고된 식물 (모바일 main.js · 사장님 지시 2026-12-18)
     searchNew: '새롭게 입고된 식물',   // 사장님 지시 2026-12-18 (처음엔 '새로 들어온 식물')
     account: '내 정보',
     cart: '장바구니',
@@ -627,7 +627,7 @@ window.PM_I18N = {
     searchCount: 'Results: {n}',
     searchNone: 'No plants match “{q}”.',
     searchEmpty: 'Please enter a search term.',
-    searchBrowse: 'Categories',
+    searchBrowse: 'Recommended categories',
     searchNew: 'New arrivals',
     account: 'My account',
     cart: 'Cart',
@@ -1238,7 +1238,7 @@ window.PM_I18N = {
     searchCount: '検索結果 {n}件',
     searchNone: '「{q}」に一致する植物はありません。',
     searchEmpty: '検索ワードを入力してください。',
-    searchBrowse: 'カテゴリー',
+    searchBrowse: 'おすすめカテゴリー',
     searchNew: '新入荷の植物',
     account: 'マイページ',
     cart: 'カート',
