@@ -136,7 +136,7 @@
      누른 뒤에는 고객이 '취소 요청'만 보냄 → 여기서 수락(결제 서버가 이니시스 결제 취소 · 재고 되돌림) 또는 거부(그대로 발송)
      취소 요청이 걸린 주문은 발송 처리하지 않음 (수락 · 거부 먼저) · 배송 중 · 배송 완료는 취소할 수 없음
      배송 중으로 변경 (supabase/web23): 택배사 · 송장번호 → 결제 서버(action=ship)가 배송 중으로 바꾸고 고객에게 발송 안내 메일
-     송장번호는 비워 두고 나중에 [송장 입력]으로 넣어도 됨 — 그때 발송 안내 메일 (사장님 지시 2026-12-17) · 자동 배송 추적 단계는 shop.js trackHtml (supabase/web41)
+     송장번호는 비워 두고 나중에 [송장 입력]으로 넣어도 됨 — 그때 발송 안내 메일 (사장님 지시 2026-12-17 · 자동 배송 추적은 하지 않음)
      고객 메일 기록(mail_log): 주문 완료 · 입금 안내 · 입금 확인 · 발송 안내 · 취소 안내 — 실패하면 빨간 글씨로 이유 */
   let ordersEl = null;   // shell() 이 만든 뒤 채움
   const MAIL_KIND = { paid: '주문 완료', waiting: '입금 안내', deposit: '입금 확인', shipped: '발송 안내', canceled: '취소 안내' };
@@ -148,21 +148,12 @@
     if (!sent.length && !bad.length) return '';
     return `<div><dt>고객 메일</dt><dd class="adm-card__msg">${sent.length ? esc(sent.join(' · ')) : ''}${sent.length && bad.length ? '\n' : ''}${bad.join('\n')}</dd></div>`;
   };
-  /* 배송: 택배사 · 송장번호 · 배송 조회 링크 + 자동 배송 추적 단계 (shop.js trackHtml · 결제 서버 action=track · 사장님 지시 2026-12-17) */
-  const TRK_ERR = {
-    auth: '배송 추적 키가 만료되었거나 맞지 않습니다 — 딜리버리트래커 콘솔에서 Credentials 를 새로 만들어 Supabase › Edge Functions › Secrets 의 TRACKER_CLIENT_ID · TRACKER_CLIENT_SECRET 를 바꿔 주세요 (무료 플랜은 21일마다).',
-    bad_number: '택배사가 이 송장번호를 받지 않습니다 — 택배사 · 송장번호를 확인해 주세요.',
-    network: '배송 추적 서버에 연결하지 못했습니다 (잠시 뒤 다시 조회).', server: '배송 추적 서버 오류 (잠시 뒤 다시 조회).',
-  };
+  /* 배송: 택배사 · 송장번호 · 택배사 배송 조회 링크 (송장번호를 아직 안 넣었으면 빨간 '송장번호 미입력') */
   const trackingHtml = (o) => {
     if (!o.courier && !o.tracking_no) return '';
     const S = window.PM_SHOP;
     const url = S.trackUrl(o.courier, o.tracking_no);
-    const tr = o.tracking || null;
-    const err = tr && tr.error && TRK_ERR[tr.error] ? `<span class="adm-card__warn">${esc(TRK_ERR[tr.error])}</span>` : '';
-    const can = S.trackable && S.trackable(o);
-    return `<div><dt>배송</dt><dd>${esc(S.courierName(o.courier, 'ko') || o.courier || '')}${o.tracking_no ? ` ${esc(o.tracking_no)}` : noTrackNo(o) ? ' <span class="adm-card__warn">송장번호 미입력</span>' : ''}${url ? ` · <a href="${esc(url)}" target="_blank" rel="noopener">배송 조회</a>` : ''}${o.shipped_at ? ` <span class="adm-card__sub">(${esc(when(o.shipped_at))} 발송)</span>` : ''}
-      ${can ? `${S.trackHtml(o, 'ko')}${err}<span class="adm-card__sub adm-trk">${tr && tr.checkedAt ? `${esc(when(tr.checkedAt))} 조회 · ` : ''}<button class="adm-trk__go" type="button" data-trk-refresh>배송 단계 다시 조회</button></span>` : ''}</dd></div>`;
+    return `<div><dt>배송</dt><dd>${esc(S.courierName(o.courier, 'ko') || o.courier || '')}${o.tracking_no ? ` ${esc(o.tracking_no)}` : noTrackNo(o) ? ' <span class="adm-card__warn">송장번호 미입력</span>' : ''}${url ? ` · <a href="${esc(url)}" target="_blank" rel="noopener">배송 조회</a>` : ''}${o.shipped_at ? ` <span class="adm-card__sub">(${esc(when(o.shipped_at))} 발송)</span>` : ''}</dd></div>`;
   };
   /* 배송 중으로 변경 버튼 글씨: 송장번호를 넣었거나 직접 배송이면 고객에게 알림 · 비우면 송장은 나중에 */
   const shipLabel = (courier, no) => (no || courier === 'direct' ? '배송 중으로 변경 · 고객에게 알림' : '배송 중으로 변경 (송장은 나중에)');
@@ -218,7 +209,6 @@
           ${req ? '<span class="adm-status adm-status--cancelreq">취소 요청</span>' : ''}
           ${o.status === 'paid' && o.confirmed_at && !req ? '<span class="adm-status adm-status--confirmed">결제 확인</span>' : ''}
           ${noTrackNo(o) ? '<span class="adm-card__warn">송장 미입력</span>' : ''}
-          ${o.tracking && o.tracking.error === 'auth' && ['shipped', 'delivered'].includes(o.status) ? '<span class="adm-card__warn">배송 추적 키 확인</span>' : ''}
           ${o.mail_log && Object.keys(o.mail_log).some((k) => /_error$/.test(k)) ? '<span class="adm-card__warn">고객 메일 실패</span>' : ''}
           ${o.test ? '<span class="adm-status adm-status--test">테스트</span>' : ''}
           ${o.email_error ? '<span class="adm-card__warn">메일 발송 실패</span>' : ''}</span></p>
@@ -276,19 +266,6 @@
       f.hidden = !!closeShip;
       li.querySelector('.adm-card__btns').hidden = !f.hidden;
       if (!f.hidden) f.elements.trackingNo.focus();
-      return;
-    }
-    if (li && e.target.closest('[data-trk-refresh]')) {   // 배송 단계 다시 조회 (관리자는 20분 안이어도 바로 읽음)
-      const b = e.target.closest('[data-trk-refresh]');
-      const o = (orders || []).find((x) => x.id === li.dataset.id);
-      if (!o) return;
-      b.disabled = true;
-      b.textContent = '조회 중…';
-      const x = await window.PM_SHOP.trackFetch(o, { token: await A.accessToken(), force: true });
-      if (!x) { b.disabled = false; b.textContent = '배송 단계 다시 조회'; PM.toast('배송 추적이 꺼져 있거나 조회하지 못했습니다. (딜리버리트래커 키 · 택배사를 확인)'); return; }
-      o.tracking = x.tracking;
-      if (x.status !== o.status) { loadOrders(); return; }
-      renderOrders();
       return;
     }
     if (li && (e.target.closest('[data-admcx-open]') || e.target.closest('[data-admcx-close]'))) {

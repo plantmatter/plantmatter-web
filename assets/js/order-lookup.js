@@ -96,7 +96,7 @@
           ${o.delivery === 'pickup'
             ? row(t('dlvTitle'), `${esc(t('viaPickup'))}${s.name ? ` · ${esc(s.name)} · ${esc(phoneFmt(s.phone))}` : ''}<br>${esc(S.config.pickup[lang] || S.config.pickup.ko)}<br><small>${esc(t('pickupNote'))}${s.memo ? `<br>${esc(s.memo)}` : ''}</small>`)
             : s.name ? row(t('olkShipTo'), `${esc(s.name)} · ${esc(phoneFmt(s.phone))}<br>(${esc(s.zip)}) ${esc(s.addr)} ${esc(s.addr2 || '')}${s.memo ? `<br><small>${esc(s.memo)}</small>` : ''}`) : ''}
-          ${o.courier ? row(t('ordShipInfo'), `${esc(S.courierName(o.courier, lang))}${o.tracking_no ? ` ${esc(o.tracking_no)}` : ''}${track ? ` · <a href="${esc(track)}" target="_blank" rel="noopener">${esc(t('ordTrack'))}</a>` : ''}${!o.tracking_no && o.status === 'shipped' && o.courier !== 'direct' ? ` · ${esc(t('ordTrackSoon'))}` : ''}${S.trackHtml ? S.trackHtml(o, lang) : ''}`) : ''}
+          ${o.courier ? row(t('ordShipInfo'), `${esc(S.courierName(o.courier, lang))}${o.tracking_no ? ` ${esc(o.tracking_no)}` : ''}${track ? ` · <a href="${esc(track)}" target="_blank" rel="noopener">${esc(t('ordTrack'))}</a>` : ''}${!o.tracking_no && o.status === 'shipped' && o.courier !== 'direct' ? ` · ${esc(t('ordTrackSoon'))}` : ''}`) : ''}
         </dl>
         <div class="olk-act">${action}</div>
       </article>`;
@@ -119,10 +119,6 @@
     cxOpen = false;
     showErr('');
     render();
-    if (S.trackStale && S.trackStale(order)) {   // 배송 단계가 없거나 오래됐으면 새로 받아 다시 그림 (사장님 지시 2026-12-17)
-      const o = order;
-      S.trackFetch(o, { contact: c }).then((x) => { if (x && order === o) { o.tracking = x.tracking; o.status = x.status; render(); } });
-    }
     return true;
   };
 
