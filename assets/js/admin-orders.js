@@ -39,7 +39,7 @@
     body.innerHTML = `
       <div class="ado-opts">
         <span class="select ado-days"><select data-ado-days aria-label="기간"><option value="7">최근 7일</option><option value="30">최근 30일</option><option value="90">최근 90일</option></select><svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></span>
-        <label class="ado-test"><input type="checkbox" data-ado-test> 테스트 결제 포함</label>
+        <label class="ado-test"><input type="checkbox" data-ado-test> 매출 · 통계에 테스트 결제 포함</label>
       </div>
       <dl class="adu-sum" data-ado-sum><div><dt>오늘 주문</dt><dd>…</dd></div></dl>
       <div class="adu-tabs" role="tablist">
@@ -107,7 +107,7 @@
     ['preorder', '프리오더', (o) => !!o.preorder && ['waiting', 'paid', 'shipped'].includes(o.status)],   // 진행 중인 프리오더 (supabase/web35)
     ['pickup', '방문 수령', (o) => o.delivery === 'pickup' && ['waiting', 'paid'].includes(o.status)],     // 아직 안 받아 간 방문 수령
   ];
-  const visible = () => (orders || []).filter((o) => withTest || !o.test);
+  const visible = () => orders || [];   // 주문 목록에는 테스트 결제 주문도 늘 보임 ('테스트' 표시 · 사장님 지시 2026-12-17) — 위 '테스트 결제 포함'은 한눈에 · 제품 통계 · 매출 숫자에만
   function noTrackNo(o) { return o.status === 'shipped' && !o.tracking_no && o.courier !== 'direct' && o.delivery !== 'pickup'; }
   const matches = (o, q) => {
     if (!q) return true;
