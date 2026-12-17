@@ -437,12 +437,28 @@
         const va = o.status === 'waiting' && o.pay_info && o.pay_info.virtualAccount;
         return va ? `${esc(t('vaAccount'))}: ${esc(va.bank)} ${esc(va.accountNumber)}${va.dueDate ? ` · ${esc(t('vaDue'))} ${esc(when(va.dueDate))}` : ''}` : '';
       };
-      /* 배송 중 · 배송 완료: 택배사 · 송장번호 · [배송 조회] (supabase/web23 · 택배사 목록은 shop.js 의 COURIERS) */
+      /* 배송 중 · 배송 완료: 택배사 · 송장번호 · [배송 조회] (supabase/web23 · 택배사 목록은 shop.js 의 COURIERS)
+         송장번호를 아직 안 넣었으면 '송장번호는 곧 알려 드립니다' · 자동 추적되면 아래 배송 단계 (shop.js trackHtml · 사장님 지시 2026-12-17) */
       const track = (o) => {
         const S = window.PM_SHOP;
         if (!S || !(o.status === 'shipped' || o.status === 'delivered') || !(o.courier || o.tracking_no)) return '';
         const url = S.trackUrl(o.courier, o.tracking_no);
-        return `${esc(t('ordShipInfo'))}: ${esc(S.courierName(o.courier, PM.getLang()))}${o.tracking_no ? ` ${esc(o.tracking_no)}` : ''}${url ? ` · <a class="ord__track" href="${esc(url)}" target="_blank" rel="noopener">${esc(t('ordTrack'))}</a>` : ''}`;
+        const soon = !o.tracking_no && o.status === 'shipped' && o.courier !== 'direct' ? ` · ${esc(t('ordTrackSoon'))}` : '';
+        return `${esc(t('ordShipInfo'))}: ${esc(S.courierName(o.courier, PM.getLang()))}${o.tracking_no ? ` ${esc(o.tracking_no)}` : ''}${url ? ` · <a class="ord__track" href="${esc(url)}" target="_blank" rel="noopener">${esc(t('ordTrack'))}</a>` : ''}${soon}${S.trackHtml ? S.trackHtml(o, PM.getLang()) : ''}`;
+      };
+      /* 배송 단계가 없거나 1시간 넘게 지난 배송 중 주문은 서버에서 새로 받아 다시 그림 (한 번에 5건까지) */
+      const refreshTracks = async () => {
+        const S = window.PM_SHOP;
+        if (!S || !S.trackFetch || !orders) return;
+        const list = orders.filter((o) => S.trackStale(o)).slice(0, 5);
+        if (!list.length) return;
+        const token = await A.accessToken();
+        let changed = false;
+        await Promise.all(list.map(async (o) => {
+          const x = await S.trackFetch(o, { token });
+          if (x) { o.tracking = x.tracking; o.status = x.status; changed = true; }
+        }));
+        if (changed) render();
       };
       const prog = (o) => {
         if (o.status === 'delivered' || o.delivery === 'pickup') return '';   // 배송 완료 · 방문 수령은 진행 막대 없이 상태만 (사장님 지시 2026-12)
@@ -493,7 +509,7 @@
           ${prog(o)}
           <ul class="ord__items">${itemsOf(o).map((x) => `<li class="ord__item">${thumb(x)}<span class="ord__text">${nameHtml(x)}<span class="ord__meta">${esc(t('qty'))} ${x.qty} · ${esc(won(x.sum))}</span></span></li>`).join('')}</ul>
           <div class="ord__foot"><span class="ord__sum">${esc(t('ordTotal'))} <b>${esc(won(o.amount))}</b>${o.shipping ? ` <span class="ord__ship">(${esc(t('shipFee'))} ${esc(won(o.shipping))})</span>` : ''}${o.points_used ? ` <span class="ord__ship">· ${esc(t('ordPts', { amount: won(o.points_used) }))}</span>` : ''}</span>${receipt(o)}</div>
-          ${b ? `<p class="ord__bank">${b}</p>` : ''}
+          ${b ? `<div class="ord__bank">${b}</div>` : ''}
           ${cancelBtn(o)}
         </li>`;
       };
@@ -615,13 +631,14 @@
         if (!c || !u) { ordMsg.textContent = t('ordLoadFail'); return; }
         try {
           const { data, error } = await c.from('shop_orders')
-            .select('id,status,test,amount,shipping,points_used,items,receipt_url,pay_info,created_at,confirmed_at,cancel_requested_at,cancel_rejected_at,courier,tracking_no,delivery,preorder,ship_from')
+            .select('id,status,test,amount,shipping,points_used,items,receipt_url,pay_info,created_at,confirmed_at,cancel_requested_at,cancel_rejected_at,courier,tracking_no,tracking,delivery,preorder,ship_from')
             .eq('user_id', u.id).in('status', SHOWN)
             .order('created_at', { ascending: false }).limit(100);
           if (error) throw error;
           await (window.PM_PRODUCTS_READY || Promise.resolve());   // 상품 이름 · 사진 (목록을 다 읽은 뒤)
           orders = data || [];
           render();
+          refreshTracks();
         } catch (err) {
           console.error(err);
           ordMsg.textContent = t('ordLoadFail');
