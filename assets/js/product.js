@@ -565,7 +565,7 @@
           ${window.PM_CART ? `<button class="btn-buy btn-buy--line" type="button" data-cart-add="${esc(p.id)}" data-qty="${qty}">${esc(t('addToCart'))}</button>` : ''}
           <a class="btn-buy" data-buy href="${buyHref()}">${esc(t(S.isPre(p) ? 'preBuy' : 'buyNow'))}</a>
         </div>` : `
-        <div class="pd__cta"><button class="btn-buy" type="button" disabled>${esc(sold ? S.soldLabel(p, t) : t('priceAsk'))}</button>${sold ? `<button class="btn-buy btn-buy--line" type="button" data-rs-open aria-expanded="false">${esc(t('rsBtn'))}</button>` : ''}</div>
+        <div class="pd__cta"><button class="btn-buy${sold ? ' is-sold' : ''}" type="button" disabled>${esc(sold ? S.soldLabel(p, t) : t('priceAsk'))}</button>${sold ? `<button class="btn-buy btn-buy--line" type="button" data-rs-open aria-expanded="false">${esc(t('rsBtn'))}</button>` : ''}</div>
         ${sold ? restockHtml() : ''}`}
         <div class="acc">
           ${p.sub || col ? `<details class="acc__item">
