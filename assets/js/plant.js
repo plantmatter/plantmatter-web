@@ -75,7 +75,8 @@
     running.forEach((a) => a.cancel());
     running = [];
     if (!dir || reduceMotion.matches || !gridEl.animate) { update(); return Promise.resolve(); }
-    const targets = [headEl, countEl, gridEl, emptyEl].filter(Boolean);
+    /* 개수와 '판매 중인 상품만 보기' 체크는 한 줄(.list__tools)로 같이 움직임 — 체크만 혼자 서 있지 않게 (사장님 지시 2026-12-18) */
+    const targets = [headEl, countEl.closest('.list__tools') || countEl, gridEl, emptyEl, noneEl].filter(Boolean);
     const dist = Math.round(Math.min(72, window.innerWidth * 0.08));
     const outs = targets.map((el) => el.animate(
       [{ transform: 'none', opacity: 1 }, { transform: `translateX(${-dir * dist}px)`, opacity: 0 }],

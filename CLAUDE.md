@@ -96,6 +96,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 
 - PLANT · PRODUCT · COLLAB(협업사별) 목록의 개수 옆 체크 — shop.js `mountSaleToggle` · `onSale` (plant.js · group.js) · COLLAB 전체(협업사 카드) · MATTER 에는 없음
   판매 중 = 품절 아님 · 가격 있음 ('가격 문의' 제외 · 마감 안 된 프리오더는 포함) · 선택은 기기에 기억 (localStorage `pm-onsale`) · 다 빠지면 i18n `onSaleNone`
+  분류 탭을 바꿀 때 체크는 개수와 한 줄(`.list__tools`)로 제목 · 목록과 같이 옆으로 넘어감 (plant.js · group.js `slideTo` · 사장님 지시 2026-12-18 "혼자 어색해")
 
 ## 재입고 알림 (사장님 지시 2026-12-14)
 
