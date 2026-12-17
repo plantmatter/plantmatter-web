@@ -147,7 +147,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 
 ## 관리자 메뉴 (사장님 지시 2026-12)
 
-- **PC 마이페이지 왼쪽 메뉴 항목 = 둥근 버튼** (목록 분류 탭 `.pill` 과 같은 모양 · 회색 바탕 · 지금 칸은 검정 · style.css `.my-nav__a` · 사장님 지시 2026-12-17) — 모바일 마이페이지 메뉴는 줄 목록 그대로
+- 마이페이지 › 주문/배송이 비었을 때 [쇼핑하러 가기]는 둥근 버튼 (style.css `.ords__empty .btn-buy` · 사장님 지시 2026-12-17) — 왼쪽 메뉴는 글씨 + 밑줄 그대로
 - 마이페이지 왼쪽 메뉴 맨 아래 '관리자' 묶음 (관리자 계정만 · account.js `showAdminLink`): **이용자 관리** = 마이페이지 `#users` 칸 (assets/js/admin-users.js) · **주문 관리** = `#sales` 칸 (assets/js/admin-orders.js) · **페이지 관리** = /admin/
 - 페이지 관리(/admin/) 탭 = 사이트 상단 메뉴 이름 그대로 (사장님 지시 2026-12-10): **PLANT · PRODUCT · COLLAB · MATTER · CONTACT · NOTICE**
   PLANT · PRODUCT · COLLAB · MATTER 맨 위 '하위 카테고리' = 추가 · 이름 · 메뉴 사진(3:4 · MATTER 만 A 판형 720×1018) · 순서 · 삭제 (상품이 들어 있으면 삭제 불가) — 표 `site_categories` (supabase/web32)
