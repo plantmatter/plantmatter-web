@@ -128,7 +128,7 @@ window.PM_TITLE_FOLLOW = function (headEl, barEl) {
   /* COLLABORATION 하위 항목 — 순서 · 이름 · 메뉴 썸네일(세로 3:4, 없으면 '') · PLANT 분류와 같은 방식
      항목을 더하면 상단 COLLAB 탭 메뉴와 /collaboration/ 페이지 탭에 함께 생깁니다 */
   var COLLABS = [
-    { id: 'gecko-in-the-library', name: 'GECKO IN THE LIBRARY', img: '/assets/img/menu/gecko-in-the-library.jpg?v=1' },
+    { id: 'gecko-in-the-library', name: 'GECKO IN THE LIBRARY', img: '/assets/img/menu/gecko-in-the-library.jpg?v=2' },
     { id: 'thichi-yuiitsumuni',   name: 'THICHI YUIITSUMUNI',   img: '/assets/img/products/thichi-bucotsu-bowl-long-4.jpg?v=6' }
   ];
   window.PM_COLLABS = COLLABS;

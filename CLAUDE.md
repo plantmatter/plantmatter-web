@@ -222,7 +222,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 
 - **① 가격 문의 상품**(가격 없음 · 판매 중) 버튼 = 검은 **[1:1 문의하기]** → `/contact/?product=<id>` — inquiry.js 가 유형 '상품' · 제목 '가격 문의 — 상품 이름'을 채움 (product.js · i18n `askBtn` · `inqAskTitle`) · 품절은 그대로 [SOLD OUT] + [재입고 알림 신청]
 - **② 메뉴 사진이 없는 분류** = 그 분류의 첫 상품 사진 · 사진도 상품도 없으면 PC 상단 내려오는 메뉴에서 숨김 (PC layout.js `megaList` · 상품을 읽은 뒤 다시 그림) · COLLAB 전체의 협업 카드도 첫 상품 사진 (group.js `cardImg`) — 관리자 › 하위 카테고리에서 사진을 올리면 그 사진
-  GECKO IN THE LIBRARY(책방의 게코) = 받은 로고 그림 `assets/img/menu/gecko-in-the-library.jpg` (흰 바탕 3:4 · 로고가 잘리지 않게 위아래 13~15% · 양옆 18% 여백 · 사장님 지시 2026-12-18 · site_categories img 도 같은 주소)
+  GECKO IN THE LIBRARY(책방의 게코) = 받은 로고 그림 `assets/img/menu/gecko-in-the-library.jpg` (흰 바탕 3:4 · 로고가 잘리지 않게 위아래 17~19% · 양옆 21% 여백 · 처음보다 조금 작게 · 사장님 지시 2026-12-18 · site_categories img 도 같은 주소)
 - **③ PC 도 모바일과 한 가지 문법**: 버튼은 모두 둥글게 · 입력 칸은 아래 선만(48px) · 긴 글 칸은 옅은 둥근 테두리 · 동의 칸은 위아래 선 — 로그인 · 회원가입 · 비밀번호 찾기 · 비회원 주문 조회(로그인과 같은 420px · 버튼 56px) · CONTACT · 결제 · 재입고 알림 (PC style.css 'PC 도 모바일과 한 가지 문법' 묶음 · 관리자 페이지 입력 칸은 그대로 · PC 화면 제목은 그대로) · 404 화면 버튼도 둥글게 (두 저장소 404.html · 모바일은 양옆 16px)
 - **④ 모바일**: 화면 제목 높이 모두 `--gnb-h + 22px` (로그인 · 회원가입 · 비밀번호 찾기 `.acct` · 비회원 주문 조회 `.legal.olk` 도) · 행사 '예정 · 진행 중 · 종료'(`.ev-state`) · '동일 개체 배송'(`.pd__exact span`) 표시 둥글게
 - **⑤** 행사 화면 맨 아래 버튼 = 공지사항과 같은 [목록] (events.js `.ev__foot.ntc-doc__foot` · PC 가운데 180px · 모바일 전체 폭) · **[자세히 보기]가 있는 행사는 [자세히 보기] · [목록] 양옆에 나란히 같은 너비** (`.ev__actions` · 사장님 지시 2026-12-18) · **한국어 행사 날짜 = 2026.12.19~20** (공지사항과 같은 형식 · events.js `dayLabel` · `dateRange`) · PC CONTACT `.ct__sec` 1000px (제목 아래 선 = 양식 끝) · 비밀번호 조건 글씨 `--muted`(#777 · 두 사이트)
