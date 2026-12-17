@@ -1211,6 +1211,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
   .page-ev :is(.pd__media, .ev__meta, .pd__name, .ev__sub, .ev__dl, .ev__fold, .ev__desc) { transition: none; }
 }
 .ev-sib + .ev__actions { margin-top: 32px; }
+.ev__map { margin-left: 8px; white-space: nowrap; font-size: 13px; color: var(--mid); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 .ev__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 32px; }
 .ev__actions .btn-buy, .ev__actions .btn-line { flex: 1 1 200px; width: auto; height: 52px; }
 

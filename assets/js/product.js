@@ -198,7 +198,8 @@
      모양을 처음 볼 때 한 번만 읽고 기억 · 못 읽으면 지도 칸을 뺌 · 세로로 긴 모양(태국 등)은 같은 높이 안에서 좁게 */
   const MAPS = {};
   const loadMap = (shape) => (MAPS[shape] = MAPS[shape] || fetch(`/assets/maps/${encodeURIComponent(shape)}.json?v=1`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
-  const mapHtml = () => (p && p.originMap ? '<figure class="pd-map" data-pd-map><span class="pd-map__box" data-pd-map-box></span></figure>' : '');
+  const SHOW_MAP = window.PM_ORIGIN_MAP !== false;   // 사이트마다 layout.js — PC 는 보임 · 모바일은 지도 없음 (사장님 지시 2026-12-18)
+  const mapHtml = () => (SHOW_MAP && p && p.originMap ? '<figure class="pd-map" data-pd-map><span class="pd-map__box" data-pd-map-box></span></figure>' : '');
   const fillMap = (lang) => {
     const fig = main.querySelector('[data-pd-map]');
     if (!fig || !p.originMap) return;

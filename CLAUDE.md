@@ -70,7 +70,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 ## 원산지 지도 (사장님 지시 2026-12-17)
 
 - 상품 화면 이름 · 학명 · 가격 줄 **오른쪽에 원산지 모양(섬 · 나라 · 지역)만 녹색으로** — 위치 점 · 지명은 넣지 않음 ("두 개는 필요 없어")
-  PC 92px · 모바일 67px 칸 안에 맞춤 (처음 132 · 96px 의 70% · 사장님 지시 2026-12-17) · PC 는 이름 줄 오른쪽(끝에서 40px 안쪽) · **모바일은 가격 아래 왼쪽** (사장님 지시 2026-12-17) (세로로 긴 태국 등은 좁게) · product.js `mapHtml` · `fillMap` · style.css `.pd-map` (같은 색 얇은 테두리로 나라 경계 틈을 메움)
+  **PC 에만 보임 — 모바일은 지도 없음** (사장님 지시 2026-12-18 · layout.js `PM_ORIGIN_MAP` PC true · 모바일 false) · PC 92px · 모바일 67px 칸 안에 맞춤 (처음 132 · 96px 의 70% · 사장님 지시 2026-12-17) · PC 는 이름 줄 오른쪽(끝에서 40px 안쪽) · **모바일은 가격 아래 왼쪽** (사장님 지시 2026-12-17) (세로로 긴 태국 등은 좁게) · product.js `mapHtml` · `fillMap` · style.css `.pd-map` (같은 색 얇은 테두리로 나라 경계 틈을 메움)
 - 상품마다 `shop_products.origin_map` = `{ "shape": "<모양>" }` (supabase/web40 · web40b) · 비어 있으면 지도 없음 (원산지를 모르는 sp. 등)
 - 모양 = `assets/maps/<shape>.json` (Natural Earth 50m · tools/make_origin_maps.js 로 만듦) — borneo · malay-peninsula · malaysia · thailand · ecuador · madagascar · gabon-eq-guinea · se-asia · se-asia-taiwan · se-asia-pacific · s-se-asia(인도 + 중국 남부 + 동남아) · latin-america(멕시코 남부 + 중남미)
   새 원산지가 생기면 tools/make_origin_maps.js 의 SHAPES 에 나라 이름(Natural Earth 영어 이름)을 더해 만들고 두 저장소에 복사 → origin_map 지정
@@ -183,7 +183,6 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
   사이트는 layout.js 기본 목록 → 저장해 둔 목록(`pm-cats`) → products.js 가 DB 를 읽어 바뀌면 `PM_SET_CATEGORIES` 로 메뉴 · 분류 탭을 다시 그림 (layout.js 기본 목록도 가끔 DB 와 맞춰 둘 것)
   PC 상단 내려오는 메뉴: COLLAB · MATTER 는 칸(사진)을 192px 로 조금 크게 — 이름이 한 줄 (넘치면 옆으로 흐름 · layout.js setupMarquee · 사장님 지시 2026-12-14) · PLANT · PRODUCT 는 160px
   MATTER 썸네일은 A2 포스터 비율 1:√2 (사장님 지시 2026-12-14): 행사 목록 카드 · 상단 MATTER 메뉴 · 행사 상세 회차 줄 · 관리자 행사 목록 · 포스터 칸 (style.css `420 / 594`) — 다른 메뉴는 3:4
-  MATTER 행사 상세의 '장소'는 글자만 — 네이버 지도 링크(PC '지도 보기' · 모바일 장소 글자 링크) 없앰 (사장님 지시 2026-12-18 · events.js) · 관리자 행사 편집의 '지도 링크' 칸은 숨김 (예전 값은 표 matter_event_extras.map_url 에 그대로)
   그 아래 그 메뉴의 상품 (PLANT = category · PRODUCT = line · COLLAB = collab) · MATTER 는 상품 없이 행사 소식만 (사장님 지시 2026-12-12) · CONTACT = 도매 문의 · 협업 제안 · NOTICE = 공지사항 · 예전 주소 ?t=orders → 주문 관리
 - **주문 관리** (사장님 지시 2026-12-10): 기간(7 · 30 · 90일) · '매출 · 통계에 테스트 결제 포함'(한눈에 · 제품 통계 · 매출 숫자만 — **주문 목록에는 테스트 주문도 늘 보임**, 카드에 '테스트' · 사장님 지시 2026-12-17) → 한눈에(오늘 주문 · 기간 매출 · 발송 대기 · 취소 요청) · 주문(상태별 칸 · 찾기 · 결제 확인 · 발송 · 취소 처리 — 예전 ORDERS 그대로)
   · 제품 통계(많이 본 제품 · 구매율 높은 제품 · 많이 팔린 제품 + 표: 조회 · 본 사람 · 주문 · 판매 수량 · 매출 · 구매율) · 매출(14일 막대) — supabase/web33 `admin_sales_stats`
