@@ -639,6 +639,7 @@
       + (col ? `<a href="${col.base}">${col.section}</a><span aria-hidden="true">/</span><a href="${col.base}?c=${esc(col.id)}">${esc(col.name)}</a>`
         : `<a href="/plant/">PLANT</a>` + (cat ? `<span aria-hidden="true">/</span><a href="/plant/?c=${esc(cat.id)}">${esc(cat.name)}</a>` : ''))
       + `<span aria-hidden="true">/</span><span aria-current="page">${esc(name)}</span>`;
+    if (window.PM_CRUMB_TOP) { const head = main.querySelector('.pd__head'); if (head) { crumb.classList.add('is-top'); head.before(crumb); } }   // 모바일: 위치 표시를 이름 위 작은 한 줄로 (layout.js PM_CRUMB_TOP · 사장님 지시 2026-12-18) · PC 는 맨 아래 그대로
     if (canBuy) update();
     setupGallery();
     setupRestock();
