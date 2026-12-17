@@ -167,3 +167,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
   - 탈퇴 처리 = 계정 전체 삭제(본인 탈퇴와 같음) · 먼저 안내 메일로 사유를 알리고 소명 기회 → 아이디 재입력 + 체크(이용약관 제7조 ⑤) · 진행 중 주문이 있으면 불가
 - 방문 통계: layout.js 맨 아래가 페이지를 열 때 `log_visit` 호출 — 쿠키 · 저장소 식별자 없음, IP 저장 안 함(하루마다 바뀌는 값으로 같은 날 방문자만 셈) · 관리자 페이지 · 로봇 · 관리자로 로그인했던 기기(`pm-no-visit`) 제외 · 1년 보관 (개인정보처리방침 2 · 9)
 
+## 로고 (사장님 지시 2026-12-17 · 새 로고로 교체)
+
+- 상단 로고 = layout.js `WORDMARK` (받은 PNG 를 따라 그린 SVG · 글자색 currentColor 라 어두운 첫 화면에서 흰색) · 화면 너비는 예전 그대로 (style.css `--logo-w` PC 200px · 모바일 148px, `aspect-ratio: 8016 / 640`)
+- 같은 로고로 바꾼 곳: 404 화면 `assets/img/wordmark.png` · 공유 미리보기 `og-logo.png` · 파비콘 `favicon-32/48.png`(로고의 P) — 바꾸면 주소 끝 `?v=` 를 올릴 것 (파비콘 · 공유 이미지는 브라우저 · SNS 가 오래 기억함)

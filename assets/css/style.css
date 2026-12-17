@@ -54,7 +54,7 @@ button, input, select { font: inherit; color: inherit; }
   display: flex; align-items: center;
 }
 .gnb__logo { color: inherit; }
-.gnb__mark { display: block; width: var(--logo-w); height: auto; aspect-ratio: 2084 / 164; fill: currentColor; fill-opacity: .86; }   /* 로고 SVG (layout.js WORDMARK) — 원래 PNG 와 같은 86% 진하기 */
+.gnb__mark { display: block; width: var(--logo-w); height: auto; aspect-ratio: 8016 / 640; fill: currentColor; }   /* 로고 SVG (layout.js WORDMARK · 2026-12-17 새 로고 · 너비 --logo-w 그대로) */
 .gnb__menu { display: flex; gap: 48px; margin-left: 80px; }
 .gnb__menu a {
   position: relative; padding: 8px 0; line-height: 1;
