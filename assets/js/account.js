@@ -486,28 +486,41 @@
         }).join('')}
       </table></div>`;
 
-      /* 모바일: 표를 줄인 모양 (시안 A · 사장님 지시 2026-12-18) — 칸 제목 '상품 정보 · 수량 · 상품 금액'
-         주문마다 윗줄 = 주문일자 · 주문번호 · TEST · 상태 (+ 프리오더 · 방문 수령 · 발송 준비 중 등 작은 글씨) → 상품 줄 → 아랫줄 = 결제 금액 · 영수증 · 버튼 → 입금 계좌 · 배송 정보 */
-      const mobileHtml = (rows) => `<div class="ordm">
-        <div class="ordm__head" aria-hidden="true"><span>${esc(t('ordColItem'))}</span><span>${esc(t('ordColQty'))}</span><span>${esc(t('ordColPrice'))}</span></div>
-        ${rows.map((o) => {
-          const b = bank(o) || track(o);
-          const notes = tagsHtml(o) + note(o);
-          const extra = [o.shipping ? `${esc(t('shipFee'))} ${esc(won(o.shipping))}` : '', o.points_used ? esc(t('ordPts', { amount: won(o.points_used) })) : ''].filter(Boolean).join(' · ');
-          return `<div class="ordm__ord">
-            <div class="ordm__top"><span class="ordm__date">${esc(ymd(o.created_at))}</span><span class="ordm__no">${esc(o.id)}</span>${test(o)}${stOnly(o)}</div>
-            ${notes ? `<div class="ordm__notes">${notes}</div>` : ''}
-            ${itemsOf(o).map((x) => `<div class="ordm__row"><span class="ordm__item">${thumb(x)}${nameHtml(x)}</span><span class="ordm__q">${x.qty}</span><span class="ordm__p">${esc(won(x.sum))}</span></div>`).join('')}
-            <div class="ordm__foot"><span class="ordm__sum">${esc(t('ordTotal'))} <b>${esc(won(o.amount))}</b>${extra ? `<small>${extra}</small>` : ''}</span><span class="ordm__act">${receipt(o)}${cancelBtn(o)}</span></div>
-            ${b ? `<p class="ordm__info">${b}</p>` : ''}
-          </div>`;
-        }).join('')}
-      </div>`;
+      /* 모바일: 시안 B — 여백형 (사장님 지시 2026-12-18 · 탬버린즈 · 이솝 느낌) — 칸 제목 · 굵은 선 없이 주문마다
+         윗줄 = 주문일자 · 주문번호 · TEST · 상태 (+ 프리오더 · 방문 수령 · 발송 준비 중 등 작은 글씨) → 상품(사진 · 이름 · 수량 · 금액)
+         → 결제 금액(배송비 · 적립금) · 영수증 · 취소 버튼 → 입금 계좌 · 배송 정보 (style.css .ordb) */
+      const mobileHtml = (rows) => `<div class="ordb">${rows.map((o) => {
+        const b = bank(o) || track(o);
+        const notes = tagsHtml(o) + note(o);
+        const extra = [o.shipping ? `${esc(t('shipFee'))} ${esc(won(o.shipping))}` : '', o.points_used ? esc(t('ordPts', { amount: won(o.points_used) })) : ''].filter(Boolean).join(' · ');
+        return `<div class="ordb__ord">
+          <div class="ordb__top"><span class="ordb__date">${esc(ymd(o.created_at))}</span><span class="ordb__no">${esc(o.id)}</span>${test(o)}${stOnly(o)}</div>
+          ${notes ? `<div class="ordb__notes">${notes}</div>` : ''}
+          ${itemsOf(o).map((x) => `<div class="ordb__it">${thumb(x)}<div class="ordb__txt">${nameHtml(x)}<small>${esc(t('ordColQty'))} ${x.qty}</small><small class="ordb__pr">${esc(won(x.sum))}</small></div></div>`).join('')}
+          <div class="ordb__foot"><span class="ordb__sum">${esc(t('ordTotal'))} ${esc(won(o.amount))}${extra ? `<small>${extra}</small>` : ''}</span><span class="ordb__act">${receipt(o)}${cancelBtn(o)}</span></div>
+          ${b ? `<p class="ordb__info">${b}</p>` : ''}
+        </div>`;
+      }).join('')}</div>`;
       const listHtml = (rs) => (PC ? tableHtml(rs) : mobileHtml(rs));
 
       const render = () => {
         const list = orders || [];
         const count = (st) => list.filter((o) => o.status === st).length;
+        if (!PC) {
+          /* 모바일 (시안 B): 위에 [전체 · 진행 중인 주문 · 지난 주문] 탭 + 건수 — 단계 표 대신 · 고른 탭의 주문만 */
+          const tabs = [['all', 'ordAll', list], ['now', 'ordGroupNow', list.filter((o) => !PAST.includes(o.status))], ['past', 'ordGroupPast', list.filter((o) => PAST.includes(o.status))]];
+          const cur = tabs.find((x) => x[0] === view) || tabs[0];
+          board.innerHTML = tabs.map((x) => `<button class="my-tab" type="button" data-ord-view="${x[0]}" aria-pressed="${x === cur}">${esc(t(x[1]))}${orders === null ? '' : ` <span>${x[2].length}</span>`}</button>`).join('');
+          if (orders === null) return;
+          ordMsg.hidden = true;
+          const none = !list.length;
+          ordEmpty.hidden = !none;
+          bar.hidden = true;
+          bar.innerHTML = '';
+          ordList.hidden = none;
+          ordList.innerHTML = none ? '' : !cur[2].length ? `<p class="ords__none">${esc(t('ordNoneHere'))}</p>` : mobileHtml(cur[2]);
+          return;
+        }
         /* 단계마다 건수 · 점 · 단계 이름 — 점끼리 선으로 이어짐 (주문이 있는 단계의 점은 검게) */
         board.innerHTML = STEPS.map((st) => `<button class="ord-board__cell${view === st ? ' is-active' : ''}${orders && !count(st) ? ' is-zero' : ''}" type="button" data-ord-view="${st}" aria-pressed="${view === st}">
             <span class="ord-board__n">${orders === null ? '–' : count(st)}</span><span class="ord-board__track" aria-hidden="true"><i></i></span><span class="ord-board__label">${esc(t(`ordSt_${st}`))}</span></button>`).join('');
@@ -603,7 +616,7 @@
         const b = e.target.closest('[data-ord-view]');
         if (!b) return;
         const next = b.dataset.ordView;
-        view = next === view && b.closest('.ord-board') ? 'all' : next;   // 표의 같은 칸을 한 번 더 누르면 전체
+        view = next === view && b.classList.contains('ord-board__cell') ? 'all' : next;   // PC: 표의 같은 칸을 한 번 더 누르면 전체 (모바일 탭은 그대로)
         render();
       });
       PM.onLang(render);
@@ -649,6 +662,13 @@
       const penEl = box.querySelector('[data-pts-pending]');
       const listEl = box.querySelector('[data-pts-list]');
       const filterEl = box.querySelector('[data-pts-filter]');
+      /* 이용 내역 고르기 — PC: <select> · 모바일: [전체 · 적립 · 사용] 버튼 (data-pts-f · aria-pressed) */
+      const filterVal = () => {
+        if (!filterEl) return 'all';
+        if (filterEl.tagName === 'SELECT') return filterEl.value;
+        const on = filterEl.querySelector('[data-pts-f][aria-pressed="true"]');
+        return (on && on.dataset.ptsF) || 'all';
+      };
       const pt = (n) => `${Number(n).toLocaleString('ko-KR')} P`;
       const ymd = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
       const note = (msg) => `<tr class="pts__none"><td colspan="3">${esc(msg)}</td></tr>`;
@@ -660,7 +680,7 @@
         balEl.textContent = pt(data.balance);
         usedEl.textContent = pt(data.used);
         penEl.textContent = pt(data.pending);
-        const f = filterEl ? filterEl.value : 'all';
+        const f = filterVal();
         const rows = data.rows.filter((r) => f === 'all' || (f === 'plus' ? r.amount > 0 : r.amount < 0));
         listEl.innerHTML = !data.rows.length ? note(t('ptsEmpty')) : !rows.length ? note(t('ptsNone')) : rows.map((r) => `<tr>
             <td class="pts__date">${esc(ymd(r.created_at))}</td>
@@ -668,7 +688,15 @@
             <td class="pts__amt${r.amount < 0 ? ' is-minus' : ''}">${r.amount > 0 ? '+' : '−'}${esc(pt(Math.abs(r.amount)))}</td>
           </tr>`).join('');
       };
-      if (filterEl) filterEl.addEventListener('change', render);
+      if (filterEl) {
+        filterEl.addEventListener('change', render);
+        filterEl.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-pts-f]');
+          if (!b) return;
+          filterEl.querySelectorAll('[data-pts-f]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+          render();
+        });
+      }
       PM.onLang(render);
       return async () => {
         const c = A.client && A.client();
