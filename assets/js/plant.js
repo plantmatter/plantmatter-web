@@ -51,7 +51,7 @@
     const lang = PM.getLang();
     const c = CATS.find((x) => x.id === cat);
     const label = c ? c.name : 'ALL';
-    titleEl.textContent = label;
+    titleEl.textContent = window.PM_FIXED_TITLE ? 'PLANT' : label;   // 모바일: 제목은 메뉴 이름 그대로 · 고른 분류는 탭으로 (layout.js PM_FIXED_TITLE · 사장님 지시 2026-12-18)
     document.title = `${label} — PLANT MATTER`;
     const all = PRODUCTS.filter((p) => (cat === 'all' ? CATS.some((c) => c.id === p.category) : p.category === cat));   // 식물만 (협업 화분 등은 COLLABORATION 페이지에)
     const list = sale && sale.on() ? all.filter(window.PM_SHOP.onSale) : all;
@@ -76,7 +76,7 @@
     running = [];
     if (!dir || reduceMotion.matches || !gridEl.animate) { update(); return Promise.resolve(); }
     /* 개수와 '판매 중인 상품만 보기' 체크는 한 줄(.list__tools)로 같이 움직임 — 체크만 혼자 서 있지 않게 (사장님 지시 2026-12-18) */
-    const targets = [headEl, countEl.closest('.list__tools') || countEl, gridEl, emptyEl, noneEl].filter(Boolean);
+    const targets = [window.PM_FIXED_TITLE ? null : headEl, countEl.closest('.list__tools') || countEl, gridEl, emptyEl, noneEl].filter(Boolean);   // 제목이 그대로면 제목은 움직이지 않음
     const dist = Math.round(Math.min(72, window.innerWidth * 0.08));
     const outs = targets.map((el) => el.animate(
       [{ transform: 'none', opacity: 1 }, { transform: `translateX(${-dir * dist}px)`, opacity: 0 }],

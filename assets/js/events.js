@@ -152,7 +152,7 @@
     });
     const renderContent = () => {
       const lang = PM.getLang();
-      titleEl.textContent = TABS[cur];
+      titleEl.textContent = window.PM_FIXED_TITLE ? 'MATTER' : TABS[cur];   // 모바일: 제목은 메뉴 이름 그대로 · 고른 분류는 탭으로 (layout.js PM_FIXED_TITLE · 사장님 지시 2026-12-18)
       document.title = `MATTER · ${TABS[cur]} — PLANT MATTER`;
       if (failed) { gridEl.innerHTML = ''; countEl.textContent = ''; emptyEl.textContent = t('evLoadFail'); emptyEl.hidden = false; return; }
       if (!events) { gridEl.innerHTML = ''; countEl.textContent = ''; emptyEl.hidden = true; return; }
@@ -172,7 +172,7 @@
       running.forEach((a) => a.cancel());
       running = [];
       if (!dir || reduceMotion.matches || !gridEl.animate) { renderContent(); return; }
-      const targets = [headEl, countEl, gridEl, emptyEl];
+      const targets = [window.PM_FIXED_TITLE ? null : headEl, countEl, gridEl, emptyEl].filter(Boolean);   // 제목이 그대로면 제목은 움직이지 않음
       const dist = Math.round(Math.min(72, window.innerWidth * 0.08));
       const outs = targets.map((el) => el.animate(
         [{ transform: 'none', opacity: 1 }, { transform: `translateX(${-dir * dist}px)`, opacity: 0 }],
@@ -181,9 +181,9 @@
       Promise.all(outs.map((a) => a.finished)).then(() => {
         renderContent();
         outs.forEach((a) => a.cancel());
-        running = targets.map((el, i) => el.animate(
+        running = targets.map((el) => el.animate(
           [{ transform: `translateX(${dir * dist}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
-          { duration: 560, delay: i >= 2 ? 40 : 0, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'backwards' }));
+          { duration: 560, delay: el === gridEl || el === emptyEl ? 40 : 0, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'backwards' }));
       }, () => {});
     };
     const go = (next, push = true) => {
@@ -367,6 +367,8 @@
         crumb.innerHTML = `<a href="/">HOME</a><span aria-hidden="true">/</span><a href="/matter/">MATTER</a><span aria-hidden="true">/</span>`
           + (x ? `<a href="/matter/?c=${encodeURIComponent(x.id)}">${esc(x.name)}</a><span aria-hidden="true">/</span>` : '')
           + `<span aria-current="page">${esc(ev.title)}</span>`;
+        const meta = window.PM_CRUMB_TOP && detail.querySelector('.ev__meta');   // 모바일: 위치 표시를 행사 이름 위 작은 한 줄로 (layout.js PM_CRUMB_TOP · 사장님 지시 2026-12-18)
+        if (meta) { crumb.classList.add('is-top'); meta.before(crumb); }
       }
     };
     /* 회차 줄을 누르면 새로고침 없이 그 회차로 (식물 product.js swapTo 와 같은 방식 · 회차 줄은 화면에서 같은 자리에 머묾) */
