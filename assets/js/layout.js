@@ -118,6 +118,7 @@ window.PM_TITLE_FOLLOW = function (headEl, barEl) {
   ];
   window.PM_CATEGORIES = CATEGORIES;
   window.PM_GALLERY = 'stack';   // 상품 상세 사진 보기 방식 — PC: 상품 사진을 세로로 길게 이어 붙임 (product.js) · 'stack' 세로 / 'slide' 옆으로
+  window.PM_ORIGIN_MAP = true;   // 상품 화면 원산지 지도 모양 — PC: 보임 (모바일은 false · product.js · 사장님 지시 2026-12-18)
   window.PM_MAIN_TALL = true;   // 상품 상세 첫 사진(대표) 틀 — PC: 모든 제품 세로 3:4 (사장님 지시 2026-12 · product.js)
   window.PM_VENUE_LINK = false; // 행사 정보 '장소' — PC: 장소 옆에 '지도 보기' 링크 · 모바일은 true(장소 글자 자체가 링크) (events.js)
 

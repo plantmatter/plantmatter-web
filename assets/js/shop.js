@@ -262,63 +262,11 @@
     const data = await res.json().catch(() => ({}));
     return { ok: res.ok && data.ok === true, status: res.status, data };
   };
-
-  /* 배송 추적 (사장님 지시 2026-12-17 · 네이버 주문처럼 사이트 안에서 배송 단계) — 마이페이지 주문 내역 · 주문 조회 · 관리자 주문 관리
-     결제 서버(shop-payment)가 딜리버리트래커에서 읽어 shop_orders.tracking 에 저장: { state, events: [{ time, code, status, desc, where }], checkedAt, error }
-     단계 막대 = 상품 인수 → 이동 중 → 배송 출발 → 배송 완료 · 아래 [배송 단계 전체 보기] (최근 것부터)
-     자동 추적되는 택배사 = 서버 CARRIER_ID 와 같게 (그 밖의 택배사 · 직접 배송은 [배송 조회] 링크만) */
-  const TRACKABLE = ['cj', 'epost', 'hanjin', 'lotte', 'logen', 'kdexp'];
-  const TRK_STEP = { INFORMATION_RECEIVED: 0, AT_PICKUP: 1, IN_TRANSIT: 2, OUT_FOR_DELIVERY: 3, ATTEMPT_FAIL: 3, AVAILABLE_FOR_PICKUP: 3, DELIVERED: 4 };
-  const TRK_OFF = 'pm-trk-off';   // 서버에 추적 키가 없으면 이 탭에서는 다시 묻지 않음
-  const trackable = (o) => !!(o && o.tracking_no && TRACKABLE.includes(o.courier) && o.delivery !== 'pickup' && (o.status === 'shipped' || o.status === 'delivered'));
-  /* 한국 시각으로: ko 12.18 (목) 14:20 · ja 12/18(木) 14:20 · en Dec 18, 14:20 */
-  const trkTime = (iso, lang) => {
-    const d = new Date(iso || '');
-    if (Number.isNaN(d.getTime())) return '';
-    const parts = new Intl.DateTimeFormat({ ko: 'ko-KR', en: 'en-US', ja: 'ja-JP' }[lang] || 'ko-KR', {
-      timeZone: 'Asia/Seoul', month: lang === 'en' ? 'short' : 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-    }).formatToParts(d).reduce((a, x) => ({ ...a, [x.type]: x.value }), {});
-    const hm = `${parts.hour}:${parts.minute}`;
-    return lang === 'en' ? `${parts.month} ${parts.day}, ${hm}` : lang === 'ja' ? `${parts.month}/${parts.day}(${parts.weekday}) ${hm}` : `${parts.month}.${parts.day} (${parts.weekday}) ${hm}`;
-  };
-  const trackHtml = (o, lang) => {
-    const t = window.PM.t;
-    const tr = o && o.tracking;
-    if (!trackable(o) || !tr) return '';
-    const evs = Array.isArray(tr.events) ? tr.events.filter((e) => e && (e.time || e.desc)) : [];
-    if (!evs.length) return tr.error === 'not_found' ? `<div class="trk"><p class="trk__none">${esc(t('trkNone'))}</p></div>` : '';
-    let step = TRK_STEP[tr.state];
-    if (step == null) step = Math.max(0, ...evs.map((e) => TRK_STEP[e.code] ?? 0));
-    if (o.status === 'delivered') step = 4;   // 관리자가 배송 완료로 바꿨으면 그대로
-    const label = (e) => { const k = `trkC_${e.code}`; const v = t(k); return v && v !== k ? v : e.status || e.code; };
-    const sub = (e) => [trkTime(e.time, lang), e.where, lang === 'ko' ? e.desc : ''].filter(Boolean).map(esc).join(' · ');
-    const last = evs[evs.length - 1];
-    const warn = ['EXCEPTION', 'ATTEMPT_FAIL'].includes(last.code) && o.status !== 'delivered';
-    return `<div class="trk${warn ? ' is-warn' : ''}">
-      <ol class="trk__steps">${[1, 2, 3, 4].map((i) => `<li class="${i < step ? 'is-done' : i === step ? 'is-now' : ''}">${esc(t(`trkS${i}`))}</li>`).join('')}</ol>
-      <p class="trk__now"><b>${esc(label(last))}</b> <span>${sub(last)}</span></p>
-      ${evs.length > 1 ? `<details class="trk__log"><summary>${esc(t('trkAll'))} (${evs.length})</summary><ol>${evs.slice().reverse().map((e) => `<li><b>${esc(label(e))}</b><span>${sub(e)}</span></li>`).join('')}</ol></details>` : ''}
-    </div>`;
-  };
-  /* 배송 단계를 서버에서 새로 받음 (오래됐거나 아직 없을 때만 · 서버도 20분 안에 읽었으면 그대로) → { tracking, status } 또는 null
-     opts: { contact } 비회원(주문 조회) · { token } 회원 · 관리자 · { force } 관리자 '다시 조회' */
-  const trackStale = (o, ms = 3600e3) => trackable(o) && o.status === 'shipped'
-    && (!o.tracking || !o.tracking.checkedAt || Date.now() - Date.parse(o.tracking.checkedAt) > ms);
-  const trackFetch = async (o, opts = {}) => {
-    try { if (!opts.force && sessionStorage.getItem(TRK_OFF)) return null; } catch (e) { /* 없음 */ }
-    try {
-      const r = await payCall({ action: 'track', orderId: o.id, contact: opts.contact || undefined, force: !!opts.force }, opts.token);
-      if (!r.ok) return null;
-      if (r.data.on === false) { try { sessionStorage.setItem(TRK_OFF, '1'); } catch (e) { /* 없음 */ } return null; }
-      return { tracking: r.data.tracking || null, status: r.data.status || o.status };
-    } catch (e) { return null; }
-  };
   /* 주문/결제 → 결제 결과 페이지로 주문 내용을 넘기는 임시 보관 (이 탭에서만) */
   const ORDER_KEY = 'pm-order';
   const saveOrder = (o) => { try { sessionStorage.setItem(ORDER_KEY, JSON.stringify(o)); } catch (e) {} };
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
   window.PM_SHOP = { config, esc, nameHtml, won, fx, money, moneySum, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest,
-    isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, withRegion, regionName, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl,
-    TRACKABLE, trackable, trackHtml, trackStale, trackFetch };
+    isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, withRegion, regionName, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
 })();
