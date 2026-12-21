@@ -43,6 +43,18 @@
     return n && /^\/(?!\/)/.test(n) ? n : null;   // 이 사이트 안의 주소만
   };
   const val = (form, name) => (form.elements[name] ? form.elements[name].value.trim() : '');
+  /* 로그인 정보 저장 (시안 C · 사장님 지시 2026-12-22): 이 기기에는 이메일만 기억 (localStorage pm-login-id)
+     비밀번호는 사이트가 저장하지 않고 브라우저 비밀번호 저장(Chrome · Safari 키체인)에 맡김 — 로그인 뒤 storeCredential 이 저장을 요청 */
+  const SAVED_KEY = 'pm-login-id';
+  const savedId = () => { try { return localStorage.getItem(SAVED_KEY) || ''; } catch (e) { return ''; } };
+  const setSavedId = (v) => { try { if (v) localStorage.setItem(SAVED_KEY, v); else localStorage.removeItem(SAVED_KEY); } catch (e) { /* 저장소를 못 쓰면 저장 없이 */ } };
+  const maskId = (v) => { const [l, d] = String(v || '').split('@'); return d ? `${l.slice(0, Math.min(4, Math.ceil(l.length / 2)))}***@${d}` : String(v || ''); };
+  const storeCredential = (id, password) => {
+    try {
+      if (!window.PasswordCredential || !navigator.credentials || !navigator.credentials.store) return Promise.resolve();
+      return Promise.race([navigator.credentials.store(new window.PasswordCredential({ id, password })).catch(() => {}), new Promise((r) => setTimeout(r, 800))]);
+    } catch (e) { return Promise.resolve(); }
+  };
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   /* '코드 다시 받기': 너무 자주 보내지 않도록 60초 동안 잠금 */
   const resendButton = (btn, send) => btn.addEventListener('click', async () => {
@@ -759,7 +771,28 @@
       closeAddrForm();
       loadBook();
     };
-    const openLogin = () => { show('login'); showErr(loginForm, null); };
+    const savedBox = loginForm.querySelector('[data-saved]');
+    const emailField = loginForm.querySelector('[data-email-field]');
+    const remember = loginForm.querySelector('[data-remember]');
+    /* 저장해 둔 계정이 있으면 이메일 칸을 숨기고 (값은 넣어 둠 — 브라우저가 비밀번호를 이 계정 것으로 채움) 가린 이메일 한 줄 */
+    const applySaved = () => {
+      const id = savedId();
+      savedBox.hidden = !id;
+      emailField.hidden = Boolean(id);
+      if (id) { loginForm.elements.email.value = id; savedBox.querySelector('[data-saved-id]').textContent = maskId(id); }
+      remember.checked = Boolean(id);
+    };
+    /* [다른 계정으로 로그인]: 빈 이메일 칸으로 (저장해 둔 계정은 새로 로그인할 때 체크에 따라 바뀜) */
+    savedBox.querySelector('[data-saved-other]').addEventListener('click', () => {
+      savedBox.hidden = true;
+      emailField.hidden = false;
+      loginForm.elements.email.value = '';
+      loginForm.elements.password.value = '';
+      remember.checked = false;
+      showErr(loginForm, null);
+      loginForm.elements.email.focus();
+    });
+    const openLogin = () => { show('login'); showErr(loginForm, null); applySaved(); };
     const goNext = () => { const n = nextUrl(); if (n) { location.href = n; return true; } return false; };
     A.onChange((u) => (u ? openMy() : openLogin()));
     const verify = setupVerify(async () => { goNext(); });
@@ -774,9 +807,13 @@
       showErr(loginForm, null);
       if (!loginCheck.validate()) return;
       const email = val(loginForm, 'email');
+      const password = loginForm.elements.password.value;
+      const keep = remember.checked;
       busy(loginForm, true);
       try {
-        await A.signIn(email, loginForm.elements.password.value);
+        await A.signIn(email, password);
+        setSavedId(keep ? email : '');   // 체크를 끄고 로그인하면 저장해 둔 계정을 지움
+        if (keep) await storeCredential(email, password);   // Chrome: '비밀번호 저장' 창 (Safari 는 스스로 물음)
         loginForm.reset();
         PM.toast(t('loggedIn'));
         goNext();
@@ -875,6 +912,8 @@
         } catch (x) { console.error(x); }
         if (!ok) { go.disabled = false; err.textContent = t('wdFail'); return; }
         wdx.close();
+        const myEmail = String((A.user() && A.user().email) || '').toLowerCase();
+        if (myEmail && savedId().toLowerCase() === myEmail) setSavedId('');   // 탈퇴한 계정은 저장해 둔 로그인 정보도 지움
         try { await A.signOut(); } catch (x) { /* 계정이 이미 없음 — 이 기기 로그인만 정리 */ }
         resetMy();
         PM.toast(t('wdDone'));

@@ -504,6 +504,18 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .auth__join p { margin-bottom: 14px; font-size: 14px; color: var(--mid); }
 .auth__join .btn-line { width: 100%; }
 .auth__note { margin-top: 28px; font-size: 12px; color: var(--muted); text-align: center; }
+/* 로그인 정보 저장 (시안 C · 사장님 지시 2026-12-22): 비밀번호 칸 아래 '○ 이 기기에 로그인 정보 저장' + 오른쪽 '비밀번호 찾기' ·
+   저장해 둔 계정이 있으면 이메일 칸 대신 '저장된 계정' 한 줄 (가린 이메일 + 다른 계정으로 로그인) — account.js applySaved */
+.auth__keep { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 20px; margin: 2px 0 26px; }
+.auth__keep .check { margin: 0; gap: 8px; font-size: 13px; color: var(--mid); }
+.auth__keep .check__box { width: 16px; height: 16px; border-radius: 50%; }
+.auth__keep input:checked + .check__box::after { width: 7px; height: 4px; }
+.auth__find { margin-left: auto; font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.auth__saved { margin-bottom: 18px; }
+.auth__saved-label { display: block; margin-bottom: 8px; font-size: 13px; color: var(--mid); }
+.auth__saved-row { display: flex; align-items: center; gap: 12px; min-height: 48px; border-bottom: 1px solid #d6d6d6; }
+.auth__saved-id { flex: 1 1 auto; min-width: 0; overflow: hidden; font-size: 15px; font-weight: 300; text-overflow: ellipsis; white-space: nowrap; }
+.auth__saved-other { flex: none; padding: 6px 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--muted); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; cursor: pointer; }
 .field input[readonly] { background: #f6f6f4; border-color: #e6e6e3; color: var(--mid); }
 
 /* 약관 동의 */

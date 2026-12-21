@@ -245,6 +245,13 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - 상단 로고 = layout.js `WORDMARK` (받은 PNG 를 따라 그린 SVG · 글자색 currentColor 라 어두운 첫 화면에서 흰색) · 화면 너비는 예전 그대로 (style.css `--logo-w` PC 200px · 모바일 148px, `aspect-ratio: 8016 / 640`)
 - 같은 로고로 바꾼 곳: 404 화면 `assets/img/wordmark.png` · 공유 미리보기 `og-logo.png` · 파비콘 `favicon-32/48.png`(로고의 P) — 바꾸면 주소 끝 `?v=` 를 올릴 것 (파비콘 · 공유 이미지는 브라우저 · SNS 가 오래 기억함)
 
+## 로그인 정보 저장 (사장님 지시 2026-12-22 · 시안 C '저장된 계정')
+
+- 로그인 칸 비밀번호 아래 **'○ 이 기기에 로그인 정보 저장'** (처음엔 꺼짐) + 오른쪽 '비밀번호 찾기' — 체크하고 로그인하면 이 기기에 **이메일만** 기억 (localStorage `pm-login-id`) · 체크를 끄고 로그인하면 지움 · 탈퇴하면 지움
+  다시 오면 이메일 칸 대신 **'저장된 계정' 한 줄**(가린 이메일 plan***@… + [다른 계정으로 로그인]) · 이메일 칸은 숨긴 채 값을 넣어 둠 (브라우저가 그 계정 비밀번호를 채움) — account.js `applySaved` · `savedId` · `maskId` · style.css `.auth__saved` · `.auth__keep`
+- **비밀번호는 사이트가 저장하지 않음** — 브라우저 비밀번호 저장(Chrome · Safari 키체인)에 맡김: 이메일 칸 `autocomplete="username"` · 로그인 뒤 Chrome 은 `storeCredential`(PasswordCredential)로 저장 창 · Safari 는 스스로 물음
+- 로그인 상태는 예전처럼 늘 유지 (로그아웃은 마이페이지) · 개인정보처리방침 '브라우저 저장소' 문장에 저장된 이메일 추가 (서버로 보내지 않음)
+
 ## 주소 찾기 (카카오 우편번호 서비스)
 
 - assets/js/postcode.js (두 저장소 같은 파일) — 스크립트 주소는 **카카오 공식 가이드(postcode.map.kakao.com/guide) 그대로 `t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js`** · `kakao.Postcode` (예전 `daum.Postcode` 도 받음)
