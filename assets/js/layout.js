@@ -64,7 +64,7 @@ window.PM_TITLE_FOLLOW = function (headEl, barEl) {
   if (!headEl || !barEl || !window.ResizeObserver || !barEl.animate) return;
   var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   var spot = function () { return { x: barEl.offsetLeft, y: barEl.offsetTop }; };   // 움직이는 중인 모양(transform)과 상관없는 실제 자리
-  var last = null, anim = null;
+  var last = null, anim = null, still = null;
   new ResizeObserver(function () {
     var now = spot();
     if (last && (now.x !== last.x || now.y !== last.y) && !reduce.matches) {
@@ -77,6 +77,11 @@ window.PM_TITLE_FOLLOW = function (headEl, barEl) {
       anim = barEl.animate([{ transform: 'translate(' + dx + 'px, ' + dy + 'px)' }, { transform: 'none' }],
         { duration: 560, easing: 'cubic-bezier(.22, 1, .36, 1)' });
       anim.onfinish = function () { anim = null; };
+      /* '판매 중인 상품만 보기' 체크(.list__tools 의 .list__sale)는 제자리에 — 탭 묶음과 반대로 같은 만큼 움직여 화면에서는 그대로 (사장님 지시 2026-12-21 '위치 고정, 움직이지 않게') */
+      var fixed = barEl.querySelector('.list__sale');
+      if (still) still.cancel();
+      still = fixed ? fixed.animate([{ transform: 'translate(' + (-dx) + 'px, ' + (-dy) + 'px)' }, { transform: 'none' }],
+        { duration: 560, easing: 'cubic-bezier(.22, 1, .36, 1)' }) : null;
     }
     last = now;
   }).observe(headEl);

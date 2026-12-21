@@ -1483,10 +1483,10 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 /* '판매 중인 상품만 보기' (사장님 지시 2026-12-14 · shop.js mountSaleToggle) — 목록 개수 왼쪽에 작은 체크 */
 .list__tools { display: flex; align-items: center; gap: 22px; flex: none; }
 .list__sale { margin: 0; gap: 8px; font-size: 12px; letter-spacing: .04em; color: var(--mid); white-space: nowrap; }
-.list__sale .check__box { width: 14px; height: 14px; }
+.list__sale .check__box { width: 14px; height: 14px; border-radius: 50%; }   /* 네모 → 동그라미 (사장님 지시 2026-12-21) */
 .list__sale input:checked + .check__box::after { width: 7px; height: 4px; }
 .list__sale input:focus-visible + .check__box { outline: 1px solid var(--text); outline-offset: 2px; }
-.list__top .list__tools .list__count { min-width: 64px; }
+.list__top .list__tools .list__count { min-width: 96px; }   /* 개수 글씨 길이(2개 ↔ 128개)가 바뀌어도 '판매 중인 상품만 보기' 체크가 옆으로 밀리지 않게 (사장님 지시 2026-12-21 '위치 고정') */
 
 /* ---------- 제품 상세 · 재입고 알림 (사장님 지시 2026-12-14 · product.js · 품절 상품: [품절] [재입고 알림 신청]) ---------- */
 .pd-rs { margin-top: 14px; padding: 20px 20px 12px; border: 1px solid var(--line); }
