@@ -228,6 +228,126 @@
   };
   /* 목록 카드 (PLANT 목록 · COLLABORATION 페이지 공통): 사진 · 이름 · 둘째 줄 · 가격 · 동일 개체 배송 · 가방 버튼 */
   const BAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 8.5h15l-1.2 12h-12.6z"/><path d="M8.5 8.5V7a3.5 3.5 0 0 1 7 0v1.5"/></svg>';
+  /* ───── 관심 상품 (사장님 지시 2026-12-22 · supabase/web42) ─────
+     목록 카드 가격 줄 오른쪽 끝 ♡ (.card__wish) · 상품 화면 '관심 상품에 담기' (product.js) · 마이페이지 › 관심 상품 (account.js)
+     회원 = 표 shop_wishlist (PC · 모바일 어디서나 같은 목록) · 비회원 = 이 기기에만 (localStorage pm-wish) → 로그인하면 계정 목록에 합침 (wishlist_merge)
+     auth.js 가 없는 화면(목록 · 상품)은 로그인해 둔 기기에서만 auth.js 를 늦게 불러 씀 — 비회원은 아무것도 더 받지 않음
+     ♡ 는 [data-wish="상품 id"] 를 누르면 담기/빼기 · 바뀌면 화면의 모든 [data-wish] 에 is-on (둘레의 [data-wish-box] 에도) */
+  const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
+  const SHOP_V = (((document.currentScript && document.currentScript.src) || '').split('?v=')[1] || '').split('&')[0];
+  const wish = (() => {
+    const GUEST = 'pm-wish';      // 비회원: [{ id, at }] (최근 담은 것 먼저)
+    const CACHE = 'pm-wish-m';    // 회원 목록을 이 기기에 기억 → 다음 화면을 열 때 ♡ 가 바로 보임 (서버 목록이 오면 바뀜)
+    const MAX = 200;
+    const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+    const write = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 저장 못 하면 이 화면에서만 */ } };
+    const clean = (a) => (Array.isArray(a) ? a.filter((x) => x && typeof x.id === 'string' && x.id).slice(0, MAX) : []);
+    const sessionUser = () => { const v = read('pm-web-auth'); return (v && v.user && v.user.id) || null; };   // auth.js storageKey
+    let member = null;   // 서버 목록을 받아 온 회원 id
+    let auth = null;
+    let syncing = null;
+    const fromDevice = () => {
+      const su = sessionUser();
+      const c = read(CACHE);
+      return su && c && c.u === su ? clean(c.items) : clean(read(GUEST));
+    };
+    let items = fromDevice();
+    const fns = [];
+    const has = (id) => items.some((x) => x.id === id);
+    const paint = (root) => {
+      (root || document).querySelectorAll('[data-wish]').forEach((el) => {
+        const on = has(el.dataset.wish);
+        el.classList.toggle('is-on', on);
+        el.setAttribute('aria-pressed', on ? 'true' : 'false');
+        const box = el.closest('[data-wish-box]');
+        if (box) box.classList.toggle('is-on', on);
+      });
+    };
+    const emit = () => { paint(); fns.forEach((fn) => { try { fn(items.slice()); } catch (e) { console.error(e); } }); };
+    const persist = () => { if (member) write(CACHE, { u: member, items }); else write(GUEST, items.length ? items : null); };
+    const sync = async (u) => {
+      if (!u) {   // 로그아웃: 회원 목록은 이 기기에서 지우고 비회원 목록으로
+        if (member || read(CACHE)) { member = null; write(CACHE, null); items = clean(read(GUEST)); emit(); }
+        return;
+      }
+      const c = auth.client();
+      const guest = clean(read(GUEST));
+      if (guest.length) {   // 비회원 때 담아 둔 것 → 계정 목록에 합침 (없는 상품은 서버가 뺌)
+        const r = await c.rpc('wishlist_merge', { p_ids: guest.map((x) => x.id) });
+        if (!r.error) write(GUEST, null);
+      }
+      const { data, error } = await c.from('shop_wishlist').select('product_id, created_at').order('created_at', { ascending: false }).limit(MAX);
+      if (error) { console.warn('wishlist', error); return; }
+      member = u.id;
+      items = (data || []).map((r) => ({ id: r.product_id, at: r.created_at }));
+      persist();
+      emit();
+    };
+    const attach = (A) => {
+      if (!A || !A.available()) return Promise.resolve();
+      if (auth === A) return syncing || Promise.resolve();
+      auth = A;
+      A.onChange((u) => { syncing = sync(u).catch((e) => console.warn('wishlist', e)); });
+      return A.ready.then((u) => sync(u)).catch((e) => console.warn('wishlist', e));
+    };
+    const load = (src) => new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = rej; document.head.appendChild(el); });
+    const boot = () => {
+      if (window.PM_AUTH) { syncing = attach(window.PM_AUTH); return; }
+      if (!sessionUser()) { if (read(CACHE)) write(CACHE, null); return; }   // 비회원
+      syncing = (async () => {
+        try {
+          if (!(window.supabase && window.supabase.createClient)) await load('/assets/vendor/supabase-2.118.0.js');
+          if (!window.PM_AUTH) await load(`/assets/js/auth.js${SHOP_V ? `?v=${SHOP_V}` : ''}`);
+          await attach(window.PM_AUTH);
+        } catch (e) { console.warn('wishlist', e); }
+      })();
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+    /* 담기 · 빼기 — 화면은 바로 바뀌고, 회원은 서버에 저장 (실패하면 되돌리고 알림) */
+    const toggle = async (id, force) => {
+      if (syncing) await Promise.race([syncing, new Promise((r) => setTimeout(r, 2500))]);
+      const on = typeof force === 'boolean' ? force : !has(id);
+      if (on === has(id)) return on;
+      const prev = items;
+      items = on ? [{ id, at: new Date().toISOString() }, ...items.filter((x) => x.id !== id)].slice(0, MAX) : items.filter((x) => x.id !== id);
+      persist();
+      emit();
+      if (member && auth) {
+        const c = auth.client();
+        const r = on
+          ? await c.from('shop_wishlist').insert({ user_id: member, product_id: id })
+          : await c.from('shop_wishlist').delete().eq('user_id', member).eq('product_id', id);
+        if (r.error && r.error.code !== '23505') {   // 23505 = 이미 담겨 있음
+          console.warn('wishlist', r.error);
+          items = prev;
+          persist();
+          emit();
+          if (window.PM && window.PM.toast) window.PM.toast(window.PM.t('wishFail'));
+          return !on;
+        }
+      }
+      return on;
+    };
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-wish]');
+      if (!b) return;
+      e.preventDefault();
+      e.stopPropagation();
+      toggle(b.dataset.wish);
+    });
+    /* 다른 탭에서 바꾸거나, 뒤로 가기로 예전 화면이 돌아왔을 때 */
+    window.addEventListener('storage', (e) => { if (e.key === GUEST || e.key === CACHE) { items = member ? clean((read(CACHE) || {}).items) : clean(read(GUEST)); emit(); } });
+    window.addEventListener('pageshow', (e) => { if (e.persisted) { items = member ? clean((read(CACHE) || {}).items) : fromDevice(); emit(); } });
+    return {
+      has, toggle, paint,
+      list: () => items.slice(),
+      onChange: (fn) => fns.push(fn),
+      ready: () => syncing || Promise.resolve(),
+      isMember: () => Boolean(member),
+    };
+  })();
+  window.PM_WISH = wish;
+
   /* NEW: 새로 올린 식물은 올린 때부터 3일(72시간) 동안 이름 위에 작은 초록 'NEW' (사장님 지시 2026-12-14 · 품절이면 SOLD OUT 만)
      SOLD OUT 도 사진 위가 아니라 같은 자리(이름 위 작은 글씨)에 — products.js 가 created_at 을 p.created 로 넘김 */
   const NEW_HOURS = 72;
@@ -237,18 +357,26 @@
     const name = nameOf(p, lang);
     const sold = p.status === 'soldout';
     const canAdd = window.PM_CART && !sold && p.price != null;   // 가방 버튼 → 장바구니에 담기 (assets/js/cart.js)
+    const href = `/product/?id=${encodeURIComponent(p.id)}`;
+    const wished = wish.has(p.id);
+    /* 가격 줄은 링크 밖 (♡ 버튼을 링크 안에 넣을 수 없어서) — 가격 · 표시 글씨도 누르면 같은 상품으로 */
     return `<li class="card${sold ? ' is-soldout' : ''}" id="p-${esc(p.id)}">
-      <a class="card__link" href="/product/?id=${encodeURIComponent(p.id)}">
+      <a class="card__link" href="${href}">
         <span class="card__img${p.plain ? ' is-plain' : ''}"><img src="${esc(p.image)}" alt="${esc(name)}" width="750" height="1000" loading="lazy"></span>
         <span class="card__body">
           ${sold ? `<span class="card__tag card__tag--sold">${esc(soldLabel(p, t))}</span>` : isNew(p) ? `<span class="card__tag card__tag--new">${esc(t('newTag'))}</span>` : ''}
           <span class="card__name">${nameHtml(name)}</span>
           <span class="card__sci">${sciHtml(p)}</span>
+        </span>
+      </a>
+      <div class="card__foot">
+        <a class="card__sub" href="${href}" tabindex="-1">
           <span class="card__price">${esc(p.price == null ? t('priceAsk') : money(p.price, lang))}</span>
           ${isPre(p) && !sold ? `<span class="card__note card__note--pre">${esc(t('preCard', { date: dateText(p.pre.ship, lang, true) }))}</span>` : ''}
           ${p.exact ? `<span class="card__note">${esc(t('exactShip'))}</span>` : ''}
-        </span>
-      </a>
+        </a>
+        <button class="card__wish${wished ? ' is-on' : ''}" type="button" data-wish="${esc(p.id)}" aria-pressed="${wished}" aria-label="${esc(t('wishAria', { name }))}">${HEART}</button>
+      </div>
       ${canAdd ? `<button class="card__cart" type="button" data-cart-add="${esc(p.id)}" aria-label="${esc(t('addToCartName', { name }))}">${BAG}</button>` : ''}
     </li>`;
   };
@@ -268,5 +396,5 @@
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
   window.PM_SHOP = { config, esc, nameHtml, won, fx, money, moneySum, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest,
-    isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, withRegion, regionName, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
+    isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, withRegion, regionName, codeHtml, textOf, cardHtml, HEART, wish, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
 })();

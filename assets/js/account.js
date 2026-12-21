@@ -660,6 +660,46 @@
       };
     })();
 
+    /* ---------- 관심 상품 (사장님 지시 2026-12-22 · supabase/web42): 담은 순서(최근 먼저) 한 줄 목록
+       사진 · 이름 · 가격(품절이면 빨간 SOLD OUT) · 오른쪽 ♡ 를 누르면 빠짐 (shop.js PM_WISH 가 담기/빼기 · 바뀌면 다시 그림) ---------- */
+    const renderWish = (() => {
+      const box = myEl.querySelector('[data-my-panel="wish"]');
+      if (!box) return () => {};
+      const listEl = box.querySelector('[data-wish-list]');
+      const emptyEl = box.querySelector('[data-wish-empty]');
+      const draw = () => {
+        const W = window.PM_WISH;
+        const S = window.PM_SHOP;
+        if (!W || !S) return;
+        const lang = PM.getLang();
+        const rows = W.list().map((x) => S.find(x.id)).filter(Boolean);   // 지운 상품은 빼고
+        emptyEl.hidden = rows.length > 0;
+        listEl.hidden = !rows.length;
+        listEl.innerHTML = rows.map((p) => {
+          const name = S.nameOf(p, lang);
+          const sold = p.status === 'soldout' || Boolean(p.pre && p.pre.closed);
+          const href = `/product/?id=${encodeURIComponent(p.id)}`;
+          return `<li class="wsh__row">
+            <a class="wsh__link" href="${href}">
+              <span class="wsh__img"><img src="${esc(p.image)}" alt="" width="750" height="1000" loading="lazy"></span>
+              <span class="wsh__text">
+                <span class="wsh__name">${S.nameHtml(name)}</span>
+                <span class="wsh__price${sold ? ' is-sold' : ''}">${esc(sold ? S.soldLabel(p, t) : p.price == null ? t('priceAsk') : S.money(p.price, lang))}</span>
+              </span>
+            </a>
+            <button class="wsh__heart is-on" type="button" data-wish="${esc(p.id)}" aria-pressed="true" aria-label="${esc(t('wishRemove'))}">${S.HEART}</button>
+          </li>`;
+        }).join('');
+      };
+      let hooked = false;
+      return () => {
+        (window.PM_PRODUCTS_READY || Promise.resolve()).then(() => {
+          draw();
+          if (!hooked && window.PM_WISH) { hooked = true; window.PM_WISH.onChange(draw); window.PM_WISH.ready().then(draw); }
+        });
+      };
+    })();
+
     /* ---------- 적립금 (supabase/web26): 배송 완료된 주문의 상품 금액(배송비 제외) × 1% — 사장님 지시 2026-12
        화면은 탬버린즈 적립금 화면 참고 (사장님 지시 2026-12-18): 적립금 현황(현재 · 사용한 · 적립 예정) · 이용 내역(전체 · 적립 · 사용) · 사용기준
        현재 = my_points · 사용한 = 결제에 쓴 적립금 − 취소로 돌려받은 것 · 적립 예정 = 입금 대기 · 결제 완료 · 배송 중인 실제 주문
@@ -747,6 +787,7 @@
       showPanel(location.hash.slice(1), false);   // 처음 열 때는 효과 없이
       loadOrders();
       loadPoints();
+      renderWish();
       const F = infoForm.elements;
       F.email.value = u.email || '';
       showErr(infoForm, null);

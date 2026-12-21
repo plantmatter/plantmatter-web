@@ -424,6 +424,18 @@
     if (!A || !A.available()) return null;
     try { await A.ready; return await A.accessToken(); } catch (e) { return null; }
   };
+  /* 관심 상품 (사장님 지시 2026-12-22): 버튼 아래 가운데 한 줄 '♡ 관심 상품에 담기' → 담으면 '♥ 관심 상품에 담았습니다 · 보기'
+     (모바일은 버튼 막대가 화면 아래에 붙어 있어 총 금액 아래에 보임) · 담기/빼기는 shop.js PM_WISH 가 [data-wish] 를 보고 처리 */
+  const wishHtml = () => {
+    const W = window.PM_WISH;
+    if (!W || !p) return '';
+    const on = W.has(p.id);
+    return `
+        <p class="pd-wish${on ? ' is-on' : ''}" data-wish-box>
+          <button class="pd-wish__btn${on ? ' is-on' : ''}" type="button" data-wish="${esc(p.id)}" aria-pressed="${on}">${S.HEART}<span class="pd-wish__add">${esc(t('wishAdd'))}</span><span class="pd-wish__done">${esc(t('wishDone'))}</span></button>
+          <a class="pd-wish__view" href="/account/#wish">${esc(t('wishView'))}</a>
+        </p>`;
+  };
   const restockHtml = () => `
         <div class="pd-rs" data-rs hidden>
           <p class="pd-rs__title">${esc(t('rsTitle'))}</p>
@@ -587,9 +599,9 @@
         <div class="pd__cta">
           ${window.PM_CART ? `<button class="btn-buy btn-buy--line" type="button" data-cart-add="${esc(p.id)}" data-qty="${qty}">${esc(t('addToCart'))}</button>` : ''}
           <a class="btn-buy" data-buy href="${buyHref()}">${esc(t(S.isPre(p) ? 'preBuy' : 'buyNow'))}</a>
-        </div>` : `
+        </div>${wishHtml()}` : `
         <div class="pd__cta">${sold ? `<button class="btn-buy is-sold" type="button" disabled>${esc(S.soldLabel(p, t))}</button>` : `<a class="btn-buy" href="/contact/?product=${encodeURIComponent(p.id)}">${esc(t('askBtn'))}</a>`}${sold ? `<button class="btn-buy btn-buy--line" type="button" data-rs-open aria-expanded="false">${esc(t('rsBtn'))}</button>` : ''}</div>
-        ${sold ? restockHtml() : ''}`}
+        ${sold ? restockHtml() : ''}${wishHtml()}`}
         <div class="acc">
           ${p.sub || col ? `<details class="acc__item">
             <summary>${esc(t('infoTitle'))}${CHEV}</summary>
