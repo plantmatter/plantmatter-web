@@ -379,6 +379,52 @@
   })();
   window.PM_WISH = wish;
 
+  /* ───── 재입고 알림 숫자 (사장님 지시 2026-12-22 '입고되면 사람 아이콘 위에 빨간 숫자 알람') ─────
+     회원의 재입고 알림 중 아직 안 본 입고 알림 수 — PC = 상단 사람 아이콘 위 · 모바일 = ☰ 위와 메뉴 안 '마이페이지' 옆 ([data-rs-badge] · layout.js)
+     마이페이지 › 재입고 알림을 열면 0 (account.js · 본 때 = localStorage pm-rs-seen) · 9 넘으면 9+
+     supabase 를 불러오지 않고 이 기기의 로그인 토큰으로 표 restock_alerts 를 바로 한 번 읽음 (본인 것만 RLS · 3분 동안은 기억한 숫자 pm-rs-badge) · 토큰이 지났으면 기억한 숫자 */
+  const rsBadge = (() => {
+    const KEY = 'pm-rs-badge';
+    const SEEN = 'pm-rs-seen';
+    const REST = 'https://qssrtzvipwvxcfszxomo.supabase.co/rest/v1/restock_alerts';
+    const PUB = 'sb_publishable_qJhjHRcc95Ew7bYRs3Qt4A_N0nQw9hu';   // 공개 키 (auth.js · products.js 와 같음)
+    const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+    const write = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 이 화면에서만 */ } };
+    const session = () => { const v = read('pm-web-auth'); return v && v.user && v.user.id ? v : null; };
+    const paint = (n) => {
+      document.querySelectorAll('[data-rs-badge]').forEach((el) => {
+        el.textContent = n > 9 ? '9+' : String(n || '');
+        el.hidden = !n;
+      });
+    };
+    const set = (n) => { const s = session(); if (!s) { write(KEY, null); paint(0); return; } write(KEY, { u: s.user.id, n, t: Date.now() }); paint(n); };
+    let busy = null;
+    const refresh = (force) => {
+      const s = session();
+      if (!s) { if (read(KEY)) write(KEY, null); paint(0); return Promise.resolve(); }
+      const u = s.user.id;
+      const c = read(KEY);
+      if (c && c.u === u) paint(c.n);
+      if (!force && c && c.u === u && Date.now() - c.t < 180e3) return Promise.resolve();
+      if (!s.access_token || !(Number(s.expires_at) * 1000 > Date.now() + 30e3)) return Promise.resolve();   // 토큰이 지났음 — 마이페이지 등에서 새로 받으면 그때
+      if (busy) return busy;
+      const seen = read(SEEN);
+      const since = seen && seen.u === u && seen.at ? `&notified_at=gt.${encodeURIComponent(seen.at)}` : '';
+      busy = fetch(`${REST}?select=notified_at&user_id=eq.${encodeURIComponent(u)}&notified_at=not.is.null${since}&limit=50`, { headers: { apikey: PUB, Authorization: `Bearer ${s.access_token}` } })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((rows) => { if (Array.isArray(rows)) set(rows.length); })
+        .catch(() => {})
+        .finally(() => { busy = null; });
+      return busy;
+    };
+    const boot = () => refresh(false);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+    window.addEventListener('pageshow', (e) => { if (e.persisted) refresh(false); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(false); });
+    window.addEventListener('storage', (e) => { if (e.key === KEY || e.key === 'pm-web-auth') { const c = read(KEY); const s = session(); paint(s && c && c.u === s.user.id ? c.n : 0); } });
+    return { refresh, set };
+  })();
+
   /* NEW: 새로 올린 식물은 올린 때부터 3일(72시간) 동안 이름 위에 작은 초록 'NEW' (사장님 지시 2026-12-14 · 품절이면 SOLD OUT 만)
      SOLD OUT 도 사진 위가 아니라 같은 자리(이름 위 작은 글씨)에 — products.js 가 created_at 을 p.created 로 넘김 */
   const NEW_HOURS = 72;
@@ -419,5 +465,5 @@
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
   window.PM_SHOP = { config, esc, nameHtml, won, fx, money, moneySum, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest,
-    isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, withRegion, regionName, codeHtml, textOf, cardHtml, HEART, wish, loadAuth, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
+    isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, withRegion, regionName, codeHtml, textOf, cardHtml, HEART, wish, loadAuth, rsBadge, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
 })();

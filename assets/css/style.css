@@ -1748,3 +1748,13 @@ body:not(.page-adm) .agree.is-invalid { border-top-color: #b3261e; border-bottom
 .rsm__cancel { flex: none; padding: 6px 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; cursor: pointer; }
 .rsm__cancel:disabled { opacity: .5; cursor: default; }
 .my-nav__dot { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: #5f7d52; vertical-align: 2px; }
+
+/* 재입고 알림 숫자 (사장님 지시 2026-12-22 '입고되면 사람 아이콘 위에 빨간 숫자') — 장바구니 숫자와 같은 모양 · SOLD OUT 과 같은 빨강
+   PC 상단 사람 아이콘 위 — shop.js rsBadge · layout.js [data-rs-badge] */
+.icon-acct { position: relative; }
+.alert-badge {
+  position: absolute; top: 4px; right: 1px; min-width: 17px; height: 17px; padding: 0 5px;
+  display: grid; place-items: center; border-radius: 9px; background: var(--sold); color: #fff;
+  font-size: 10px; font-weight: 500; line-height: 1; letter-spacing: 0; pointer-events: none;
+}
+.alert-badge[hidden] { display: none; }

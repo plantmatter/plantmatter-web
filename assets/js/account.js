@@ -747,11 +747,13 @@
           </li>`;
         }).join('');
       };
+      const badge = (n) => { if (window.PM_SHOP && window.PM_SHOP.rsBadge) window.PM_SHOP.rsBadge.set(n); };   // 상단 빨간 숫자 (shop.js rsBadge)
       const markSeen = () => {   // 칸을 열면 본 것으로 — 이번에 보는 동안은 NEW 그대로
         const at = latest();
         if (!at || at <= seenAt()) return;
         try { localStorage.setItem(SEEN, JSON.stringify({ u: uid, at })); } catch (e) { /* 이 화면에서만 */ }
         paintDot();
+        badge(0);
       };
       panelHooks.restock = () => { seenBefore = seenAt(); draw(); markSeen(); };
       listEl.addEventListener('click', async (e) => {
@@ -779,6 +781,7 @@
           seenBefore = seenAt();
           draw();
           paintDot();
+          badge(rows.filter((r) => r.notified_at && r.notified_at > seenBefore).length);
           if (!box.hidden) markSeen();   // 이미 이 칸을 보고 있으면 (주소 끝 #restock 으로 열었을 때)
         } catch (err) {
           console.error(err);
@@ -925,6 +928,7 @@
     const openLogin = () => { show('login'); showErr(loginForm, null); applySaved(); };
     const goNext = () => { const n = nextUrl(); if (n) { location.href = n; return true; } return false; };
     A.onChange((u) => (u ? openMy() : openLogin()));
+    A.onChange(() => { if (window.PM_SHOP && window.PM_SHOP.rsBadge) window.PM_SHOP.rsBadge.refresh(true); });   // 로그인 · 로그아웃하면 상단 숫자도 다시
     const verify = setupVerify(async () => { goNext(); });
 
     A.ready.then((u) => {
