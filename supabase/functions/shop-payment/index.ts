@@ -758,7 +758,11 @@ const handleNext = async (req: Request) => {
   const oid = String(p.get('P_OID') ?? '');
   const enc = encodeURIComponent;
   const fail = (code: string, msg = '') => redirect(`${base}/checkout/fail/?code=${enc(code)}&message=${enc(msg)}&orderId=${enc(oid)}`);
-  if (!ORDER_RE.test(oid)) return fail('invalid');
+  /* 실패 응답에는 P_OID 등이 비어 올 수 있음 (이니시스 문서: '실패 응답 시, 일부 파라미터 응답이 null') — 이니시스 결과코드 · 메시지를 그대로 보여 줌 (2026-12-21) */
+  if (!ORDER_RE.test(oid)) {
+    console.log('next: no order id', JSON.stringify({ keys: [...p.keys()], status: p.get('P_STATUS'), msg: p.get('P_RMESG') }));
+    return fail(String(p.get('P_STATUS') || 'invalid'), String(p.get('P_RMESG') || ''));
+  }
   const o = await getOrder(oid);
   if (!o) return fail('not_found');
   if (['paid', 'waiting', 'shipped', 'delivered'].includes(o.status)) return redirect(`${base}/checkout/success/?orderId=${enc(oid)}`);   // 새로고침 등: 다시 승인하지 않음
