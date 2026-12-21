@@ -419,8 +419,11 @@
   const rsState = {};   // 상품 id → { pending, email } (서버에서 확인한 상태)
   let rsOpen = false;
   const rsSite = () => (/^m\./.test(location.hostname) ? 'm' : 'pc');
+  /* 회원(로그인해 둔 기기)이면 로그인 토큰을 함께 보냄 → 신청이 계정에 이어져 마이페이지 › 재입고 알림에 보임
+     상품 화면에는 auth.js 가 없어 shop.js loadAuth 로 늦게 불러옴 (비회원은 아무것도 받지 않음) */
+  const rsAuth = () => (S.loadAuth ? S.loadAuth() : Promise.resolve(window.PM_AUTH || null));
   const rsToken = async () => {
-    const A = window.PM_AUTH;
+    const A = await rsAuth();
     if (!A || !A.available()) return null;
     try { await A.ready; return await A.accessToken(); } catch (e) { return null; }
   };
@@ -475,15 +478,14 @@
     box.hidden = !rsOpen;
     box.querySelector('[data-rs-form]').hidden = on;
     box.querySelector('[data-rs-done]').hidden = !on;
-    if (on) box.querySelector('[data-rs-done-text]').textContent = t('rsDone', { email: st.email || '' });
+    if (on) box.querySelector('[data-rs-done-text]').textContent = t(st.member ? 'rsDoneMember' : 'rsDone', { email: st.email || '' });   // 회원 = 마이페이지 › 재입고 알림에도
   };
   const setupRestock = () => {
     if (!main.querySelector('[data-rs]') || !p) return;
     const id = p.id;
     paintRestock();
     /* 회원이면 이메일 채우기 */
-    const A = window.PM_AUTH;
-    if (A && A.available()) A.ready.then((u) => {
+    rsAuth().then((A) => (A && A.available() ? A.ready : null)).then((u) => {
       const input = main.querySelector('[data-rs-form] input[name="email"]');
       if (u && u.email && input && !input.value && p && p.id === id) input.value = u.email;
     }).catch(() => {});
@@ -494,7 +496,7 @@
       if (!local && !auth) { rsState[id] = { pending: false }; return; }
       const r = await S.payCall({ action: 'restock_state', id, token: local && local.token }, auth).catch(() => null);
       if (!r || !r.ok) return;
-      rsState[id] = { pending: Boolean(r.data.pending), email: r.data.email || '' };
+      rsState[id] = { pending: Boolean(r.data.pending), email: r.data.email || '', member: Boolean(auth) };
       if (!r.data.pending && local) rsSave(id, null);   // 이미 보냈거나 취소됨
       if (p && p.id === id) paintRestock();
     })();
@@ -545,7 +547,8 @@
     if (!form.agree.checked) { err.textContent = t('rsErrAgree'); return; }
     const btn = form.querySelector('[type="submit"]');
     btn.disabled = true;
-    const r = await S.payCall({ action: 'restock_sub', id, email, agree: true, lang: PM.getLang(), site: rsSite() }, await rsToken()).catch(() => null);
+    const tok = await rsToken();
+    const r = await S.payCall({ action: 'restock_sub', id, email, agree: true, lang: PM.getLang(), site: rsSite() }, tok).catch(() => null);
     btn.disabled = false;
     if (!r || !r.ok) {
       const code = r && r.data && r.data.error;
@@ -553,7 +556,7 @@
       return;
     }
     if (r.data.token) rsSave(id, { token: r.data.token });
-    rsState[id] = { pending: true, email: r.data.email || email };
+    rsState[id] = { pending: true, email: r.data.email || email, member: Boolean(tok) };
     if (p && p.id === id) paintRestock();
   });
 

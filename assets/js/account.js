@@ -176,6 +176,7 @@
     const myEl = root.querySelector('[data-view="my"]');
     const panels = [...myEl.querySelectorAll('[data-my-panel]')];
     const WIDE = window.PM_GALLERY === 'stack';   // PC 사이트 (layout.js)
+    const panelHooks = {};   // 칸이 보일 때 할 일 (재입고 알림 = 본 것으로 표시)
     const goPanel = (name) => {
       const cur = panels.some((x) => x.dataset.myPanel === name) ? name : WIDE ? 'orders' : '';
       myEl.classList.toggle('is-menu', !cur);
@@ -185,6 +186,7 @@
         a.classList.toggle('is-active', on);
         if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
       });
+      if (panelHooks[cur]) panelHooks[cur]();
       return cur;
     };
     /* 칸을 바꿀 때 부드럽게 — 제품 상세에서 옆 식물로 넘어갈 때와 같은 느낌 (사장님 지시 2026-12):
@@ -700,6 +702,92 @@
       };
     })();
 
+    /* ---------- 재입고 알림 (사장님 지시 2026-12-22 '재입고 알림 받기를 누르면 마이페이지에서도 알람') ----------
+       회원으로 신청한 재입고 알림 (표 restock_alerts · 본인 것만 RLS · supabase/web36) — 입고되면 메일과 함께 여기에도
+       다시 입고됨(초록 · 알림 보낸 날 · 처음 보면 NEW) 먼저 → 기다리는 중(신청한 날 · [알림 취소]) · 보낸 알림은 30일 뒤 지워짐(개인정보처리방침)
+       아직 안 본 입고 알림이 있으면 왼쪽 메뉴 '재입고 알림' 옆에 초록 점 — 그 칸을 열면 본 것으로 (이 기기 localStorage pm-rs-seen) */
+    const loadRestock = (() => {
+      const box = myEl.querySelector('[data-my-panel="restock"]');
+      if (!box) return () => {};
+      const listEl = box.querySelector('[data-rsm-list]');
+      const emptyEl = box.querySelector('[data-rsm-empty]');
+      const msgEl = box.querySelector('[data-rsm-msg]');
+      const dots = [...myEl.querySelectorAll('[data-rs-dot]')];
+      const SEEN = 'pm-rs-seen';
+      let rows = [];
+      let uid = '';
+      const seenAt = () => { try { const v = JSON.parse(localStorage.getItem(SEEN) || 'null'); return v && v.u === uid ? v.at : ''; } catch (e) { return ''; } };
+      const latest = () => rows.reduce((m, r) => (r.notified_at && r.notified_at > m ? r.notified_at : m), '');
+      const paintDot = () => { const newer = latest() > seenAt(); dots.forEach((d) => { d.hidden = !newer; }); };
+      const day = (iso) => { const d = new Date(iso); return PM.getLang() === 'en' ? d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'Asia/Seoul' }) : d.toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }).replace(/-/g, '.'); };
+      let seenBefore = '';
+      const draw = () => {
+        const S = window.PM_SHOP;
+        if (!S) return;
+        const lang = PM.getLang();
+        const list = rows.map((r) => ({ r, p: S.find(r.product_id) })).filter((x) => x.p)
+          .sort((a, b) => (Boolean(b.r.notified_at) - Boolean(a.r.notified_at)) || String(b.r.notified_at || b.r.created_at).localeCompare(String(a.r.notified_at || a.r.created_at)));
+        emptyEl.hidden = list.length > 0;
+        listEl.hidden = !list.length;
+        listEl.innerHTML = list.map(({ r, p }) => {
+          const name = S.nameOf(p, lang);
+          const sold = p.status === 'soldout' || Boolean(p.pre && p.pre.closed);
+          const arrived = Boolean(r.notified_at);
+          const fresh = arrived && r.notified_at > seenBefore;
+          return `<li class="wsh__row rsm__row${arrived ? ' is-arrived' : ''}">
+            <a class="wsh__link" href="/product/?id=${encodeURIComponent(p.id)}">
+              <span class="wsh__img"><img src="${esc(p.image)}" alt="" width="750" height="1000" loading="lazy"></span>
+              <span class="wsh__text">
+                <span class="rsm__state">${fresh ? `<b class="rsm__new">${esc(t('newTag'))}</b>` : ''}${esc(t(arrived ? 'rsMyArrived' : 'rsMyWaiting'))} · ${esc(arrived ? day(r.notified_at) : `${t('rsMyAsked')} ${day(r.created_at)}`)}</span>
+                <span class="wsh__name">${S.nameHtml(name)}</span>
+                <span class="wsh__price${sold ? ' is-sold' : ''}">${esc(sold ? S.soldLabel(p, t) : p.price == null ? t('priceAsk') : S.money(p.price, lang))}</span>
+              </span>
+            </a>
+            ${arrived ? '' : `<button class="rsm__cancel" type="button" data-rsm-cancel="${esc(p.id)}">${esc(t('rsCancel'))}</button>`}
+          </li>`;
+        }).join('');
+      };
+      const markSeen = () => {   // 칸을 열면 본 것으로 — 이번에 보는 동안은 NEW 그대로
+        const at = latest();
+        if (!at || at <= seenAt()) return;
+        try { localStorage.setItem(SEEN, JSON.stringify({ u: uid, at })); } catch (e) { /* 이 화면에서만 */ }
+        paintDot();
+      };
+      panelHooks.restock = () => { seenBefore = seenAt(); draw(); markSeen(); };
+      listEl.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-rsm-cancel]');
+        if (!b || b.disabled) return;
+        b.disabled = true;
+        const id = b.dataset.rsmCancel;
+        const r = await window.PM_SHOP.payCall({ action: 'restock_unsub', id }, await A.accessToken()).catch(() => null);
+        if (!r || !r.ok) { b.disabled = false; PM.toast(t('rsErr')); return; }
+        rows = rows.filter((x) => !(x.product_id === id && !x.notified_at));
+        draw();
+        PM.toast(t('rsCanceled'));
+      });
+      return async () => {
+        const c = A.client();
+        const u = A.user();
+        if (!c || !u) return;
+        uid = u.id;
+        try {
+          const { data, error } = await c.from('restock_alerts').select('product_id,created_at,notified_at').eq('user_id', u.id).order('created_at', { ascending: false }).limit(100);
+          if (error) throw error;
+          await (window.PM_PRODUCTS_READY || Promise.resolve());
+          rows = data || [];
+          msgEl.hidden = true;
+          seenBefore = seenAt();
+          draw();
+          paintDot();
+          if (!box.hidden) markSeen();   // 이미 이 칸을 보고 있으면 (주소 끝 #restock 으로 열었을 때)
+        } catch (err) {
+          console.error(err);
+          msgEl.textContent = t('rsMyLoadFail');
+          msgEl.hidden = false;
+        }
+      };
+    })();
+
     /* ---------- 적립금 (supabase/web26): 배송 완료된 주문의 상품 금액(배송비 제외) × 1% — 사장님 지시 2026-12
        화면은 탬버린즈 적립금 화면 참고 (사장님 지시 2026-12-18): 적립금 현황(현재 · 사용한 · 적립 예정) · 이용 내역(전체 · 적립 · 사용) · 사용기준
        현재 = my_points · 사용한 = 결제에 쓴 적립금 − 취소로 돌려받은 것 · 적립 예정 = 입금 대기 · 결제 완료 · 배송 중인 실제 주문
@@ -788,6 +876,7 @@
       loadOrders();
       loadPoints();
       renderWish();
+      loadRestock();
       const F = infoForm.elements;
       F.email.value = u.email || '';
       showErr(infoForm, null);

@@ -63,11 +63,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://qssrtzvipwvxcfszxomo.supabase.co" crossorigin>   <!-- 제품 목록(Supabase)을 빨리 읽도록 미리 연결 -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;0,700;0,800;1,300;1,700&family=Noto+Sans+KR:wght@300;700&family=Noto+Sans+JP:wght@300;700&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261222wish2">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261222rs1">
 </head>
 <body class="page-sub page-acct">
   <!-- 상단 바 · PLANT 메뉴 (공통: assets/js/layout.js) -->
-  <script src="/assets/js/layout.js?v=20261222wish2"></script>
+  <script src="/assets/js/layout.js?v=20261222rs1"></script>
   <script>PM_LAYOUT.top()</script>
 
   <!-- ───────── 로그인 · 마이페이지 (assets/js/account.js · auth.js) ───────── -->
@@ -131,6 +131,7 @@
           <p class="my-nav__h" data-i18n="myShopInfo">쇼핑정보</p>
           <a class="my-nav__a" href="#orders" data-my-go="orders" data-i18n="myNavOrders">주문 및 배송</a>
           <a class="my-nav__a" href="#wish" data-my-go="wish" data-i18n="wishTitle">관심 상품</a>
+          <a class="my-nav__a" href="#restock" data-my-go="restock"><span data-i18n="rsMyTitle">재입고 알림</span><span class="my-nav__dot" data-rs-dot data-i18n-attr="aria-label: rsMyNew" role="img" aria-label="새 재입고 알림" hidden></span></a>
           <a class="my-nav__a" href="#points" data-my-go="points" data-i18n="ptsTitle">적립금</a>
         </div>
         <div class="my-nav__group">
@@ -179,6 +180,19 @@
           <div class="ords__empty wsh__empty" data-wish-empty hidden>
             <p data-i18n="wishEmpty">관심 상품이 없습니다.</p>
             <p class="wsh__note" data-i18n="wishEmptyNote">상품 화면에서 '관심 상품에 담기'를 누르면 여기에 모아 둡니다.</p>
+            <a class="btn-buy" href="/plant/" data-i18n="goShopping">쇼핑하러 가기</a>
+          </div>
+        </section>
+
+        <!-- 재입고 알림 (사장님 지시 2026-12-22 '재입고 알림 받기를 누르면 마이페이지에서도 알람') — 회원으로 신청한 재입고 알림
+             다시 입고됨(초록 · 처음 보면 NEW) 먼저 · 기다리는 중([신청 취소]) — assets/js/account.js loadRestock · 표 restock_alerts (supabase/web36 · 본인 것만 RLS) -->
+        <section class="wsh rsm my-panel is-wide" data-my-panel="restock" aria-labelledby="rsm-title" hidden>
+          <h2 class="my__ptitle" id="rsm-title" data-i18n="rsMyTitle">재입고 알림</h2>
+          <p class="ords__msg" data-rsm-msg hidden></p>
+          <ul class="wsh__list" data-rsm-list></ul>
+          <div class="ords__empty wsh__empty" data-rsm-empty hidden>
+            <p data-i18n="rsMyEmpty">재입고 알림 신청 내역이 없습니다.</p>
+            <p class="wsh__note" data-i18n="rsMyEmptyNote">품절 상품 화면에서 '재입고 알림 신청'을 누르면 여기에서도 알려 드립니다.</p>
             <a class="btn-buy" href="/plant/" data-i18n="goShopping">쇼핑하러 가기</a>
           </div>
         </section>
@@ -362,17 +376,17 @@
   <!-- 하단 · 검색 · 언어 창 (공통: assets/js/layout.js) -->
   <script>PM_LAYOUT.bottom()</script>
 
-  <script src="/assets/js/i18n.js?v=20261222wish2" defer></script>
-  <script src="/assets/js/main.js?v=20261222wish2" defer></script>
-  <script src="/assets/js/products.js?v=20261222wish2" defer></script>
-  <script src="/assets/js/shop.js?v=20261222wish2" defer></script>
-  <script src="/assets/js/cart.js?v=20261222wish2" defer></script>
-  <script src="/assets/js/form.js?v=20261222wish2" defer></script>
-  <script src="/assets/js/postcode.js?v=20261222wish2" defer></script>
+  <script src="/assets/js/i18n.js?v=20261222rs1" defer></script>
+  <script src="/assets/js/main.js?v=20261222rs1" defer></script>
+  <script src="/assets/js/products.js?v=20261222rs1" defer></script>
+  <script src="/assets/js/shop.js?v=20261222rs1" defer></script>
+  <script src="/assets/js/cart.js?v=20261222rs1" defer></script>
+  <script src="/assets/js/form.js?v=20261222rs1" defer></script>
+  <script src="/assets/js/postcode.js?v=20261222rs1" defer></script>
   <script src="/assets/vendor/supabase-2.118.0.js" defer></script>
-  <script src="/assets/js/auth.js?v=20261222wish2" defer></script>
-  <script src="/assets/js/account.js?v=20261222wish2" defer></script>
-  <script src="/assets/js/admin-users.js?v=20261222wish2" defer></script>
-  <script src="/assets/js/admin-orders.js?v=20261222wish2" defer></script>
+  <script src="/assets/js/auth.js?v=20261222rs1" defer></script>
+  <script src="/assets/js/account.js?v=20261222rs1" defer></script>
+  <script src="/assets/js/admin-users.js?v=20261222rs1" defer></script>
+  <script src="/assets/js/admin-orders.js?v=20261222rs1" defer></script>
 </body>
 </html>
