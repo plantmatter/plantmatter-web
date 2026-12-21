@@ -132,7 +132,7 @@
   const findPlants = (q) => {
     const nq = norm(q);
     if (!nq) return [];
-    return (window.PM_PRODUCTS || []).filter((p) =>
+    return (window.PM_PRODUCTS || []).filter((p) => !/^pm-test/.test(p.id) &&   // 결제 테스트 상품(pm-test-…)은 검색에 안 나옴 — 주소로만 (2026-12-21)
       [p.id, ...Object.values(p.name || {}), (p.sci || []).join(' '), (p.sciName || []).join(' '), p.sub || '', p.code || '', ...Object.values(p.origin || {})].some((v) => norm(v).includes(nq)));
   };
   const showResults = (q, submitted = false) => {
