@@ -80,6 +80,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - 상품마다 `shop_products.origin_map` = `{ "shape": "<모양>" }` (supabase/web40 · web40b) · 비어 있으면 지도 없음 (원산지를 모르는 sp. 등)
 - 모양 = `assets/maps/<shape>.json` (Natural Earth 50m · tools/make_origin_maps.js 로 만듦) — borneo · malay-peninsula · malaysia · thailand · ecuador · madagascar · gabon-eq-guinea · se-asia · se-asia-taiwan · se-asia-pacific · s-se-asia(인도 + 중국 남부 + 동남아) · latin-america(멕시코 남부 + 중남미)
   새 원산지가 생기면 tools/make_origin_maps.js 의 SHAPES 에 나라 이름(Natural Earth 영어 이름)을 더해 만들고 두 저장소에 복사 → origin_map 지정
+  **동남아시아 지도(se-asia · se-asia-taiwan · s-se-asia)는 뉴기니섬을 뺌** (사장님 지시 2026-12-21 '트리코카르파 지도 잘린다' — 인도네시아 파푸아만 넣으면 섬이 국경에서 세로로 잘려 보였음 · GBIF 기록도 이 식물들은 뉴기니섬에 없음 · make_origin_maps.js `SEA_W`) · 뉴기니섬이 들어가는 곳은 se-asia-pacific (섬 전체) · 지도 파일을 바꾸면 product.js `loadMap` 의 `?v=` 를 올릴 것
 
 ## 배송비 표시 (사장님 지시 2026-12)
 
