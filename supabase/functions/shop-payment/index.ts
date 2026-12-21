@@ -904,8 +904,11 @@ const instant = (o: Record<string, any>) => o.status === 'waiting' || (o.status 
 /* 이니시스 전체취소 (INIAPI v1 · https://iniapi.inicis.com/api/v1/refund · manual.inicis.com/pay/cancel.html)
    지불수단: 카드 Card · 계좌이체 Acct · 입금 전 가상계좌 GVacct(채번취소) */
 const inicisRefund = async (o: Record<string, any>, reason: string) => {
-  if (!o.payment_key) return { error: 'state' };
-  if (!APIKEY) return o.test ? { error: null, local: true } : { error: 'setup', message: 'INICIS_API_KEY' };   // 테스트 주문은 키 없이 사이트에서만 취소
+  /* 테스트 주문(테스트 상점 INIpayTest · 실제 돈 없음)은 이니시스에 취소를 보내지 않고 사이트에서만 취소
+     — 실제 상점 키를 넣은 뒤에는 테스트 주문을 실제 상점으로 취소하려다 실패했음 (2026-12-21 주문 관리 '주문 취소' 안 됨) */
+  if (o.test) return { error: null, local: true };
+  if (!o.payment_key) return { error: 'pg', code: 'NO_TID', message: '이니시스 승인번호(TID)가 없어 자동 환불을 할 수 없습니다. 가맹점관리자에서 확인해 주세요.' };
+  if (!APIKEY) return { error: 'setup', message: 'INICIS_API_KEY' };
   const type = String(o.pay_info?.type ?? 'CARD');
   const paymethod = type === 'BANK' ? 'Acct' : type === 'VBANK' ? 'GVacct' : 'Card';
   const timestamp = kstStamp();
