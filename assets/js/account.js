@@ -705,7 +705,7 @@
     /* ---------- 재입고 알림 (사장님 지시 2026-12-22 '재입고 알림 받기를 누르면 마이페이지에서도 알람') ----------
        회원으로 신청한 재입고 알림 (표 restock_alerts · 본인 것만 RLS · supabase/web36) — 입고되면 메일과 함께 여기에도
        다시 입고됨(초록 · 알림 보낸 날 · 처음 보면 NEW) 먼저 → 기다리는 중(신청한 날 · [알림 취소]) · 보낸 알림은 30일 뒤 지워짐(개인정보처리방침)
-       아직 안 본 입고 알림이 있으면 왼쪽 메뉴 '재입고 알림' 옆에 초록 점 — 그 칸을 열면 본 것으로 (이 기기 localStorage pm-rs-seen) */
+       아직 안 본 입고 알림이 있으면 왼쪽 메뉴 '재입고 알림' 옆에 빨간 점 — 그 칸을 열면 본 것으로 (이 기기 localStorage pm-rs-seen) */
     const loadRestock = (() => {
       const box = myEl.querySelector('[data-my-panel="restock"]');
       if (!box) return () => {};

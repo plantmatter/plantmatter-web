@@ -1741,13 +1741,14 @@ body:not(.page-adm) .agree.is-invalid { border-top-color: #b3261e; border-bottom
 @media (prefers-reduced-motion: reduce) { .pd-wish :is(svg, span, a) { animation: none !important; } }
 
 /* 마이페이지 › 재입고 알림 (사장님 지시 2026-12-22 · account.js loadRestock) — 관심 상품과 같은 한 줄 목록(.wsh) + 위에 작은 상태 글씨
-   다시 입고됨 = NEW 와 같은 초록 · 기다리는 중 = 회색 · 아직 안 본 입고 알림이 있으면 메뉴 옆 초록 점 */
+   다시 입고됨 = NEW 와 같은 초록 · 기다리는 중 = 회색 · 아직 안 본 입고 알림이 있으면 메뉴 옆 빨간 점 (글씨 높이 가운데) */
 .rsm__state { display: block; margin-bottom: 3px; font-size: 12px; letter-spacing: .02em; color: var(--muted); }
 .rsm__row.is-arrived .rsm__state { color: #5f7d52; }
 .rsm__new { margin-right: 6px; font-weight: 500; letter-spacing: .14em; }
 .rsm__cancel { flex: none; padding: 6px 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; cursor: pointer; }
 .rsm__cancel:disabled { opacity: .5; cursor: default; }
-.my-nav__dot { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: #5f7d52; vertical-align: 2px; }
+.my-nav__a[data-my-go="restock"] { display: flex; align-items: center; }   /* 점이 글씨 높이 가운데 (사장님 지시 2026-12-22) */
+.my-nav__dot { position: relative; top: -1px; flex: none; width: 6px; height: 6px; margin-left: 7px; border-radius: 50%; background: var(--sold); }   /* 안 본 입고 알림 = 빨간 점 (상단 숫자와 같은 빨강 · 사장님 지시 2026-12-22) */
 
 /* 재입고 알림 숫자 (사장님 지시 2026-12-22 '입고되면 사람 아이콘 위에 빨간 숫자') — 장바구니 숫자와 같은 모양 · SOLD OUT 과 같은 빨강
    PC 상단 사람 아이콘 위 — shop.js rsBadge · layout.js [data-rs-badge] */
