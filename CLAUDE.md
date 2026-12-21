@@ -99,11 +99,17 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
   **SOLD OUT 도 사진 위 라벨이 아니라 같은 자리**(이름 위 작은 글씨 · `.card__tag--sold`) · 품절이면 NEW 대신 SOLD OUT 만 · 제품 · 협업은 NEW 없음
   **SOLD OUT 표시는 빨간색** (사장님 지시 2026-12-17 · style.css `--sold`): 목록 카드는 빨간 글씨 · 상품 화면 [SOLD OUT](프리오더 마감 포함) 버튼은 빨간색 말고 원래대로 회색 (`.btn-buy:disabled` · 사장님 지시 2026-12-17 변경)
 
+## 재고 0 ⇔ 품절 자동 맞춤 (사장님 지시 2026-12-22 '재고가 0이 되면 자동으로 품절 처리, 품절 처리 시 재고가 바로 0으로')
+
+- **상태를 '품절'로 → 재고 0** · **재고가 0이 되면(판매 중) → '품절'** · 품절 상품에 재고를 1 이상 넣으면(상태는 그대로) → '판매 중'(= 재입고 · 재입고 알림 메일) · 재고 0 인 채 '판매 중'으로 → DB 는 품절 유지, 관리자 화면은 재고 칸을 1 로 채워 고르게 해 둠 · '숨김'은 그대로 · 품절인데 재고 칸을 비우면 0
+- **DB 트리거** `shop_products_stock_status` (supabase/web43 · BEFORE INSERT/UPDATE OF status, stock) — 관리자 저장뿐 아니라 주문 · 결제로 재고가 0이 될 때(shop_order_reserve), 취소 · 결제 실패로 돌아올 때(shop_order_release)도 같은 규칙 · 적용할 때 어긋나 있던 테라 베이스 M · S(품절 · 재고 비어 있음)는 재고 0 으로 맞춤
+- **관리자 화면**(admin.js `syncStock`): 상품 목록 줄 · 편집 창 모두 칸을 바로 맞추고 바뀐 칸을 잠깐 노랗게(`.adm-auto`) · 줄 저장 뒤에는 DB 가 맞춘 값을 그대로 받아 보여 줌 (`update(…).select('price,stock,status')`)
+
 ## 상품 목록 '판매 중인 상품만 보기' (사장님 지시 2026-12-14)
 
 - PLANT · PRODUCT · COLLAB(협업사별) 목록의 개수 옆 체크 — shop.js `mountSaleToggle` · `onSale` (plant.js · group.js) · COLLAB 전체(협업사 카드) · MATTER 에는 없음
   판매 중 = 품절 아님 · 가격 있음 ('가격 문의' 제외 · 마감 안 된 프리오더는 포함) · 선택은 기기에 기억 (localStorage `pm-onsale`) · 다 빠지면 i18n `onSaleNone`
-  **체크는 제자리에 고정 · 움직이지 않음** (사장님 지시 2026-12-21 · 예전 2026-12-18 '같이 넘어감'에서 바꿈) — 분류 탭을 바꿀 때 개수 글씨만 제목 · 목록과 같이 넘어감 (plant.js · group.js `slideTo`) · PC 는 탭 묶음이 제목 길이를 따라 미끄러질 때도 체크만 반대로 같은 만큼 움직여 화면에서는 그대로 (PC layout.js `PM_TITLE_FOLLOW`) · 개수 칸 96px 고정 · **앞의 칸은 동그라미** (`.list__sale .check__box` border-radius 50%)
+  **체크는 제자리에 고정 · 움직이지 않음** (사장님 지시 2026-12-21 · 예전 2026-12-18 '같이 넘어감'에서 바꿈) — 분류 탭을 바꿀 때 개수 글씨만 제목 · 목록과 같이 넘어감 (plant.js · group.js `slideTo`) · PC 는 탭 묶음이 제목 길이를 따라 미끄러질 때도 체크만 반대로 같은 만큼 움직여 화면에서는 그대로 (PC layout.js `PM_TITLE_FOLLOW`) · 개수 칸 96px 고정 · **앞의 칸은 동그라미** (`.list__sale .check__box` border-radius 50%) · 동그라미는 글씨 높이 가운데 (한글 · 일본어 글자가 줄 가운데보다 조금 위라 PC 1px · 모바일 2px 올림, 영어는 `:root:lang(en)` 따로 · 사장님 지시 2026-12-22)
 
 ## 재입고 알림 (사장님 지시 2026-12-14)
 

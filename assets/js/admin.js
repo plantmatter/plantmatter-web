@@ -191,14 +191,14 @@
     const jobs = ids.map((id) => ({ id, p: products.find((x) => x.id === id), patch: patchOf(pending.get(id)) })).filter((j) => j.p);
     if (!jobs.length) return;
     if (btn) btn.disabled = true;
-    const results = await Promise.all(jobs.map((j) => db.from('shop_products').update(j.patch).eq('id', j.id)));
+    const results = await Promise.all(jobs.map((j) => db.from('shop_products').update(j.patch).eq('id', j.id).select('price,stock,status')));   // DB 가 맞춘 값(재고 0 ⇔ 품절 · web43)을 그대로 받음
     if (btn) btn.disabled = false;
     let ok = 0;
     const bad = [];
     results.forEach((r, k) => {
       const j = jobs[k];
       if (r.error) { bad.push(`${(j.p.name && j.p.name.ko) || j.id}: ${errText(r.error)}`); return; }
-      Object.assign(j.p, j.patch); pending.delete(j.id); ok += 1;
+      Object.assign(j.p, j.patch, (r.data && r.data[0]) || {}); pending.delete(j.id); ok += 1;
     });
     PM.toast(bad.length ? `${ok}개 저장 · ${bad.length}개 저장하지 못했습니다 (${bad[0]}${bad.length > 1 ? ' 외' : ''})` : ok > 1 ? `${ok}개를 저장했습니다` : '저장했습니다');
     renderProducts();
@@ -210,6 +210,22 @@
   window.addEventListener('beforeunload', (e) => { if (pending.size) { e.preventDefault(); e.returnValue = ''; } });   // 저장 안 한 채 나가려 하면 확인
   const numOrNull = (v) => { const d = String(v).replace(/[^\d]/g, ''); return d === '' ? null : Number(d); };
 
+  /* 재고 0 ⇔ 품절 (사장님 지시 2026-12-22 '재고가 0이 되면 자동으로 품절 처리, 품절 처리 시 재고가 바로 0으로') — 칸을 바로 맞춤
+     재고 0 → 상태 '품절' · 상태 '품절' → 재고 0 · 품절인데 재고를 1 이상 → '판매 중' · 재고 0 인 채 '판매 중' → 재고 1 (고칠 수 있게 골라 둠)
+     DB 트리거(supabase/web43)도 같은 규칙이라 주문 · 취소로 재고가 바뀔 때도 같음 · 바뀐 칸은 잠깐 노랗게 */
+  const flash = (el) => { el.classList.remove('adm-auto'); void el.offsetWidth; el.classList.add('adm-auto'); };
+  const syncStock = (stockEl, statusEl, changed) => {
+    const st = statusEl.value;
+    const v = stockEl.value.trim();
+    if (changed === 'status') {
+      if (st === 'soldout' && v !== '0') { stockEl.value = '0'; flash(stockEl); }
+      else if (st === 'available' && v === '0') { stockEl.value = '1'; flash(stockEl); stockEl.select(); }
+    } else if (changed === 'stock') {
+      if (v === '0' && st === 'available') { statusEl.value = 'soldout'; flash(statusEl.closest('.select') || statusEl); }
+      else if (v !== '' && Number(v) > 0 && st === 'soldout') { statusEl.value = 'available'; flash(statusEl.closest('.select') || statusEl); }
+    }
+  };
+
   /* 칸을 바꾸면 그 줄에 '저장' 버튼 */
   listEl.addEventListener('input', (e) => {
     const li = e.target.closest('.adm-row');
@@ -218,9 +234,15 @@
       const d = e.target.value.replace(/[^\d]/g, '');
       if (d !== e.target.value) e.target.value = d;
     }
+    if (e.target.name === 'stock') syncStock(e.target, li.querySelector('[name=status]'), 'stock');
     markDirty(li);
   });
-  listEl.addEventListener('change', (e) => { const li = e.target.closest('.adm-row'); if (li && e.target.matches('[name=price], [name=stock], [name=status]')) markDirty(li); });
+  listEl.addEventListener('change', (e) => {
+    const li = e.target.closest('.adm-row');
+    if (!li || !e.target.matches('[name=price], [name=stock], [name=status]')) return;
+    if (e.target.name === 'status') syncStock(li.querySelector('[name=stock]'), e.target, 'status');
+    markDirty(li);
+  });
   function markDirty(li) {
     const p = products.find((x) => x.id === li.dataset.id);
     if (!p) return;
@@ -582,6 +604,8 @@
   };
   F.id.addEventListener('input', () => { F.id.dataset.touched = '1'; });
   ['price', 'stock'].forEach((k) => F[k].addEventListener('input', () => { const d = F[k].value.replace(/[^\d]/g, ''); if (d !== F[k].value) F[k].value = d; }));
+  F.stock.addEventListener('input', () => syncStock(F.stock, F.status, 'stock'));     // 재고 0 ⇔ 품절 (위 syncStock · 편집 창도 같게)
+  F.status.addEventListener('change', () => syncStock(F.stock, F.status, 'status'));
 
   /* 사진: 세로 3:4 (750×1000) 로 가운데를 기준으로 맞춰 JPEG 로 */
   /* 사진을 OUT_W × OUT_H (3:4) 틀에 맞춰 자름 — MATTER 하위 카테고리 메뉴 사진은 A 판형(720 × 1018 · 사장님 지시 2026-12-14) */
