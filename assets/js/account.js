@@ -695,7 +695,7 @@
       return () => {
         (window.PM_PRODUCTS_READY || Promise.resolve()).then(() => {
           draw();
-          if (!hooked && window.PM_WISH) { hooked = true; window.PM_WISH.onChange(draw); window.PM_WISH.ready().then(draw); }
+          if (!hooked && window.PM_WISH) { hooked = true; window.PM_WISH.start(); window.PM_WISH.onChange(draw); window.PM_WISH.ready().then(draw); }
         });
       };
     })();

@@ -425,10 +425,12 @@
     try { await A.ready; return await A.accessToken(); } catch (e) { return null; }
   };
   /* 관심 상품 (사장님 지시 2026-12-22): 버튼 아래 가운데 한 줄 '♡ 관심 상품에 담기' → 담으면 '♥ 관심 상품에 담았습니다 · 보기'
-     (모바일은 버튼 막대가 화면 아래에 붙어 있어 총 금액 아래에 보임) · 담기/빼기는 shop.js PM_WISH 가 [data-wish] 를 보고 처리 */
+     (모바일은 버튼 막대가 화면 아래에 붙어 있어 총 금액 아래에 보임) · 담기/빼기는 shop.js PM_WISH 가 [data-wish] 를 보고 처리
+     관심 상품은 상품 화면에서만 담음 — 목록 카드에는 ♡ 없음 (사장님 지시 2026-12-22) */
   const wishHtml = () => {
     const W = window.PM_WISH;
     if (!W || !p) return '';
+    W.start();   // 로그인해 둔 기기면 회원 목록을 불러옴 (비회원은 이 기기 목록)
     const on = W.has(p.id);
     return `
         <p class="pd-wish${on ? ' is-on' : ''}" data-wish-box>

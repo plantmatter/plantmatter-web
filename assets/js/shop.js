@@ -229,9 +229,9 @@
   /* 목록 카드 (PLANT 목록 · COLLABORATION 페이지 공통): 사진 · 이름 · 둘째 줄 · 가격 · 동일 개체 배송 · 가방 버튼 */
   const BAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 8.5h15l-1.2 12h-12.6z"/><path d="M8.5 8.5V7a3.5 3.5 0 0 1 7 0v1.5"/></svg>';
   /* ───── 관심 상품 (사장님 지시 2026-12-22 · supabase/web42) ─────
-     목록 카드 가격 줄 오른쪽 끝 ♡ (.card__wish) · 상품 화면 '관심 상품에 담기' (product.js) · 마이페이지 › 관심 상품 (account.js)
+     상품 화면 '관심 상품에 담기' (product.js) · 마이페이지 › 관심 상품 (account.js) — 목록 카드에는 ♡ 없음 (사장님 지시 2026-12-22 '상세에서만 보이게')
      회원 = 표 shop_wishlist (PC · 모바일 어디서나 같은 목록) · 비회원 = 이 기기에만 (localStorage pm-wish) → 로그인하면 계정 목록에 합침 (wishlist_merge)
-     auth.js 가 없는 화면(목록 · 상품)은 로그인해 둔 기기에서만 auth.js 를 늦게 불러 씀 — 비회원은 아무것도 더 받지 않음
+     auth.js 가 없는 화면(상품)은 관심 상품 줄을 그릴 때(start) 로그인해 둔 기기에서만 auth.js 를 늦게 불러 씀 — 비회원 · 목록 화면은 아무것도 더 받지 않음
      ♡ 는 [data-wish="상품 id"] 를 누르면 담기/빼기 · 바뀌면 화면의 모든 [data-wish] 에 is-on (둘레의 [data-wish-box] 에도) */
   const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
   const SHOP_V = (((document.currentScript && document.currentScript.src) || '').split('?v=')[1] || '').split('&')[0];
@@ -291,7 +291,10 @@
       return A.ready.then((u) => sync(u)).catch((e) => console.warn('wishlist', e));
     };
     const load = (src) => new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = rej; document.head.appendChild(el); });
-    const boot = () => {
+    let started = false;
+    const start = () => {   // 관심 상품을 보여 주는 화면(상품 · 마이페이지)이 부름
+      if (started) return;
+      started = true;
       if (window.PM_AUTH) { syncing = attach(window.PM_AUTH); return; }
       if (!sessionUser()) { if (read(CACHE)) write(CACHE, null); return; }   // 비회원
       syncing = (async () => {
@@ -302,9 +305,24 @@
         } catch (e) { console.warn('wishlist', e); }
       })();
     };
+    const boot = () => { if (window.PM_AUTH) start(); };   // auth.js 가 이미 있는 화면(마이페이지 · 결제 등)은 바로 — 더 받는 것 없음
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
     /* 담기 · 빼기 — 화면은 바로 바뀌고, 회원은 서버에 저장 (실패하면 되돌리고 알림) */
-    const toggle = async (id, force) => {
+    /* 누른 그 순간만 움직임 (사장님 지시 2026-12-22 '담기에서 담았습니다로 넘어갈 때 애니메이션') — 처음 그릴 때 · 실패로 되돌릴 때는 없음
+       담을 때 wish-anim-on (♡ 가 살짝 커졌다 돌아오며 초록으로 · 글씨는 아래에서 부드럽게) · 뺄 때 wish-anim-off (글씨만 부드럽게) — style.css */
+    const animate = (id, on) => {
+      document.querySelectorAll('[data-wish]').forEach((el) => {
+        if (el.dataset.wish !== id) return;
+        [el, el.closest('[data-wish-box]')].forEach((x) => {
+          if (!x) return;
+          x.classList.remove('wish-anim-on', 'wish-anim-off');
+          void x.offsetWidth;   // 같은 움직임을 다시 시작
+          x.classList.add(on ? 'wish-anim-on' : 'wish-anim-off');
+        });
+      });
+    };
+    const toggle = async (id, force, opts) => {
+      start();
       if (syncing) await Promise.race([syncing, new Promise((r) => setTimeout(r, 2500))]);
       const on = typeof force === 'boolean' ? force : !has(id);
       if (on === has(id)) return on;
@@ -312,6 +330,7 @@
       items = on ? [{ id, at: new Date().toISOString() }, ...items.filter((x) => x.id !== id)].slice(0, MAX) : items.filter((x) => x.id !== id);
       persist();
       emit();
+      if (opts && opts.anim) animate(id, on);
       if (member && auth) {
         const c = auth.client();
         const r = on
@@ -322,6 +341,7 @@
           items = prev;
           persist();
           emit();
+          document.querySelectorAll('.wish-anim-on, .wish-anim-off').forEach((x) => x.classList.remove('wish-anim-on', 'wish-anim-off'));
           if (window.PM && window.PM.toast) window.PM.toast(window.PM.t('wishFail'));
           return !on;
         }
@@ -333,13 +353,13 @@
       if (!b) return;
       e.preventDefault();
       e.stopPropagation();
-      toggle(b.dataset.wish);
+      toggle(b.dataset.wish, undefined, { anim: true });
     });
     /* 다른 탭에서 바꾸거나, 뒤로 가기로 예전 화면이 돌아왔을 때 */
     window.addEventListener('storage', (e) => { if (e.key === GUEST || e.key === CACHE) { items = member ? clean((read(CACHE) || {}).items) : clean(read(GUEST)); emit(); } });
     window.addEventListener('pageshow', (e) => { if (e.persisted) { items = member ? clean((read(CACHE) || {}).items) : fromDevice(); emit(); } });
     return {
-      has, toggle, paint,
+      has, toggle, paint, start,
       list: () => items.slice(),
       onChange: (fn) => fns.push(fn),
       ready: () => syncing || Promise.resolve(),
@@ -357,26 +377,18 @@
     const name = nameOf(p, lang);
     const sold = p.status === 'soldout';
     const canAdd = window.PM_CART && !sold && p.price != null;   // 가방 버튼 → 장바구니에 담기 (assets/js/cart.js)
-    const href = `/product/?id=${encodeURIComponent(p.id)}`;
-    const wished = wish.has(p.id);
-    /* 가격 줄은 링크 밖 (♡ 버튼을 링크 안에 넣을 수 없어서) — 가격 · 표시 글씨도 누르면 같은 상품으로 */
     return `<li class="card${sold ? ' is-soldout' : ''}" id="p-${esc(p.id)}">
-      <a class="card__link" href="${href}">
+      <a class="card__link" href="/product/?id=${encodeURIComponent(p.id)}">
         <span class="card__img${p.plain ? ' is-plain' : ''}"><img src="${esc(p.image)}" alt="${esc(name)}" width="750" height="1000" loading="lazy"></span>
         <span class="card__body">
           ${sold ? `<span class="card__tag card__tag--sold">${esc(soldLabel(p, t))}</span>` : isNew(p) ? `<span class="card__tag card__tag--new">${esc(t('newTag'))}</span>` : ''}
           <span class="card__name">${nameHtml(name)}</span>
           <span class="card__sci">${sciHtml(p)}</span>
-        </span>
-      </a>
-      <div class="card__foot">
-        <a class="card__sub" href="${href}" tabindex="-1">
           <span class="card__price">${esc(p.price == null ? t('priceAsk') : money(p.price, lang))}</span>
           ${isPre(p) && !sold ? `<span class="card__note card__note--pre">${esc(t('preCard', { date: dateText(p.pre.ship, lang, true) }))}</span>` : ''}
           ${p.exact ? `<span class="card__note">${esc(t('exactShip'))}</span>` : ''}
-        </a>
-        <button class="card__wish${wished ? ' is-on' : ''}" type="button" data-wish="${esc(p.id)}" aria-pressed="${wished}" aria-label="${esc(t('wishAria', { name }))}">${HEART}</button>
-      </div>
+        </span>
+      </a>
       ${canAdd ? `<button class="card__cart" type="button" data-cart-add="${esc(p.id)}" aria-label="${esc(t('addToCartName', { name }))}">${BAG}</button>` : ''}
     </li>`;
   };
