@@ -4,7 +4,7 @@
    ▸ 결제: KG이니시스 INIpay PRO (PC · 모바일 같은 결제창 · checkout 페이지가 INIPayPro_v2.js 를 불러옴)
      - 이 파일에는 비밀값이 없습니다. 상점아이디(MID) · 위변조 Hash Key · INIAPI Key 는 모두 서버(Supabase > Edge Functions > Secrets)에만:
        INICIS_MID · INICIS_HASHKEY · INICIS_API_KEY (supabase/functions/shop-payment/index.ts 맨 위 설명)
-     - 지금은 이니시스 공용 테스트 상점(INIpayTest) → payTest: true 로 화면에 '테스트 결제' 표시
+     - 2026-12-21 부터 실제 상점아이디(Secrets INICIS_MID)로 실제 결제 → payTest: false (테스트 상점으로 돌리면 Secrets 를 지우고 true)
      - 주문 · 결제 승인은 서버(Supabase Edge Function 'shop-payment', payUrl)가 합니다:
        주문 버튼 → 서버가 DB 가격으로 금액 계산 · 주문번호 · 결제창 값 발급 → 이니시스 결제창 → 서버가 재고 확인 후 승인 → 주문 저장
      - 실제 판매: 이니시스 계약 후 위 Secrets 3개를 넣고, 아래 payTest 를 false 로 바꿉니다.
@@ -12,7 +12,7 @@
  */
 (() => {
   const config = {
-    payTest: true,           // 이니시스 테스트 상점(INIpayTest)으로 결제 중이면 true (실제 판매를 시작하면 false)
+    payTest: false,          // 이니시스 테스트 상점(INIpayTest)으로 결제 중이면 true — 2026-12-21 실제 상점(plantmat46) 키를 넣고 false (실제 판매)
     payUrl: 'https://qssrtzvipwvxcfszxomo.supabase.co/functions/v1/shop-payment',   // 주문 · 결제 승인 서버
     shippingFee: 4500,       // 배송비(원). 0 이면 화면에 표시하지 않음 (사장님 지시 2026-12: 4,500원)
     freeShippingOver: 50000, // 상품 합계가 이 금액(원) 이상이면 배송비 무료. 쓰지 않으면 null
