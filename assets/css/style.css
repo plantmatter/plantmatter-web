@@ -416,6 +416,11 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .co-pay__opt input:focus-visible + span { outline: 1px solid var(--text); outline-offset: 3px; }
 .co-pay__note { margin: 12px 0 0; font-size: 12px; line-height: 1.7; color: var(--muted); }
 .co__sticky { position: sticky; top: calc(var(--gnb-h) + 24px); padding-top: 26px; border-top: 1px solid var(--text); }
+/* 주문/결제: 왼쪽(입력)과 오른쪽(주문 상품 · 합계 · 결제 버튼)이 각각 스크롤 (사장님 지시 2026-12-22 '양쪽 스크롤 각각 움직이게')
+   오른쪽은 화면 높이 안에 고정되고, 넘치는 만큼은 오른쪽 안에서만 스크롤 — 결제 버튼이 화면 밖에 묻히지 않음 · 오른쪽을 끝까지 굴려도 왼쪽은 그대로 */
+.co__sticky { max-height: calc(100vh - var(--gnb-h) - 48px); overflow-y: auto; overscroll-behavior: contain; padding-bottom: 24px; scrollbar-width: none; }
+.co__sticky::-webkit-scrollbar { display: none; }
+.co__side { align-self: stretch; }   /* 오른쪽 칸을 왼쪽 길이만큼 늘려야 sticky 가 붙어 있음 (예전엔 내용 길이뿐이라 같이 올라가 버렸음) */
 .co-items { margin: 0; padding: 0 0 20px; list-style: none; border-bottom: 1px solid var(--line); }
 .co-item { display: grid; grid-template-columns: 72px 1fr; gap: 16px; align-items: center; }
 .co-item__img { position: relative; display: block; aspect-ratio: 1 / 1; overflow: hidden; background: #f4f4f2; }   /* 결제 화면 주문 상품 사진은 1:1 (사장님 지시 2026-12) */
