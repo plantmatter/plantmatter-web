@@ -197,7 +197,7 @@
      상품의 origin_map = { shape: 'borneo' } (supabase/web40) · 모양은 assets/maps/<shape>.json (Natural Earth 50m 를 그린 것 · tools 는 CLAUDE.md)
      모양을 처음 볼 때 한 번만 읽고 기억 · 못 읽으면 지도 칸을 뺌 · 세로로 긴 모양(태국 등)은 같은 높이 안에서 좁게 */
   const MAPS = {};
-  const loadMap = (shape) => (MAPS[shape] = MAPS[shape] || fetch(`/assets/maps/${encodeURIComponent(shape)}.json?v=1`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  const loadMap = (shape) => (MAPS[shape] = MAPS[shape] || fetch(`/assets/maps/${encodeURIComponent(shape)}.json?v=2`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
   const SHOW_MAP = window.PM_ORIGIN_MAP !== false;   // 사이트마다 layout.js — PC 는 보임 · 모바일은 지도 없음 (사장님 지시 2026-12-18)
   const mapHtml = () => (SHOW_MAP && p && p.originMap ? '<figure class="pd-map" data-pd-map><span class="pd-map__box" data-pd-map-box></span></figure>' : '');
   const fillMap = (lang) => {
@@ -419,10 +419,27 @@
   const rsState = {};   // 상품 id → { pending, email } (서버에서 확인한 상태)
   let rsOpen = false;
   const rsSite = () => (/^m\./.test(location.hostname) ? 'm' : 'pc');
+  /* 회원(로그인해 둔 기기)이면 로그인 토큰을 함께 보냄 → 신청이 계정에 이어져 마이페이지 › 재입고 알림에 보임
+     상품 화면에는 auth.js 가 없어 shop.js loadAuth 로 늦게 불러옴 (비회원은 아무것도 받지 않음) */
+  const rsAuth = () => (S.loadAuth ? S.loadAuth() : Promise.resolve(window.PM_AUTH || null));
   const rsToken = async () => {
-    const A = window.PM_AUTH;
+    const A = await rsAuth();
     if (!A || !A.available()) return null;
     try { await A.ready; return await A.accessToken(); } catch (e) { return null; }
+  };
+  /* 관심 상품 (사장님 지시 2026-12-22): 버튼 아래 가운데 한 줄 '♡ 관심 상품에 담기' → 담으면 '♥ 관심 상품에 담았습니다 · 보기'
+     (모바일은 버튼 막대가 화면 아래에 붙어 있어 총 금액 아래에 보임) · 담기/빼기는 shop.js PM_WISH 가 [data-wish] 를 보고 처리
+     관심 상품은 상품 화면에서만 담음 — 목록 카드에는 ♡ 없음 (사장님 지시 2026-12-22) */
+  const wishHtml = () => {
+    const W = window.PM_WISH;
+    if (!W || !p) return '';
+    W.start();   // 로그인해 둔 기기면 회원 목록을 불러옴 (비회원은 이 기기 목록)
+    const on = W.has(p.id);
+    return `
+        <p class="pd-wish${on ? ' is-on' : ''}" data-wish-box>
+          <button class="pd-wish__btn${on ? ' is-on' : ''}" type="button" data-wish="${esc(p.id)}" aria-pressed="${on}">${S.HEART}<span class="pd-wish__add">${esc(t('wishAdd'))}</span><span class="pd-wish__done">${esc(t('wishDone'))}</span></button>
+          <a class="pd-wish__view" href="/account/#wish">${esc(t('wishView'))}</a>
+        </p>`;
   };
   const restockHtml = () => `
         <div class="pd-rs" data-rs hidden>
@@ -461,15 +478,32 @@
     box.hidden = !rsOpen;
     box.querySelector('[data-rs-form]').hidden = on;
     box.querySelector('[data-rs-done]').hidden = !on;
-    if (on) box.querySelector('[data-rs-done-text]').textContent = t('rsDone', { email: st.email || '' });
+    if (on) box.querySelector('[data-rs-done-text]').textContent = t(st.member ? 'rsDoneMember' : 'rsDone', { email: st.email || '' });   // 회원 = 마이페이지 › 재입고 알림에도
   };
+  /* 메일의 '재입고 알림 그만 받기' 링크 (…/product/?id=…&rs_off=token · shop-payment mailRestock · 사장님 지시 2026-12-22 반복 알림)
+     → 그 신청을 지우고 주소에서 rs_off 를 뺌 (다시 열어도 또 지우지 않게) */
+  (() => {
+    const q = new URLSearchParams(location.search);
+    const token = q.get('rs_off');
+    const id = q.get('id');
+    if (!token || !id) return;
+    q.delete('rs_off');
+    history.replaceState(history.state, '', `${location.pathname}?${q.toString()}${location.hash}`);
+    if (!/^[a-f0-9]{36}$/.test(token)) return;
+    S.payCall({ action: 'restock_unsub', id, token }).then((r) => {
+      if (!r || !r.ok) { PM.toast(t('rsErr')); return; }
+      rsSave(id, null);
+      rsState[id] = { pending: false };
+      if (p && p.id === id) paintRestock();
+      PM.toast(t('rsOff'));
+    }).catch(() => PM.toast(t('rsErr')));
+  })();
   const setupRestock = () => {
     if (!main.querySelector('[data-rs]') || !p) return;
     const id = p.id;
     paintRestock();
     /* 회원이면 이메일 채우기 */
-    const A = window.PM_AUTH;
-    if (A && A.available()) A.ready.then((u) => {
+    rsAuth().then((A) => (A && A.available() ? A.ready : null)).then((u) => {
       const input = main.querySelector('[data-rs-form] input[name="email"]');
       if (u && u.email && input && !input.value && p && p.id === id) input.value = u.email;
     }).catch(() => {});
@@ -480,7 +514,7 @@
       if (!local && !auth) { rsState[id] = { pending: false }; return; }
       const r = await S.payCall({ action: 'restock_state', id, token: local && local.token }, auth).catch(() => null);
       if (!r || !r.ok) return;
-      rsState[id] = { pending: Boolean(r.data.pending), email: r.data.email || '' };
+      rsState[id] = { pending: Boolean(r.data.pending), email: r.data.email || '', member: Boolean(auth) };
       if (!r.data.pending && local) rsSave(id, null);   // 이미 보냈거나 취소됨
       if (p && p.id === id) paintRestock();
     })();
@@ -531,7 +565,8 @@
     if (!form.agree.checked) { err.textContent = t('rsErrAgree'); return; }
     const btn = form.querySelector('[type="submit"]');
     btn.disabled = true;
-    const r = await S.payCall({ action: 'restock_sub', id, email, agree: true, lang: PM.getLang(), site: rsSite() }, await rsToken()).catch(() => null);
+    const tok = await rsToken();
+    const r = await S.payCall({ action: 'restock_sub', id, email, agree: true, lang: PM.getLang(), site: rsSite() }, tok).catch(() => null);
     btn.disabled = false;
     if (!r || !r.ok) {
       const code = r && r.data && r.data.error;
@@ -539,7 +574,7 @@
       return;
     }
     if (r.data.token) rsSave(id, { token: r.data.token });
-    rsState[id] = { pending: true, email: r.data.email || email };
+    rsState[id] = { pending: true, email: r.data.email || email, member: Boolean(tok) };
     if (p && p.id === id) paintRestock();
   });
 
@@ -587,9 +622,9 @@
         <div class="pd__cta">
           ${window.PM_CART ? `<button class="btn-buy btn-buy--line" type="button" data-cart-add="${esc(p.id)}" data-qty="${qty}">${esc(t('addToCart'))}</button>` : ''}
           <a class="btn-buy" data-buy href="${buyHref()}">${esc(t(S.isPre(p) ? 'preBuy' : 'buyNow'))}</a>
-        </div>` : `
-        <div class="pd__cta"><button class="btn-buy${sold ? ' is-sold' : ''}" type="button" disabled>${esc(sold ? S.soldLabel(p, t) : t('priceAsk'))}</button>${sold ? `<button class="btn-buy btn-buy--line" type="button" data-rs-open aria-expanded="false">${esc(t('rsBtn'))}</button>` : ''}</div>
-        ${sold ? restockHtml() : ''}`}
+        </div>${wishHtml()}` : `
+        <div class="pd__cta">${sold ? `<button class="btn-buy is-sold" type="button" disabled>${esc(S.soldLabel(p, t))}</button>` : `<a class="btn-buy" href="/contact/?product=${encodeURIComponent(p.id)}">${esc(t('askBtn'))}</a>`}${sold ? `<button class="btn-buy btn-buy--line" type="button" data-rs-open aria-expanded="false">${esc(t('rsBtn'))}</button>` : ''}</div>
+        ${sold ? restockHtml() : ''}${wishHtml()}`}
         <div class="acc">
           ${p.sub || col ? `<details class="acc__item">
             <summary>${esc(t('infoTitle'))}${CHEV}</summary>

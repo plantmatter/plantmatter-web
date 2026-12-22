@@ -142,6 +142,12 @@
       if (error) throw error;
     },
 
+    /* 이름 (회원 정보 · supabase/web45 — 본인인증한 계정은 서버가 그대로 둠) */
+    async setRealName(v) {
+      const { error } = await need().rpc('set_my_real_name', { p_real_name: v });
+      if (error) throw error;
+    },
+
     /* 기본 배송지 (배송지 이름 · 받는 분 · 연락처 · 주소) — 회원 아이디 · 휴대폰 번호는 그대로 (supabase/web25) */
     async saveDefaultAddress(a) {
       const { error } = await need().rpc('save_default_address', {
@@ -193,6 +199,8 @@
       if (/name_locked/.test(msg)) return 'errNameLocked';
       if (/id_taken|shop_customers_id_unique/.test(msg)) return 'errIdTaken';
       if (/id_invalid/.test(msg)) return 'errIdFormat';
+      if (/phone_taken|shop_customers_phone_one/.test(msg)) return 'errPhoneTaken';   /* 휴대폰 번호 하나당 한 계정 (supabase/web45) */
+      if (/name_required/.test(msg)) return 'errRealName';
       if (/address_limit/.test(msg)) return 'addrLimit';
       if (code === '42P01' || code === 'PGRST202' || code === 'PGRST205' || /shop_customers|shop_addresses|save_shop_customer|schema cache/i.test(msg)) return 'errSetup';
       if (code === 'network' || /failed to fetch|network|load failed/i.test(msg)) return 'errNetwork';

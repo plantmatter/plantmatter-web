@@ -35,6 +35,9 @@ const take = (name, o = {}) => {
   return ps;
 };
 const SEA = ['Myanmar', 'Thailand', 'Laos', 'Cambodia', 'Vietnam', 'Malaysia', 'Singapore', 'Brunei', 'Indonesia', 'Philippines', 'Timor-Leste'];
+/* 동남아시아(뉴기니섬 빼고) — 인도네시아의 뉴기니섬 쪽(동경 131° 동쪽 · 파푸아)을 뺌. 넣으면 섬이 파푸아뉴기니 국경에서 세로로 잘려 보였음
+   (사장님 지시 2026-12-21 '트리코카르파 지도 잘린다' · GBIF 기록도 이 식물들은 뉴기니섬에 없음) · 뉴기니섬이 필요한 곳은 se-asia-pacific(섬 전체) */
+const SEA_W = () => SEA.flatMap((n) => (n === 'Indonesia' ? take(n, { lon: [90, 131] }) : take(n)));
 const SHAPES = {
   borneo: () => landPolys.filter((p) => { const [x, y] = centroid(p[0]); return x > 108 && x < 120 && y > -5 && y < 8; }).sort((a, b) => area(b[0]) - area(a[0])).slice(0, 1),
   'malay-peninsula': () => take('Malaysia', { lon: [99, 105] }),
@@ -43,10 +46,10 @@ const SHAPES = {
   ecuador: () => take('Ecuador', { lon: [-82, -74] }),
   madagascar: () => take('Madagascar'),
   'gabon-eq-guinea': () => [...take('Gabon'), ...take('Eq. Guinea')],
-  'se-asia': () => SEA.flatMap((n) => take(n)),
-  'se-asia-taiwan': () => [...SEA, 'Taiwan'].flatMap((n) => take(n)),
+  'se-asia': () => SEA_W(),
+  'se-asia-taiwan': () => [...SEA_W(), ...take('Taiwan')],
   'se-asia-pacific': () => [...SEA, 'Papua New Guinea', 'Solomon Is.', 'Vanuatu'].flatMap((n) => take(n)),
-  's-se-asia': () => [...['India', 'Sri Lanka', 'Bangladesh', 'Bhutan', 'Nepal'], ...SEA].flatMap((n) => take(n)).concat(take('China', { maxLat: 26.5, lon: [97, 123] })),
+  's-se-asia': () => [...['India', 'Sri Lanka', 'Bangladesh', 'Bhutan', 'Nepal'].flatMap((n) => take(n)), ...SEA_W()].concat(take('China', { maxLat: 26.5, lon: [97, 123] })),
   'latin-america': () => [
     ...take('Mexico', { maxLat: 21.5 }),
     ...['Guatemala', 'Belize', 'Honduras', 'El Salvador', 'Nicaragua', 'Costa Rica', 'Panama', 'Colombia', 'Venezuela', 'Guyana', 'Suriname', 'Peru', 'Brazil', 'Bolivia', 'Paraguay', 'Argentina', 'Uruguay'].flatMap((n) => take(n)),

@@ -63,11 +63,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://qssrtzvipwvxcfszxomo.supabase.co" crossorigin>   <!-- 제품 목록(Supabase)을 빨리 읽도록 미리 연결 -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;0,700;0,800;1,300;1,700&family=Noto+Sans+KR:wght@300;700&family=Noto+Sans+JP:wght@300;700&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261218ttl1">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261223esc1">
 </head>
 <body class="page-sub page-acct">
   <!-- 상단 바 · PLANT 메뉴 (공통: assets/js/layout.js) -->
-  <script src="/assets/js/layout.js?v=20261218ttl1"></script>
+  <script src="/assets/js/layout.js?v=20261223esc1"></script>
   <script>PM_LAYOUT.top()</script>
 
   <!-- ───────── 로그인 · 마이페이지 (assets/js/account.js · auth.js) ───────── -->
@@ -77,9 +77,14 @@
     <section class="auth" data-view="login" hidden>
       <h1 class="auth__title" data-i18n="login">로그인</h1>
       <form class="auth__form" data-login novalidate>
-        <div class="field">
+        <!-- 로그인 정보 저장 (시안 C · 사장님 지시 2026-12-22): 저장해 둔 계정이 있으면 이메일 칸 대신 가린 이메일 한 줄 (account.js applySaved) -->
+        <div class="auth__saved" data-saved hidden>
+          <span class="auth__saved-label" data-i18n="savedAccount">저장된 계정</span>
+          <div class="auth__saved-row"><span class="auth__saved-id" data-saved-id></span><button class="auth__saved-other" type="button" data-saved-other data-i18n="otherAccount">다른 계정으로 로그인</button></div>
+        </div>
+        <div class="field" data-email-field>
           <label for="l-email" data-i18n="fEmail">이메일</label>
-          <input id="l-email" name="email" type="email" data-rule="email" autocomplete="email" maxlength="100" required>
+          <input id="l-email" name="email" type="email" data-rule="email" autocomplete="username" maxlength="100" required>
           <p class="field__err" aria-live="polite"></p>
         </div>
         <div class="field">
@@ -87,10 +92,13 @@
           <input id="l-pw" name="password" type="password" autocomplete="current-password" maxlength="72" required>
           <p class="field__err" aria-live="polite"></p>
         </div>
+        <div class="auth__keep">
+          <label class="check"><input type="checkbox" name="remember" data-remember><span class="check__box" aria-hidden="true"></span><span data-i18n="saveLogin">이 기기에 로그인 정보 저장</span></label>
+          <a class="auth__find" href="/account/reset/" data-i18n="forgotPw">비밀번호 찾기</a>
+        </div>
         <p class="auth__err" data-err role="alert" hidden></p>
         <button class="btn-buy" type="submit" data-i18n="login">로그인</button>
       </form>
-      <p class="auth__links"><a href="/account/reset/" data-i18n="forgotPw">비밀번호 찾기</a></p>
       <div class="auth__join">
         <p data-i18n="noAccount">아직 회원이 아니신가요?</p>
         <a class="btn-line" href="/account/signup/" data-i18n="signup">회원가입</a>
@@ -122,6 +130,8 @@
         <div class="my-nav__group">
           <p class="my-nav__h" data-i18n="myShopInfo">쇼핑정보</p>
           <a class="my-nav__a" href="#orders" data-my-go="orders" data-i18n="myNavOrders">주문 및 배송</a>
+          <a class="my-nav__a" href="#wish" data-my-go="wish" data-i18n="wishTitle">관심 상품</a>
+          <a class="my-nav__a" href="#restock" data-my-go="restock"><span data-i18n="rsMyTitle">재입고 알림</span><span class="my-nav__dot" data-rs-dot data-i18n-attr="aria-label: rsMyNew" role="img" aria-label="새 재입고 알림" hidden></span></a>
           <a class="my-nav__a" href="#points" data-my-go="points" data-i18n="ptsTitle">적립금</a>
         </div>
         <div class="my-nav__group">
@@ -158,6 +168,31 @@
           <div class="ords__list" data-ord-list hidden></div>
           <div class="ords__empty" data-ord-empty hidden>
             <p data-i18n="ordersEmpty">구매 내역이 없습니다</p>
+            <a class="btn-buy" href="/plant/" data-i18n="goShopping">쇼핑하러 가기</a>
+          </div>
+        </section>
+
+        <!-- 관심 상품 (사장님 지시 2026-12-22) — 상품 화면 '관심 상품에 담기'로 담은 목록 (최근 담은 것 먼저)
+             줄을 누르면 상품 화면 · 오른쪽 ♡ 를 누르면 빠짐 — assets/js/account.js renderWish · shop.js PM_WISH · 표 shop_wishlist (supabase/web42) -->
+        <section class="wsh my-panel is-wide" data-my-panel="wish" aria-labelledby="wsh-title" hidden>
+          <h2 class="my__ptitle" id="wsh-title" data-i18n="wishTitle">관심 상품</h2>
+          <ul class="wsh__list" data-wish-list></ul>
+          <div class="ords__empty wsh__empty" data-wish-empty hidden>
+            <p data-i18n="wishEmpty">관심 상품이 없습니다.</p>
+            <p class="wsh__note" data-i18n="wishEmptyNote">상품 화면에서 '관심 상품에 담기'를 누르면 여기에 모아 둡니다.</p>
+            <a class="btn-buy" href="/plant/" data-i18n="goShopping">쇼핑하러 가기</a>
+          </div>
+        </section>
+
+        <!-- 재입고 알림 (사장님 지시 2026-12-22 '재입고 알림 받기를 누르면 마이페이지에서도 알람') — 회원으로 신청한 재입고 알림
+             다시 입고됨(초록 · 처음 보면 NEW) 먼저 · 기다리는 중([신청 취소]) · 안 본 입고 알림 = 메뉴 옆 빨간 점 — assets/js/account.js loadRestock · 표 restock_alerts (supabase/web36 · 본인 것만 RLS) -->
+        <section class="wsh rsm my-panel is-wide" data-my-panel="restock" aria-labelledby="rsm-title" hidden>
+          <h2 class="my__ptitle" id="rsm-title" data-i18n="rsMyTitle">재입고 알림</h2>
+          <p class="ords__msg" data-rsm-msg hidden></p>
+          <ul class="wsh__list" data-rsm-list></ul>
+          <div class="ords__empty wsh__empty" data-rsm-empty hidden>
+            <p data-i18n="rsMyEmpty">재입고 알림 신청 내역이 없습니다.</p>
+            <p class="wsh__note" data-i18n="rsMyEmptyNote">품절 상품 화면에서 '재입고 알림 신청'을 누르면 여기에서도 알려 드립니다.</p>
             <a class="btn-buy" href="/plant/" data-i18n="goShopping">쇼핑하러 가기</a>
           </div>
         </section>
@@ -227,6 +262,11 @@
             <label for="m-email" data-i18n="fEmail">이메일</label>
             <input id="m-email" name="email" type="email" readonly>
           </div>
+        <div class="field">
+          <label for="m-rname" data-i18n="fRealName">이름</label>
+          <input id="m-rname" name="real_name" data-rule="realname" autocomplete="name" maxlength="40">
+          <p class="field__err" aria-live="polite"></p>
+        </div>
         <div class="field">
           <label for="m-name" data-i18n="fUserId">아이디</label>
           <input id="m-name" name="name" data-rule="userid" autocomplete="username" maxlength="20" placeholder="2~20자, 한글·영문·숫자 . _ -" data-i18n-attr="placeholder: idHint" required>
@@ -341,17 +381,17 @@
   <!-- 하단 · 검색 · 언어 창 (공통: assets/js/layout.js) -->
   <script>PM_LAYOUT.bottom()</script>
 
-  <script src="/assets/js/i18n.js?v=20261218ttl1" defer></script>
-  <script src="/assets/js/main.js?v=20261218ttl1" defer></script>
-  <script src="/assets/js/products.js?v=20261218ttl1" defer></script>
-  <script src="/assets/js/shop.js?v=20261218ttl1" defer></script>
-  <script src="/assets/js/cart.js?v=20261218ttl1" defer></script>
-  <script src="/assets/js/form.js?v=20261218ttl1" defer></script>
-  <script src="/assets/js/postcode.js?v=20261218ttl1" defer></script>
+  <script src="/assets/js/i18n.js?v=20261223esc1" defer></script>
+  <script src="/assets/js/main.js?v=20261223esc1" defer></script>
+  <script src="/assets/js/products.js?v=20261223esc1" defer></script>
+  <script src="/assets/js/shop.js?v=20261223esc1" defer></script>
+  <script src="/assets/js/cart.js?v=20261223esc1" defer></script>
+  <script src="/assets/js/form.js?v=20261223esc1" defer></script>
+  <script src="/assets/js/postcode.js?v=20261223esc1" defer></script>
   <script src="/assets/vendor/supabase-2.118.0.js" defer></script>
-  <script src="/assets/js/auth.js?v=20261218ttl1" defer></script>
-  <script src="/assets/js/account.js?v=20261218ttl1" defer></script>
-  <script src="/assets/js/admin-users.js?v=20261218ttl1" defer></script>
-  <script src="/assets/js/admin-orders.js?v=20261218ttl1" defer></script>
+  <script src="/assets/js/auth.js?v=20261223esc1" defer></script>
+  <script src="/assets/js/account.js?v=20261223esc1" defer></script>
+  <script src="/assets/js/admin-users.js?v=20261223esc1" defer></script>
+  <script src="/assets/js/admin-orders.js?v=20261223esc1" defer></script>
 </body>
 </html>

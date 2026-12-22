@@ -43,6 +43,18 @@
     return n && /^\/(?!\/)/.test(n) ? n : null;   // 이 사이트 안의 주소만
   };
   const val = (form, name) => (form.elements[name] ? form.elements[name].value.trim() : '');
+  /* 로그인 정보 저장 (시안 C · 사장님 지시 2026-12-22): 이 기기에는 이메일만 기억 (localStorage pm-login-id)
+     비밀번호는 사이트가 저장하지 않고 브라우저 비밀번호 저장(Chrome · Safari 키체인)에 맡김 — 로그인 뒤 storeCredential 이 저장을 요청 */
+  const SAVED_KEY = 'pm-login-id';
+  const savedId = () => { try { return localStorage.getItem(SAVED_KEY) || ''; } catch (e) { return ''; } };
+  const setSavedId = (v) => { try { if (v) localStorage.setItem(SAVED_KEY, v); else localStorage.removeItem(SAVED_KEY); } catch (e) { /* 저장소를 못 쓰면 저장 없이 */ } };
+  const maskId = (v) => { const [l, d] = String(v || '').split('@'); return d ? `${l.slice(0, Math.min(4, Math.ceil(l.length / 2)))}***@${d}` : String(v || ''); };
+  const storeCredential = (id, password) => {
+    try {
+      if (!window.PasswordCredential || !navigator.credentials || !navigator.credentials.store) return Promise.resolve();
+      return Promise.race([navigator.credentials.store(new window.PasswordCredential({ id, password })).catch(() => {}), new Promise((r) => setTimeout(r, 800))]);
+    } catch (e) { return Promise.resolve(); }
+  };
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   /* '코드 다시 받기': 너무 자주 보내지 않도록 60초 동안 잠금 */
   const resendButton = (btn, send) => btn.addEventListener('click', async () => {
@@ -164,6 +176,7 @@
     const myEl = root.querySelector('[data-view="my"]');
     const panels = [...myEl.querySelectorAll('[data-my-panel]')];
     const WIDE = window.PM_GALLERY === 'stack';   // PC 사이트 (layout.js)
+    const panelHooks = {};   // 칸이 보일 때 할 일 (재입고 알림 = 본 것으로 표시)
     const goPanel = (name) => {
       const cur = panels.some((x) => x.dataset.myPanel === name) ? name : WIDE ? 'orders' : '';
       myEl.classList.toggle('is-menu', !cur);
@@ -173,6 +186,7 @@
         a.classList.toggle('is-active', on);
         if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
       });
+      if (panelHooks[cur]) panelHooks[cur]();
       return cur;
     };
     /* 칸을 바꿀 때 부드럽게 — 제품 상세에서 옆 식물로 넘어갈 때와 같은 느낌 (사장님 지시 2026-12):
@@ -248,30 +262,30 @@
         addBtn.hidden = true;
         return;
       }
-      /* 배송지 카드 (탬버린즈 주소록처럼): 받는 분 + 표시, 연락처, 우편번호, 주소, 상세 주소, 오른쪽 아래 수정 · 삭제
+      /* 주소록 = 시안 A '정돈형' + 초록 '● 기본 배송지' (사장님 지시 2026-12-22 · 시안 C 카드형에서 바꿈): 상자 없이 줄로 나눔
+         제목 = 배송지 이름(없으면 기본 배송지 · 추가 배송지 N) → '받는 분 · 연락처' 한 줄 / '우편번호 주소, 상세 주소' 한 줄 · 오른쪽 위 수정 · 삭제
          기본 배송지도 배송지 이름 · 받는 분 · 연락처를 따로 가짐 (supabase/web25 · 연락처를 비워 두면 회원 휴대폰 번호) */
       const c = customer;
-      const lines = (x) => `<p>${esc(x.zip)}</p><p>${esc(x.addr)}</p>${x.addr2 ? `<p>${esc(x.addr2)}</p>` : ''}`;
       const tel = (v) => { const x = String(v || '').replace(/\D/g, ''); return x.length === 11 ? `${x.slice(0, 3)}-${x.slice(3, 7)}-${x.slice(7)}` : x.length === 10 ? `${x.slice(0, 3)}-${x.slice(3, 6)}-${x.slice(6)}` : x; };
-      const defPhone = c && (c.ship_phone || c.phone);
+      const body = (name, phone, x) => {
+        const who = [name, tel(phone)].filter(Boolean).join(' · ');
+        return `<div class="addr-item__text">${who ? `<p>${esc(who)}</p>` : ''}<p>${x.zip ? `<span class="addr-item__zip">${esc(x.zip)}</span>` : ''}${esc([x.addr, x.addr2].filter(Boolean).join(', '))}</p></div>`;
+      };
+      /* 제목 줄 = 배송지 이름 · '● 기본 배송지' · 오른쪽 끝 수정 · 삭제 — 한 줄의 같은 기준선에 (브라우저마다 줄 높이가 달라도 글자 아래끝이 맞음) */
+      const head = (title, isDef, act) => `<div class="addr-item__head"><b class="addr-item__name">${esc(title)}</b>${isDef && title !== t('addrDefault') ? `<span class="addr-item__def">${esc(t('addrDefault'))}</span>` : ''}<span class="addr-item__act">${act}</span></div>`;
+      const btn = (attr, key) => `<button class="link-btn" type="button" ${attr}>${esc(t(key))}</button>`;
       const def = c && c.addr
-        ? `<li class="addr-item addr-item--default" data-id="default">
-          <p class="addr-item__head">${c.ship_name ? `<b class="addr-item__name">${esc(c.ship_name)}</b>` : ''}<span class="addr-item__tag">${esc(t('addrDefault'))}</span>${c.ship_label ? `<span class="addr-item__tag is-soft">${esc(c.ship_label)}</span>` : ''}</p>
-          <div class="addr-item__text">${defPhone ? `<p>${esc(tel(defPhone))}</p>` : ''}${lines(c)}</div>
-          <div class="addr-item__act"><button class="link-btn" type="button" data-addr-edit>${esc(t('addrEdit'))}</button></div>
+        ? `<li class="addr-item is-default" data-id="default">
+          ${head(c.ship_label || t('addrDefault'), true, btn('data-addr-edit', 'addrEdit'))}
+          ${body(c.ship_name, c.ship_phone || c.phone, c)}
         </li>`
-        : `<li class="addr-item addr-item--default" data-id="default">
-          <p class="addr-item__head"><span class="addr-item__tag">${esc(t('addrDefault'))}</span></p>
+        : `<li class="addr-item is-default is-empty" data-id="default">
+          ${head(t('addrDefault'), true, btn('data-addr-edit', 'addrRegister'))}
           <div class="addr-item__text"><p>${esc(t('addrDefaultEmpty'))}</p></div>
-          <div class="addr-item__act"><button class="link-btn" type="button" data-addr-edit>${esc(t('addrRegister'))}</button></div>
         </li>`;
       listEl.innerHTML = def + addresses.map((a, i) => `<li class="addr-item" data-id="${esc(a.id)}">
-          <p class="addr-item__head"><b class="addr-item__name">${esc(a.name)}</b><span class="addr-item__tag is-soft">${esc(a.label || t('addrNoLabel', { n: i + 1 }))}</span></p>
-          <div class="addr-item__text"><p>${esc(tel(a.phone))}</p>${lines(a)}</div>
-          <div class="addr-item__act">
-            <button class="link-btn" type="button" data-addr-edit>${esc(t('addrEdit'))}</button>
-            <button class="link-btn" type="button" data-addr-del>${esc(t('addrDelete'))}</button>
-          </div>
+          ${head(a.label || t('addrNoLabel', { n: i + 1 }), false, btn('data-addr-edit', 'addrEdit') + btn('data-addr-del', 'addrDelete'))}
+          ${body(a.name, a.phone, a)}
         </li>`).join('');
       addBtn.hidden = addresses.length >= ADDR_MAX || editing !== null;
     };
@@ -648,6 +662,136 @@
       };
     })();
 
+    /* ---------- 관심 상품 (사장님 지시 2026-12-22 · supabase/web42): 담은 순서(최근 먼저) 한 줄 목록
+       사진 · 이름 · 가격(품절이면 빨간 SOLD OUT) · 오른쪽 ♡ 를 누르면 빠짐 (shop.js PM_WISH 가 담기/빼기 · 바뀌면 다시 그림) ---------- */
+    const renderWish = (() => {
+      const box = myEl.querySelector('[data-my-panel="wish"]');
+      if (!box) return () => {};
+      const listEl = box.querySelector('[data-wish-list]');
+      const emptyEl = box.querySelector('[data-wish-empty]');
+      const draw = () => {
+        const W = window.PM_WISH;
+        const S = window.PM_SHOP;
+        if (!W || !S) return;
+        const lang = PM.getLang();
+        const rows = W.list().map((x) => S.find(x.id)).filter(Boolean);   // 지운 상품은 빼고
+        emptyEl.hidden = rows.length > 0;
+        listEl.hidden = !rows.length;
+        listEl.innerHTML = rows.map((p) => {
+          const name = S.nameOf(p, lang);
+          const sold = p.status === 'soldout' || Boolean(p.pre && p.pre.closed);
+          const href = `/product/?id=${encodeURIComponent(p.id)}`;
+          return `<li class="wsh__row">
+            <a class="wsh__link" href="${href}">
+              <span class="wsh__img"><img src="${esc(p.image)}" alt="" width="750" height="1000" loading="lazy"></span>
+              <span class="wsh__text">
+                <span class="wsh__name">${S.nameHtml(name)}</span>
+                <span class="wsh__price${sold ? ' is-sold' : ''}">${esc(sold ? S.soldLabel(p, t) : p.price == null ? t('priceAsk') : S.money(p.price, lang))}</span>
+              </span>
+            </a>
+            <button class="wsh__heart is-on" type="button" data-wish="${esc(p.id)}" aria-pressed="true" aria-label="${esc(t('wishRemove'))}">${S.HEART}</button>
+          </li>`;
+        }).join('');
+      };
+      let hooked = false;
+      return () => {
+        (window.PM_PRODUCTS_READY || Promise.resolve()).then(() => {
+          draw();
+          if (!hooked && window.PM_WISH) { hooked = true; window.PM_WISH.start(); window.PM_WISH.onChange(draw); window.PM_WISH.ready().then(draw); }
+        });
+      };
+    })();
+
+    /* ---------- 재입고 알림 (사장님 지시 2026-12-22 '재입고 알림 받기를 누르면 마이페이지에서도 알람') ----------
+       회원으로 신청한 재입고 알림 (표 restock_alerts · 본인 것만 RLS · supabase/web36) — 입고되면 메일과 함께 여기에도
+       다시 입고됨(초록 · 알림 보낸 날 · 처음 보면 NEW) 먼저 → 기다리는 중(신청한 날 · 다시 기다리는 반복 신청은 '지난 알림' 날) · [신청 취소] (반복 신청은 보낸 뒤에도)
+       반복 신청(web44 repeat)은 다시 품절되면 자동으로 기다리는 상태로 → 다음 입고 때 또 알림 · 예전 '한 번' 신청은 보낸 날부터 30일 뒤 지워짐
+       아직 안 본 입고 알림이 있으면 왼쪽 메뉴 '재입고 알림' 옆에 빨간 점 — 그 칸을 열면 본 것으로 (이 기기 localStorage pm-rs-seen) */
+    const loadRestock = (() => {
+      const box = myEl.querySelector('[data-my-panel="restock"]');
+      if (!box) return () => {};
+      const listEl = box.querySelector('[data-rsm-list]');
+      const emptyEl = box.querySelector('[data-rsm-empty]');
+      const msgEl = box.querySelector('[data-rsm-msg]');
+      const dots = [...myEl.querySelectorAll('[data-rs-dot]')];
+      const SEEN = 'pm-rs-seen';
+      let rows = [];
+      let uid = '';
+      const seenAt = () => { try { const v = JSON.parse(localStorage.getItem(SEEN) || 'null'); return v && v.u === uid ? v.at : ''; } catch (e) { return ''; } };
+      const latest = () => rows.reduce((m, r) => (r.notified_at && r.notified_at > m ? r.notified_at : m), '');
+      const paintDot = () => { const newer = latest() > seenAt(); dots.forEach((d) => { d.hidden = !newer; }); };
+      const day = (iso) => { const d = new Date(iso); return PM.getLang() === 'en' ? d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'Asia/Seoul' }) : d.toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }).replace(/-/g, '.'); };
+      let seenBefore = '';
+      const draw = () => {
+        const S = window.PM_SHOP;
+        if (!S) return;
+        const lang = PM.getLang();
+        const list = rows.map((r) => ({ r, p: S.find(r.product_id) })).filter((x) => x.p)
+          .sort((a, b) => (Boolean(b.r.notified_at) - Boolean(a.r.notified_at)) || String(b.r.notified_at || b.r.created_at).localeCompare(String(a.r.notified_at || a.r.created_at)));
+        emptyEl.hidden = list.length > 0;
+        listEl.hidden = !list.length;
+        listEl.innerHTML = list.map(({ r, p }) => {
+          const name = S.nameOf(p, lang);
+          const sold = p.status === 'soldout' || Boolean(p.pre && p.pre.closed);
+          const arrived = Boolean(r.notified_at);
+          const fresh = arrived && r.notified_at > seenBefore;
+          return `<li class="wsh__row rsm__row${arrived ? ' is-arrived' : ''}">
+            <a class="wsh__link" href="/product/?id=${encodeURIComponent(p.id)}">
+              <span class="wsh__img"><img src="${esc(p.image)}" alt="" width="750" height="1000" loading="lazy"></span>
+              <span class="wsh__text">
+                <span class="rsm__state">${fresh ? `<b class="rsm__new">${esc(t('newTag'))}</b>` : ''}${esc(t(arrived ? 'rsMyArrived' : 'rsMyWaiting'))} · ${esc(arrived ? day(r.notified_at) : r.last_notified_at ? `${t('rsMyLast')} ${day(r.last_notified_at)}` : `${t('rsMyAsked')} ${day(r.created_at)}`)}</span>
+                <span class="wsh__name">${S.nameHtml(name)}</span>
+                <span class="wsh__price${sold ? ' is-sold' : ''}">${esc(sold ? S.soldLabel(p, t) : p.price == null ? t('priceAsk') : S.money(p.price, lang))}</span>
+              </span>
+            </a>
+            ${arrived && !r.repeat ? '' : `<button class="rsm__cancel" type="button" data-rsm-cancel="${esc(p.id)}">${esc(t('rsCancel'))}</button>`}
+          </li>`;
+        }).join('');
+      };
+      const badge = (n) => { if (window.PM_SHOP && window.PM_SHOP.rsBadge) window.PM_SHOP.rsBadge.set(n); };   // 상단 빨간 숫자 (shop.js rsBadge)
+      const markSeen = () => {   // 칸을 열면 본 것으로 — 이번에 보는 동안은 NEW 그대로
+        const at = latest();
+        if (!at || at <= seenAt()) return;
+        try { localStorage.setItem(SEEN, JSON.stringify({ u: uid, at })); } catch (e) { /* 이 화면에서만 */ }
+        paintDot();
+        badge(0);
+      };
+      panelHooks.restock = () => { seenBefore = seenAt(); draw(); markSeen(); };
+      listEl.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-rsm-cancel]');
+        if (!b || b.disabled) return;
+        b.disabled = true;
+        const id = b.dataset.rsmCancel;
+        const r = await window.PM_SHOP.payCall({ action: 'restock_unsub', id }, await A.accessToken()).catch(() => null);
+        if (!r || !r.ok) { b.disabled = false; PM.toast(t('rsErr')); return; }
+        rows = rows.filter((x) => x.product_id !== id);   // 반복 신청은 보낸 뒤에도 남아 있으니 그 상품 줄을 모두
+        draw();
+        PM.toast(t('rsCanceled'));
+      });
+      return async () => {
+        const c = A.client();
+        const u = A.user();
+        if (!c || !u) return;
+        uid = u.id;
+        try {
+          const { data, error } = await c.from('restock_alerts').select('product_id,created_at,notified_at,last_notified_at,repeat').eq('user_id', u.id).order('created_at', { ascending: false }).limit(100);
+          if (error) throw error;
+          await (window.PM_PRODUCTS_READY || Promise.resolve());
+          rows = data || [];
+          msgEl.hidden = true;
+          seenBefore = seenAt();
+          draw();
+          paintDot();
+          badge(rows.filter((r) => r.notified_at && r.notified_at > seenBefore).length);
+          if (!box.hidden) markSeen();   // 이미 이 칸을 보고 있으면 (주소 끝 #restock 으로 열었을 때)
+        } catch (err) {
+          console.error(err);
+          msgEl.textContent = t('rsMyLoadFail');
+          msgEl.hidden = false;
+        }
+      };
+    })();
+
     /* ---------- 적립금 (supabase/web26): 배송 완료된 주문의 상품 금액(배송비 제외) × 1% — 사장님 지시 2026-12
        화면은 탬버린즈 적립금 화면 참고 (사장님 지시 2026-12-18): 적립금 현황(현재 · 사용한 · 적립 예정) · 이용 내역(전체 · 적립 · 사용) · 사용기준
        현재 = my_points · 사용한 = 결제에 쓴 적립금 − 취소로 돌려받은 것 · 적립 예정 = 입금 대기 · 결제 완료 · 배송 중인 실제 주문
@@ -735,6 +879,8 @@
       showPanel(location.hash.slice(1), false);   // 처음 열 때는 효과 없이
       loadOrders();
       loadPoints();
+      renderWish();
+      loadRestock();
       const F = infoForm.elements;
       F.email.value = u.email || '';
       showErr(infoForm, null);
@@ -744,10 +890,11 @@
       if (!customer) openPanel('info', false, false);   // 웹을 처음 쓰는 회원: 정보·동의 입력이 필요하니 회원 정보 칸을 먼저
       const verified = Boolean(customer && customer.identity_verified_at);
       F.phone.readOnly = verified;   // 본인인증한 번호는 고정 (서버에서도 고정)
+      F.real_name.readOnly = verified;   // 본인인증한 이름도 고정 (set_my_real_name)
       root.querySelector('[data-phone-hint]').textContent = verified ? t('phoneVerified') : '';
       nameInput.dataset.keep = (customer && customer.name) || '';
       if (customer) {
-        ['name', 'phone'].forEach((k) => { F[k].value = customer[k] || ''; });
+        ['name', 'real_name', 'phone'].forEach((k) => { F[k].value = customer[k] || ''; });
         F.marketing.checked = Boolean(customer.marketing_consent);
       } else if (!F.name.value) {
         const m = u.user_metadata || {};   // 앱에서 정한 이름이 있으면 미리 채움
@@ -759,9 +906,31 @@
       closeAddrForm();
       loadBook();
     };
-    const openLogin = () => { show('login'); showErr(loginForm, null); };
+    const savedBox = loginForm.querySelector('[data-saved]');
+    const emailField = loginForm.querySelector('[data-email-field]');
+    const remember = loginForm.querySelector('[data-remember]');
+    /* 저장해 둔 계정이 있으면 이메일 칸을 숨기고 (값은 넣어 둠 — 브라우저가 비밀번호를 이 계정 것으로 채움) 가린 이메일 한 줄 */
+    const applySaved = () => {
+      const id = savedId();
+      savedBox.hidden = !id;
+      emailField.hidden = Boolean(id);
+      if (id) { loginForm.elements.email.value = id; savedBox.querySelector('[data-saved-id]').textContent = maskId(id); }
+      remember.checked = Boolean(id);
+    };
+    /* [다른 계정으로 로그인]: 빈 이메일 칸으로 (저장해 둔 계정은 새로 로그인할 때 체크에 따라 바뀜) */
+    savedBox.querySelector('[data-saved-other]').addEventListener('click', () => {
+      savedBox.hidden = true;
+      emailField.hidden = false;
+      loginForm.elements.email.value = '';
+      loginForm.elements.password.value = '';
+      remember.checked = false;
+      showErr(loginForm, null);
+      loginForm.elements.email.focus();
+    });
+    const openLogin = () => { show('login'); showErr(loginForm, null); applySaved(); };
     const goNext = () => { const n = nextUrl(); if (n) { location.href = n; return true; } return false; };
     A.onChange((u) => (u ? openMy() : openLogin()));
+    A.onChange(() => { if (window.PM_SHOP && window.PM_SHOP.rsBadge) window.PM_SHOP.rsBadge.refresh(true); });   // 로그인 · 로그아웃하면 상단 숫자도 다시
     const verify = setupVerify(async () => { goNext(); });
 
     A.ready.then((u) => {
@@ -774,9 +943,13 @@
       showErr(loginForm, null);
       if (!loginCheck.validate()) return;
       const email = val(loginForm, 'email');
+      const password = loginForm.elements.password.value;
+      const keep = remember.checked;
       busy(loginForm, true);
       try {
-        await A.signIn(email, loginForm.elements.password.value);
+        await A.signIn(email, password);
+        setSavedId(keep ? email : '');   // 체크를 끄고 로그인하면 저장해 둔 계정을 지움
+        if (keep) await storeCredential(email, password);   // Chrome: '비밀번호 저장' 창 (Safari 는 스스로 물음)
         loginForm.reset();
         PM.toast(t('loggedIn'));
         goNext();
@@ -805,6 +978,7 @@
       const u = A.user();
       const rows = [
         [t('fEmail'), maskEmail(u && u.email)],
+        [t('fRealName'), (customer && customer.real_name) || ''],
         [t('fUserId'), (customer && customer.name) || ''],
         [t('fPhone'), maskPhone(customer && customer.phone)],
         [t('infoMarketing'), t(customer && customer.marketing_consent ? 'infoMkOn' : 'infoMkOff')],
@@ -821,7 +995,7 @@
     infoForm.querySelector('[data-info-edit]').addEventListener('click', () => { setInfoMode(true); const f = infoForm.elements.name; if (f && !f.readOnly) f.focus(); });
     infoForm.querySelector('[data-info-cancel]').addEventListener('click', () => {
       const F = infoForm.elements;
-      if (customer) { F.name.value = customer.name || ''; F.phone.value = customer.phone || ''; F.marketing.checked = Boolean(customer.marketing_consent); }
+      if (customer) { F.name.value = customer.name || ''; F.real_name.value = customer.real_name || ''; F.phone.value = customer.phone || ''; F.marketing.checked = Boolean(customer.marketing_consent); }
       infoCheck.clear();
       showErr(infoForm, null);
       updateNameHint();
@@ -875,6 +1049,8 @@
         } catch (x) { console.error(x); }
         if (!ok) { go.disabled = false; err.textContent = t('wdFail'); return; }
         wdx.close();
+        const myEmail = String((A.user() && A.user().email) || '').toLowerCase();
+        if (myEmail && savedId().toLowerCase() === myEmail) setSavedId('');   // 탈퇴한 계정은 저장해 둔 로그인 정보도 지움
         try { await A.signOut(); } catch (x) { /* 계정이 이미 없음 — 이 기기 로그인만 정리 */ }
         resetMy();
         PM.toast(t('wdDone'));
@@ -920,6 +1096,8 @@
           marketing: infoForm.elements.marketing.checked,
           ...(firstBox.hidden ? {} : firstAgree.values()),
         });
+        const rn = val(infoForm, 'real_name');
+        if (rn && !infoForm.elements.real_name.readOnly && rn !== ((customer && customer.real_name) || '')) await A.setRealName(rn);
         customer = await A.getCustomer();
         firstBox.hidden = Boolean(customer);
         updateNameHint();
@@ -933,6 +1111,9 @@
         if (idKey === 'errIdTaken' || idKey === 'errIdFormat') {
           infoCheck.setErr(nameInput, idKey);
           nameInput.focus();
+        } else if (idKey === 'errPhoneTaken') {
+          infoCheck.setErr(infoForm.elements.phone, idKey);
+          infoForm.elements.phone.focus();
         } else if (locked) {
           showText(infoForm, t('nameLocked', { date: fmtDate(new Date(locked[1])) }));
           try { customer = await A.getCustomer(); } catch (e2) { /* 그대로 */ }
@@ -999,14 +1180,18 @@
       }
       try {
         const r = await A.signUp(email, form.elements.password.value, {
-          name: val(form, 'name'), phone: val(form, 'phone'),
+          name: val(form, 'name'), real_name: val(form, 'real_name'), phone: val(form, 'phone'),
           zip: val(form, 'zip'), addr: val(form, 'addr'), addr2: val(form, 'addr2'),
           marketing: Boolean(v.marketing), terms: Boolean(v.terms), privacy: Boolean(v.privacy), age14: Boolean(v.age14),
         });
         if (r.confirm) verify.open(email);
         else { PM.toast(t('welcome')); done(); }
       } catch (err) {
-        showErr(form, err);
+        /* 휴대폰 번호 하나당 한 계정 (supabase/web45): 가입 트리거가 막으면 Supabase 는 'phone_taken' (예전 방식이면 'Database error saving new user' — auth.users 트리거는 그것 하나) */
+        if (A.errorKey(err) === 'errPhoneTaken' || /database error saving new user/i.test(String((err && err.message) || ''))) {
+          check.setErr(form.elements.phone, 'errPhoneTaken');
+          form.elements.phone.focus();
+        } else showErr(form, err);
       } finally {
         busy(form, false);
       }

@@ -42,9 +42,11 @@
   if (window.PM_TITLE_FOLLOW) window.PM_TITLE_FOLLOW(titleEl.closest('.list__head'), document.querySelector('.list__bar'));   // 제목 길이에 맞춰 탭이 따라 움직임 (layout.js)
 
   /* COLLABORATION 의 ALL: 협업 카드 (PLANT 목록의 식물 카드와 같은 모양) */
+  /* 메뉴 사진을 아직 안 올린 협업은 그 협업의 첫 상품 사진으로 (빈 회색 칸 대신 · 사장님 지시 2026-12-18 · 관리자에서 사진을 올리면 그 사진) */
+  const cardImg = (c) => c.img || ((window.PM_PRODUCTS || []).find((p) => p && p[G.field] === c.id && p.image) || {}).image || '';
   const card = (c) => `<li class="card">
       <a class="card__link" href="${urlFor(c.id)}">
-        <span class="card__img">${c.img ? `<img src="${esc(c.img)}" alt="${esc(c.name)}" width="750" height="1000" loading="lazy">` : ''}</span>
+        <span class="card__img">${cardImg(c) ? `<img src="${esc(cardImg(c))}" alt="${esc(c.name)}" width="750" height="1000" loading="lazy">` : ''}</span>
         <span class="card__body"><span class="card__name">${esc(c.name)}</span></span>
       </a>
     </li>`;
@@ -104,8 +106,8 @@
     running.forEach((a) => a.cancel());
     running = [];
     if (!dir || reduceMotion.matches || !gridEl.animate) { update(); return; }
-    /* 개수와 '판매 중인 상품만 보기' 체크는 한 줄(.list__tools)로 같이 움직임 — 체크만 혼자 서 있지 않게 (사장님 지시 2026-12-18) */
-    const targets = [window.PM_FIXED_TITLE ? null : headEl, countEl.closest('.list__tools') || countEl, gridEl, emptyEl, noneEl].filter(Boolean);   // 제목이 그대로면 제목은 움직이지 않음
+    /* '판매 중인 상품만 보기' 체크는 제자리에 그대로 (사장님 지시 2026-12-21 '위치 고정, 움직이지 않게') — 개수 글씨만 제목 · 목록과 같이 넘어감 */
+    const targets = [window.PM_FIXED_TITLE ? null : headEl, countEl, gridEl, emptyEl, noneEl].filter(Boolean);   // 제목이 그대로면 제목은 움직이지 않음
     const dist = Math.round(Math.min(72, window.innerWidth * 0.08));
     const outs = targets.map((el) => el.animate(
       [{ transform: 'none', opacity: 1 }, { transform: `translateX(${-dir * dist}px)`, opacity: 0 }],

@@ -64,7 +64,7 @@ window.PM_TITLE_FOLLOW = function (headEl, barEl) {
   if (!headEl || !barEl || !window.ResizeObserver || !barEl.animate) return;
   var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   var spot = function () { return { x: barEl.offsetLeft, y: barEl.offsetTop }; };   // 움직이는 중인 모양(transform)과 상관없는 실제 자리
-  var last = null, anim = null;
+  var last = null, anim = null, still = null;
   new ResizeObserver(function () {
     var now = spot();
     if (last && (now.x !== last.x || now.y !== last.y) && !reduce.matches) {
@@ -77,6 +77,11 @@ window.PM_TITLE_FOLLOW = function (headEl, barEl) {
       anim = barEl.animate([{ transform: 'translate(' + dx + 'px, ' + dy + 'px)' }, { transform: 'none' }],
         { duration: 560, easing: 'cubic-bezier(.22, 1, .36, 1)' });
       anim.onfinish = function () { anim = null; };
+      /* '판매 중인 상품만 보기' 체크(.list__tools 의 .list__sale)는 제자리에 — 탭 묶음과 반대로 같은 만큼 움직여 화면에서는 그대로 (사장님 지시 2026-12-21 '위치 고정, 움직이지 않게') */
+      var fixed = barEl.querySelector('.list__sale');
+      if (still) still.cancel();
+      still = fixed ? fixed.animate([{ transform: 'translate(' + (-dx) + 'px, ' + (-dy) + 'px)' }, { transform: 'none' }],
+        { duration: 560, easing: 'cubic-bezier(.22, 1, .36, 1)' }) : null;
     }
     last = now;
   }).observe(headEl);
@@ -128,7 +133,7 @@ window.PM_TITLE_FOLLOW = function (headEl, barEl) {
   /* COLLABORATION 하위 항목 — 순서 · 이름 · 메뉴 썸네일(세로 3:4, 없으면 '') · PLANT 분류와 같은 방식
      항목을 더하면 상단 COLLAB 탭 메뉴와 /collaboration/ 페이지 탭에 함께 생깁니다 */
   var COLLABS = [
-    { id: 'gecko-in-the-library', name: 'GECKO IN THE LIBRARY', img: '' },
+    { id: 'gecko-in-the-library', name: 'GECKO IN THE LIBRARY', img: '/assets/img/menu/gecko-in-the-library.jpg?v=2' },
     { id: 'thichi-yuiitsumuni',   name: 'THICHI YUIITSUMUNI',   img: '/assets/img/products/thichi-bucotsu-bowl-long-4.jpg?v=6' }
   ];
   window.PM_COLLABS = COLLABS;
@@ -198,17 +203,29 @@ window.PM_TITLE_FOLLOW = function (headEl, barEl) {
 
   /* marquee: 이름이 칸보다 길면 두 줄로 내려가지 않고 한 줄로 옆으로 흐름 (COLLAB · MATTER 메뉴 — 아래 setupMarquee)
      두 메뉴는 칸(사진)을 조금 넓혀(style.css 192px) 지금 이름은 모두 한 줄에 들어감 (사장님 지시 2026-12-14) */
-  var megaList = function (items, base, marquee) {
-    return items.map(function (c) {
+  /* 메뉴 사진이 없는 분류(사장님 지시 2026-12-18 · 대안 A): 그 분류의 첫 상품 사진으로 채우고, 사진도 상품도 없는 분류는 메뉴에서 숨김
+     관리자 › 하위 카테고리에서 사진을 올리면 그 사진 · 상품은 products.js 가 읽은 뒤 다시 그림 (아래 PM_PRODUCTS_READY) */
+  var MENU_FIELD = { plant: 'category', product: 'line', collab: 'collab' };
+  var productsKnown = false;
+  var firstOf = function (kind, id) {
+    var f = MENU_FIELD[kind], list = window.PM_PRODUCTS || [];
+    if (!f) return null;
+    for (var i = 0; i < list.length; i++) { if (list[i] && list[i][f] === id) return list[i]; }
+    return null;
+  };
+  var megaList = function (items, base, marquee, kind) {
+    return items.filter(function (c) { return c.img || !productsKnown || !MENU_FIELD[kind] || firstOf(kind, c.id); }).map(function (c) {
+      var p = c.img ? null : firstOf(kind, c.id);
+      var src = c.img || (p && p.image) || '';
       return '        <li><a class="mega__item" href="' + base + '?c=' + escC(c.id) + '"><span class="mega__img">' +
-        (c.img ? '<img src="' + escC(c.img) + '" alt="" width="720" height="960" loading="lazy">' : '') +
+        (src ? '<img src="' + escC(src) + '" alt="" width="720" height="960" loading="lazy">' : '') +
         '</span><span class="mega__name' + (marquee ? ' is-marquee"><span class="mega__track"><span class="mega__txt">' + escC(c.name) + '</span></span>' : '">' + escC(c.name)) + '</span></a></li>';
     }).join('\n');
   };
-  var megaItems = megaList(CATEGORIES, '/plant/');
-  var collabItems = megaList(COLLABS, '/collaboration/', true);
-  var matterItems = megaList(MATTERS, '/matter/', true);
-  var productItems = megaList(PRODUCT_LINES, '/products/');
+  var megaItems = megaList(CATEGORIES, '/plant/', false, 'plant');
+  var collabItems = megaList(COLLABS, '/collaboration/', true, 'collab');
+  var matterItems = megaList(MATTERS, '/matter/', true, 'matter');
+  var productItems = megaList(PRODUCT_LINES, '/products/', false, 'product');
 
   /* 로고(PLANT MATTER 워드마크) — 아이콘처럼 SVG 로 넣어 글자색(currentColor)을 따름: 어두운 첫 화면에서 흰색
      (예전 PNG + filter 방식은 삼성 인터넷 다크 모드 등에서 흰색으로 안 바뀌는 일이 있었음 · 사장님 지시 2026-12 · 원본 assets/img/wordmark.png 를 따라 그림 · 2026-12-17 새 로고로 바꿈 — 너비는 그대로) */
@@ -231,8 +248,9 @@ window.PM_TITLE_FOLLOW = function (headEl, barEl) {
       <button class="icon-btn" type="button" data-search-open aria-label="검색" data-i18n-attr="aria-label: search" aria-controls="search" aria-expanded="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
       </button>
-      <a class="icon-btn" href="/account/" aria-label="내 정보" data-i18n-attr="aria-label: account">
+      <a class="icon-btn icon-acct" href="/account/" aria-label="내 정보" data-i18n-attr="aria-label: account">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 3-7 8-7s8 2 8 7"/></svg>
+        <span class="alert-badge" data-rs-badge hidden></span>   <!-- 안 본 재입고 알림 수 (빨강 · shop.js rsBadge · 사장님 지시 2026-12-22) -->
       </a>
       <button class="icon-btn icon-cart${cartCls}" type="button" data-cart-open aria-label="장바구니" data-i18n-attr="aria-label: cart" aria-controls="cart-drawer" aria-expanded="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path class="bag__body" d="M4.5 8.5h15l-1.2 12h-12.6z"/><path d="M8.5 8.5V7a3.5 3.5 0 0 1 7 0v1.5"/></svg>
@@ -291,6 +309,7 @@ ${collabItems}
     ceo: '이성범',
     bizNo: '740-10-03079',   // 사업자등록번호 — '사업자정보확인'(공정거래위원회) 링크도 이 번호로
     mailOrderNo: '제2026-용인수지-3916호',
+    escrowMid: 'plantmat46',   // 구매안전서비스(KG이니시스 에스크로) 상점아이디 — 하단 마크 · '가입 사실 확인' 링크 (비우면 안 보임 · 사장님 2026-12-23 인증마크 발급)
     addr: '경기도 용인시 수지구 용구대로2771번길 66, 상가동 지하1층 B04호 (죽전동, 용인수지벽산타운2단지)',
     phone: '010-8746-3917',  // 고객센터 전화 (하단 '대표번호')
     hours: '평일 10:00 - 18:00',   // 고객센터 운영 시간 (대표번호 옆에 괄호로)
@@ -321,6 +340,23 @@ ${collabItems}
   var OUT = ' target="_blank" rel="noopener"';
   var bizDigits = BIZ.bizNo.replace(/\D/g, '');
   var bizBit = function (key, label, value, html, wrap) { return value ? '<span class="foot__bi' + (wrap ? ' is-wrap' : '') + '">' + (key ? '<span data-i18n="' + key + '">' + label + '</span>: ' : '') + (html || escH(value)) + '</span>' : ''; };
+  /* 구매안전서비스 표시 (전자상거래법 · 현금 결제를 받으므로 · 사장님 2026-12-23) — 이니시스가 준 인증마크(에스크로 60x60 gray)와 가입 사실 확인 창
+     모바일은 사업자 정보를 접어 두어도 이 줄은 늘 보임 · PC 는 이니시스 코드처럼 작은 창(565×683)으로, 모바일은 새 탭으로 엶 */
+  var ESCROW_URL = BIZ.escrowMid ? 'https://mark.inicis.com/mark/escrow_popup_v3.php?mid=' + encodeURIComponent(BIZ.escrowMid) : '';
+  var ESCROW = ESCROW_URL ? '<div class="foot__escrow">'
+    + '<a class="foot__escrow-mark" href="' + ESCROW_URL + '"' + OUT + ' data-escrow-check aria-label="구매안전서비스 가입 사실 확인" data-i18n-attr="aria-label: footEscrowAria">'
+    + '<img src="https://image.inicis.com/mkt/certmark/escrow/escrow_60x60_gray.png" alt="" width="30" height="30" loading="lazy" onerror="this.parentNode.hidden=true"></a>'
+    + '<p><span class="foot__escrow-t" data-i18n="footEscrow">구매안전서비스</span> <span data-i18n="footEscrowText">현금(계좌이체 · 무통장입금)으로 결제하실 때 플랜트매터가 가입한 KG이니시스의 구매안전서비스(에스크로)를 이용하실 수 있습니다.</span>'
+    + ' <a class="foot__check" href="' + ESCROW_URL + '"' + OUT + ' data-escrow-check data-i18n="footEscrowCheck">가입 사실 확인</a></p></div>' : '';
+  if (ESCROW_URL && !window.PM_ESCROW_LINK) {
+    window.PM_ESCROW_LINK = true;
+    document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[data-escrow-check]') : null;
+      if (!a || !window.matchMedia('(hover: hover) and (min-width: 900px)').matches) return;   // 모바일 · 태블릿은 새 탭 그대로
+      var w = window.open(a.href, 'mark', 'scrollbars=no,resizable=no,width=565,height=683');
+      if (w) e.preventDefault();
+    });
+  }
   var FOOT_INFO = '<div class="foot__cols">'
     + footCol('footColCs', '고객서비스', [
       footLink('footOrders', '주문 조회', ordersHref(), ' data-orders-link'),   // 로그인 → 마이페이지 › 주문 내역 · 아니면 비회원 주문 조회 /order/ (사장님 지시 2026-12-10)
@@ -351,7 +387,7 @@ ${collabItems}
       bizBit('footMailOrder', '통신판매업신고', BIZ.mailOrderNo)
     ].filter(Boolean).join('<span class="foot__sep" aria-hidden="true"> | </span>')
     + (bizDigits.length === 10 ? ' <a class="foot__check" href="https://www.ftc.go.kr/bizCommPop.do?wrkr_no=' + bizDigits + '"' + OUT + ' data-i18n="footBizCheck">사업자정보확인</a>' : '')
-    + '</p></div>';
+    + '</p>' + ESCROW + '</div>';
 
   var BOTTOM = `  <!-- ───────── 하단 ───────── -->
   <footer class="foot">
@@ -468,10 +504,14 @@ ${collabItems}
   redrawCats = function () {
     [['plant', CATEGORIES, '/plant/'], ['product', PRODUCT_LINES, '/products/'], ['collab', COLLABS, '/collaboration/', true], ['matter', MATTERS, '/matter/', true]].forEach(function (m) {
       var ul = document.querySelector('#menu-' + m[0] + ' .mega__list');
-      if (ul) ul.innerHTML = megaList(m[1], m[2], m[3]);
+      if (ul) ul.innerHTML = megaList(m[1], m[2], m[3], m[0]);
     });
     setupMarquee();
   };
+  /* 상품을 다 읽으면 메뉴를 한 번 더 그림 — 사진 없는 분류에 첫 상품 사진 · 빈 분류 숨김 (products.js 는 defer 라 DOMContentLoaded 때 PM_PRODUCTS_READY 가 있음) */
+  document.addEventListener('DOMContentLoaded', function () {
+    if (window.PM_PRODUCTS_READY) window.PM_PRODUCTS_READY.then(function () { productsKnown = true; redrawCats(); });
+  });
 
   function insertHere(html) { document.currentScript.insertAdjacentHTML('afterend', html); }
   window.PM_LAYOUT = {

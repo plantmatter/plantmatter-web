@@ -4,7 +4,7 @@
    ▸ 결제: KG이니시스 INIpay PRO (PC · 모바일 같은 결제창 · checkout 페이지가 INIPayPro_v2.js 를 불러옴)
      - 이 파일에는 비밀값이 없습니다. 상점아이디(MID) · 위변조 Hash Key · INIAPI Key 는 모두 서버(Supabase > Edge Functions > Secrets)에만:
        INICIS_MID · INICIS_HASHKEY · INICIS_API_KEY (supabase/functions/shop-payment/index.ts 맨 위 설명)
-     - 지금은 이니시스 공용 테스트 상점(INIpayTest) → payTest: true 로 화면에 '테스트 결제' 표시
+     - 2026-12-21 부터 실제 상점아이디(Secrets INICIS_MID)로 실제 결제 → payTest: false (테스트 상점으로 돌리면 Secrets 를 지우고 true)
      - 주문 · 결제 승인은 서버(Supabase Edge Function 'shop-payment', payUrl)가 합니다:
        주문 버튼 → 서버가 DB 가격으로 금액 계산 · 주문번호 · 결제창 값 발급 → 이니시스 결제창 → 서버가 재고 확인 후 승인 → 주문 저장
      - 실제 판매: 이니시스 계약 후 위 Secrets 3개를 넣고, 아래 payTest 를 false 로 바꿉니다.
@@ -12,7 +12,7 @@
  */
 (() => {
   const config = {
-    payTest: true,           // 이니시스 테스트 상점(INIpayTest)으로 결제 중이면 true (실제 판매를 시작하면 false)
+    payTest: false,          // 이니시스 테스트 상점(INIpayTest)으로 결제 중이면 true — 2026-12-21 실제 상점(plantmat46) 키를 넣고 false (실제 판매)
     payUrl: 'https://qssrtzvipwvxcfszxomo.supabase.co/functions/v1/shop-payment',   // 주문 · 결제 승인 서버
     shippingFee: 4500,       // 배송비(원). 0 이면 화면에 표시하지 않음 (사장님 지시 2026-12: 4,500원)
     freeShippingOver: 50000, // 상품 합계가 이 금액(원) 이상이면 배송비 무료. 쓰지 않으면 null
@@ -228,6 +228,203 @@
   };
   /* 목록 카드 (PLANT 목록 · COLLABORATION 페이지 공통): 사진 · 이름 · 둘째 줄 · 가격 · 동일 개체 배송 · 가방 버튼 */
   const BAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 8.5h15l-1.2 12h-12.6z"/><path d="M8.5 8.5V7a3.5 3.5 0 0 1 7 0v1.5"/></svg>';
+  /* ───── 관심 상품 (사장님 지시 2026-12-22 · supabase/web42) ─────
+     상품 화면 '관심 상품에 담기' (product.js) · 마이페이지 › 관심 상품 (account.js) — 목록 카드에는 ♡ 없음 (사장님 지시 2026-12-22 '상세에서만 보이게')
+     회원 = 표 shop_wishlist (PC · 모바일 어디서나 같은 목록) · 비회원 = 이 기기에만 (localStorage pm-wish) → 로그인하면 계정 목록에 합침 (wishlist_merge)
+     auth.js 가 없는 화면(상품)은 관심 상품 줄을 그릴 때(start) 로그인해 둔 기기에서만 auth.js 를 늦게 불러 씀 — 비회원 · 목록 화면은 아무것도 더 받지 않음
+     ♡ 는 [data-wish="상품 id"] 를 누르면 담기/빼기 · 바뀌면 화면의 모든 [data-wish] 에 is-on (둘레의 [data-wish-box] 에도) */
+  const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
+  const SHOP_V = (((document.currentScript && document.currentScript.src) || '').split('?v=')[1] || '').split('&')[0];
+  /* 로그인 기능(auth.js)을 늦게 불러오기 — auth.js 가 없는 화면(상품 등)에서 로그인해 둔 기기만 (비회원은 아무것도 받지 않음)
+     관심 상품(아래 PM_WISH) · 상품 화면 재입고 알림(product.js — 회원으로 신청해야 마이페이지 › 재입고 알림에 보임)이 같이 씀 */
+  let authP = null;
+  const loadScript = (src) => new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = rej; document.head.appendChild(el); });
+  const hasSession = () => { try { const v = JSON.parse(localStorage.getItem('pm-web-auth') || 'null'); return Boolean(v && v.user && v.user.id); } catch (e) { return false; } };
+  const loadAuth = () => {
+    if (window.PM_AUTH) return Promise.resolve(window.PM_AUTH);
+    if (authP) return authP;
+    if (!hasSession()) return Promise.resolve(null);
+    authP = (async () => {
+      try {
+        if (!(window.supabase && window.supabase.createClient)) await loadScript('/assets/vendor/supabase-2.118.0.js');
+        if (!window.PM_AUTH) await loadScript(`/assets/js/auth.js${SHOP_V ? `?v=${SHOP_V}` : ''}`);
+      } catch (e) { console.warn('auth load', e); }
+      return window.PM_AUTH || null;
+    })();
+    return authP;
+  };
+  const wish = (() => {
+    const GUEST = 'pm-wish';      // 비회원: [{ id, at }] (최근 담은 것 먼저)
+    const CACHE = 'pm-wish-m';    // 회원 목록을 이 기기에 기억 → 다음 화면을 열 때 ♡ 가 바로 보임 (서버 목록이 오면 바뀜)
+    const MAX = 200;
+    const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+    const write = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 저장 못 하면 이 화면에서만 */ } };
+    const clean = (a) => (Array.isArray(a) ? a.filter((x) => x && typeof x.id === 'string' && x.id).slice(0, MAX) : []);
+    const sessionUser = () => { const v = read('pm-web-auth'); return (v && v.user && v.user.id) || null; };   // auth.js storageKey
+    let member = null;   // 서버 목록을 받아 온 회원 id
+    let auth = null;
+    let syncing = null;
+    const fromDevice = () => {
+      const su = sessionUser();
+      const c = read(CACHE);
+      return su && c && c.u === su ? clean(c.items) : clean(read(GUEST));
+    };
+    let items = fromDevice();
+    const fns = [];
+    const has = (id) => items.some((x) => x.id === id);
+    const paint = (root) => {
+      (root || document).querySelectorAll('[data-wish]').forEach((el) => {
+        const on = has(el.dataset.wish);
+        el.classList.toggle('is-on', on);
+        el.setAttribute('aria-pressed', on ? 'true' : 'false');
+        const box = el.closest('[data-wish-box]');
+        if (box) box.classList.toggle('is-on', on);
+      });
+    };
+    const emit = () => { paint(); fns.forEach((fn) => { try { fn(items.slice()); } catch (e) { console.error(e); } }); };
+    const persist = () => { if (member) write(CACHE, { u: member, items }); else write(GUEST, items.length ? items : null); };
+    const sync = async (u) => {
+      if (!u) {   // 로그아웃: 회원 목록은 이 기기에서 지우고 비회원 목록으로
+        if (member || read(CACHE)) { member = null; write(CACHE, null); items = clean(read(GUEST)); emit(); }
+        return;
+      }
+      const c = auth.client();
+      const guest = clean(read(GUEST));
+      if (guest.length) {   // 비회원 때 담아 둔 것 → 계정 목록에 합침 (없는 상품은 서버가 뺌)
+        const r = await c.rpc('wishlist_merge', { p_ids: guest.map((x) => x.id) });
+        if (!r.error) write(GUEST, null);
+      }
+      const { data, error } = await c.from('shop_wishlist').select('product_id, created_at').order('created_at', { ascending: false }).limit(MAX);
+      if (error) { console.warn('wishlist', error); return; }
+      member = u.id;
+      items = (data || []).map((r) => ({ id: r.product_id, at: r.created_at }));
+      persist();
+      emit();
+    };
+    const attach = (A) => {
+      if (!A || !A.available()) return Promise.resolve();
+      if (auth === A) return syncing || Promise.resolve();
+      auth = A;
+      A.onChange((u) => { syncing = sync(u).catch((e) => console.warn('wishlist', e)); });
+      return A.ready.then((u) => sync(u)).catch((e) => console.warn('wishlist', e));
+    };
+    let started = false;
+    const start = () => {   // 관심 상품을 보여 주는 화면(상품 · 마이페이지)이 부름
+      if (started) return;
+      started = true;
+      if (window.PM_AUTH) { syncing = attach(window.PM_AUTH); return; }
+      if (!sessionUser()) { if (read(CACHE)) write(CACHE, null); return; }   // 비회원
+      syncing = loadAuth().then((A) => attach(A)).catch((e) => console.warn('wishlist', e));
+    };
+    const boot = () => { if (window.PM_AUTH) start(); };   // auth.js 가 이미 있는 화면(마이페이지 · 결제 등)은 바로 — 더 받는 것 없음
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+    /* 담기 · 빼기 — 화면은 바로 바뀌고, 회원은 서버에 저장 (실패하면 되돌리고 알림) */
+    /* 누른 그 순간만 움직임 (사장님 지시 2026-12-22 '담기에서 담았습니다로 넘어갈 때 애니메이션') — 처음 그릴 때 · 실패로 되돌릴 때는 없음
+       담을 때 wish-anim-on (♡ 가 살짝 커졌다 돌아오며 초록으로 · 글씨는 아래에서 부드럽게) · 뺄 때 wish-anim-off (글씨만 부드럽게) — style.css */
+    const animate = (id, on) => {
+      document.querySelectorAll('[data-wish]').forEach((el) => {
+        if (el.dataset.wish !== id) return;
+        [el, el.closest('[data-wish-box]')].forEach((x) => {
+          if (!x) return;
+          x.classList.remove('wish-anim-on', 'wish-anim-off');
+          void x.offsetWidth;   // 같은 움직임을 다시 시작
+          x.classList.add(on ? 'wish-anim-on' : 'wish-anim-off');
+        });
+      });
+    };
+    const toggle = async (id, force, opts) => {
+      start();
+      if (syncing) await Promise.race([syncing, new Promise((r) => setTimeout(r, 2500))]);
+      const on = typeof force === 'boolean' ? force : !has(id);
+      if (on === has(id)) return on;
+      const prev = items;
+      items = on ? [{ id, at: new Date().toISOString() }, ...items.filter((x) => x.id !== id)].slice(0, MAX) : items.filter((x) => x.id !== id);
+      persist();
+      emit();
+      if (opts && opts.anim) animate(id, on);
+      if (member && auth) {
+        const c = auth.client();
+        const r = on
+          ? await c.from('shop_wishlist').insert({ user_id: member, product_id: id })
+          : await c.from('shop_wishlist').delete().eq('user_id', member).eq('product_id', id);
+        if (r.error && r.error.code !== '23505') {   // 23505 = 이미 담겨 있음
+          console.warn('wishlist', r.error);
+          items = prev;
+          persist();
+          emit();
+          document.querySelectorAll('.wish-anim-on, .wish-anim-off').forEach((x) => x.classList.remove('wish-anim-on', 'wish-anim-off'));
+          if (window.PM && window.PM.toast) window.PM.toast(window.PM.t('wishFail'));
+          return !on;
+        }
+      }
+      return on;
+    };
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-wish]');
+      if (!b) return;
+      e.preventDefault();
+      e.stopPropagation();
+      toggle(b.dataset.wish, undefined, { anim: true });
+    });
+    /* 다른 탭에서 바꾸거나, 뒤로 가기로 예전 화면이 돌아왔을 때 */
+    window.addEventListener('storage', (e) => { if (e.key === GUEST || e.key === CACHE) { items = member ? clean((read(CACHE) || {}).items) : clean(read(GUEST)); emit(); } });
+    window.addEventListener('pageshow', (e) => { if (e.persisted) { items = member ? clean((read(CACHE) || {}).items) : fromDevice(); emit(); } });
+    return {
+      has, toggle, paint, start,
+      list: () => items.slice(),
+      onChange: (fn) => fns.push(fn),
+      ready: () => syncing || Promise.resolve(),
+      isMember: () => Boolean(member),
+    };
+  })();
+  window.PM_WISH = wish;
+
+  /* ───── 재입고 알림 숫자 (사장님 지시 2026-12-22 '입고되면 사람 아이콘 위에 빨간 숫자 알람') ─────
+     회원의 재입고 알림 중 아직 안 본 입고 알림 수 — PC = 상단 사람 아이콘 위 · 모바일 = ☰ 위와 메뉴 안 '마이페이지' 옆 ([data-rs-badge] · layout.js)
+     마이페이지 › 재입고 알림을 열면 0 (account.js · 본 때 = localStorage pm-rs-seen) · 9 넘으면 9+
+     supabase 를 불러오지 않고 이 기기의 로그인 토큰으로 표 restock_alerts 를 바로 한 번 읽음 (본인 것만 RLS · 3분 동안은 기억한 숫자 pm-rs-badge) · 토큰이 지났으면 기억한 숫자 */
+  const rsBadge = (() => {
+    const KEY = 'pm-rs-badge';
+    const SEEN = 'pm-rs-seen';
+    const REST = 'https://qssrtzvipwvxcfszxomo.supabase.co/rest/v1/restock_alerts';
+    const PUB = 'sb_publishable_qJhjHRcc95Ew7bYRs3Qt4A_N0nQw9hu';   // 공개 키 (auth.js · products.js 와 같음)
+    const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+    const write = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 이 화면에서만 */ } };
+    const session = () => { const v = read('pm-web-auth'); return v && v.user && v.user.id ? v : null; };
+    const paint = (n) => {
+      document.querySelectorAll('[data-rs-badge]').forEach((el) => {
+        el.textContent = n > 9 ? '9+' : String(n || '');
+        el.hidden = !n;
+      });
+    };
+    const set = (n) => { const s = session(); if (!s) { write(KEY, null); paint(0); return; } write(KEY, { u: s.user.id, n, t: Date.now() }); paint(n); };
+    let busy = null;
+    const refresh = (force) => {
+      const s = session();
+      if (!s) { if (read(KEY)) write(KEY, null); paint(0); return Promise.resolve(); }
+      const u = s.user.id;
+      const c = read(KEY);
+      if (c && c.u === u) paint(c.n);
+      if (!force && c && c.u === u && Date.now() - c.t < 180e3) return Promise.resolve();
+      if (!s.access_token || !(Number(s.expires_at) * 1000 > Date.now() + 30e3)) return Promise.resolve();   // 토큰이 지났음 — 마이페이지 등에서 새로 받으면 그때
+      if (busy) return busy;
+      const seen = read(SEEN);
+      const since = seen && seen.u === u && seen.at ? `&notified_at=gt.${encodeURIComponent(seen.at)}` : '';
+      busy = fetch(`${REST}?select=notified_at&user_id=eq.${encodeURIComponent(u)}&notified_at=not.is.null${since}&limit=50`, { headers: { apikey: PUB, Authorization: `Bearer ${s.access_token}` } })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((rows) => { if (Array.isArray(rows)) set(rows.length); })
+        .catch(() => {})
+        .finally(() => { busy = null; });
+      return busy;
+    };
+    const boot = () => refresh(false);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+    window.addEventListener('pageshow', (e) => { if (e.persisted) refresh(false); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(false); });
+    window.addEventListener('storage', (e) => { if (e.key === KEY || e.key === 'pm-web-auth') { const c = read(KEY); const s = session(); paint(s && c && c.u === s.user.id ? c.n : 0); } });
+    return { refresh, set };
+  })();
+
   /* NEW: 새로 올린 식물은 올린 때부터 3일(72시간) 동안 이름 위에 작은 초록 'NEW' (사장님 지시 2026-12-14 · 품절이면 SOLD OUT 만)
      SOLD OUT 도 사진 위가 아니라 같은 자리(이름 위 작은 글씨)에 — products.js 가 created_at 을 p.created 로 넘김 */
   const NEW_HOURS = 72;
@@ -268,5 +465,5 @@
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
   window.PM_SHOP = { config, esc, nameHtml, won, fx, money, moneySum, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest,
-    isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, withRegion, regionName, codeHtml, textOf, cardHtml, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
+    isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, withRegion, regionName, codeHtml, textOf, cardHtml, HEART, wish, loadAuth, rsBadge, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
 })();

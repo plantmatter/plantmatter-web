@@ -29,34 +29,41 @@
   let withTest = false;
   let stats = null;
   let orders = null;       // 불러온 주문 (최근 500건)
-  let filter = 'all';      // 상태 칸
+  let filter = 'todo';     // 상태 (처음엔 처리할 주문 · 없으면 전체)
+  let firstLoad = true;
+  const openIds = new Set();   // 펼쳐 둔 주문 (목록을 새로 그려도 그대로)
   let query = '';
   let sortKey = 'views';   // 제품 표 순서
   try { withTest = localStorage.getItem('pm-ado-test') === '1'; } catch (e) { /* 없음 */ }
 
   /* ---------- 틀 ---------- */
+  const SEARCH_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
   const shell = () => {
+    /* 시안 2 (사장님 지시 2026-12-18 · '할 일 중심 · 한 줄 목록'): 맨 위 처리할 일 한 줄 → 글자 탭 → 주문은 한 줄씩, 누르면 아래로 상세 · 버튼
+       기간 · '테스트 결제 포함'은 제품 통계 · 매출 탭에서만 (주문 처리에는 필요 없음) · 한눈에 숫자 칸은 매출 탭 맨 위 */
     body.innerHTML = `
-      <div class="ado-opts">
+      <div class="ado-todo" data-ado-todo></div>
+      <div class="ado-tabs" role="tablist">
+        <button type="button" role="tab" data-ado-tab="orders">주문</button>
+        <button type="button" role="tab" data-ado-tab="products">제품 통계</button>
+        <button type="button" role="tab" data-ado-tab="sales">매출</button>
+      </div>
+      <div class="ado-opts" data-ado-opts hidden>
         <span class="select ado-days"><select data-ado-days aria-label="기간"><option value="7">최근 7일</option><option value="30">최근 30일</option><option value="90">최근 90일</option></select><svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></span>
         <label class="ado-test"><input type="checkbox" data-ado-test> 매출 · 통계에 테스트 결제 포함</label>
       </div>
-      <dl class="adu-sum" data-ado-sum><div><dt>오늘 주문</dt><dd>…</dd></div></dl>
-      <div class="adu-tabs" role="tablist">
-        <button class="pill" type="button" role="tab" data-ado-tab="orders">주문</button>
-        <button class="pill" type="button" role="tab" data-ado-tab="products">제품 통계</button>
-        <button class="pill" type="button" role="tab" data-ado-tab="sales">매출</button>
-      </div>
       <section data-ado-sec="orders">
-        <div class="ado-filter" data-ado-filter role="group" aria-label="주문 상태"></div>
-        <form class="adu-search" data-ado-search role="search">
-          <input name="q" type="search" maxlength="60" autocomplete="off" placeholder="주문번호 · 주문자 · 받는 분 · 휴대폰 · 이메일 · 상품 이름" aria-label="주문 찾기">
-          <button class="btn-line" type="submit">찾기</button>
-        </form>
+        <div class="ado-bar">
+          <div class="ado-seg" data-ado-filter role="group" aria-label="주문 상태"></div>
+          <form class="ado-search" data-ado-search role="search">
+            <input name="q" type="search" maxlength="60" autocomplete="off" placeholder="주문번호 · 이름 · 상품" aria-label="주문 찾기 (주문번호 · 이름 · 휴대폰 · 이메일 · 상품)">
+            <button type="submit" aria-label="찾기">${SEARCH_ICON}</button>
+          </form>
+        </div>
         <div data-adm-orders><p class="adu__msg">불러오는 중…</p></div>
       </section>
       <section data-ado-sec="products" hidden><div data-ado-products><p class="adu__msg">불러오는 중…</p></div></section>
-      <section data-ado-sec="sales" hidden><div data-ado-sales><p class="adu__msg">불러오는 중…</p></div></section>`;
+      <section data-ado-sec="sales" hidden><dl class="adu-sum" data-ado-sum><div><dt>오늘 주문</dt><dd>…</dd></div></dl><div data-ado-sales><p class="adu__msg">불러오는 중…</p></div></section>`;
     ordersEl = body.querySelector('[data-adm-orders]');
     body.querySelector('[data-ado-days]').value = String(days);
     body.querySelector('[data-ado-test]').checked = withTest;
@@ -70,6 +77,8 @@
       b.setAttribute('aria-selected', String(on));
     });
     body.querySelectorAll('[data-ado-sec]').forEach((s) => { s.hidden = s.dataset.adoSec !== t; });
+    const opts = body.querySelector('[data-ado-opts]');
+    if (opts) opts.hidden = t === 'orders';   // 기간 · 테스트 결제 포함은 통계 탭에서만
   };
 
   /* 탭을 누르면 옆으로 넘기며 바뀜 (layout.js PM_SLIDE · 관리자 페이지 탭과 같은 효과) */
@@ -95,18 +104,25 @@
   };
 
   /* ---------- 주문: 상태 칸 · 찾기 ---------- */
+  const isReq = (o) => o.status === 'paid' && !!o.cancel_requested_at;
+  /* 글자 상태 (위 줄) — 처리할 주문 = 입금 대기 · 결제 완료(발송 전) · 취소 요청 · 송장 미입력 / 프리오더 · 방문 수령은 있을 때만 */
   const FILTERS = [
-    ['all', '전체', () => true],
-    ['waiting', '입금 대기', (o) => o.status === 'waiting'],
-    ['paid', '결제 완료', (o) => o.status === 'paid' && !o.cancel_requested_at],
-    ['cancelreq', '취소 요청', (o) => o.status === 'paid' && !!o.cancel_requested_at],
+    ['todo', '처리할 주문', (o) => o.status === 'waiting' || o.status === 'paid' || noTrackNo(o)],
     ['shipped', '배송 중', (o) => o.status === 'shipped'],
-    ['notrack', '송장 미입력', (o) => noTrackNo(o)],   // 배송 중으로 먼저 바꾸고 송장번호를 아직 안 넣은 주문 (사장님 지시 2026-12-17)
-    ['delivered', '배송 완료', (o) => o.status === 'delivered'],
+    ['delivered', '완료', (o) => o.status === 'delivered'],
     ['canceled', '취소', (o) => o.status === 'canceled'],
-    ['preorder', '프리오더', (o) => !!o.preorder && ['waiting', 'paid', 'shipped'].includes(o.status)],   // 진행 중인 프리오더 (supabase/web35)
-    ['pickup', '방문 수령', (o) => o.delivery === 'pickup' && ['waiting', 'paid'].includes(o.status)],     // 아직 안 받아 간 방문 수령
+    ['all', '전체', () => true],
+    ['preorder', '프리오더', (o) => !!o.preorder && ['waiting', 'paid', 'shipped'].includes(o.status), true],   // 진행 중인 프리오더 (supabase/web35)
+    ['pickup', '방문 수령', (o) => o.delivery === 'pickup' && ['waiting', 'paid'].includes(o.status), true],     // 아직 안 받아 간 방문 수령
   ];
+  /* 맨 위 '처리할 일' — 누르면 그 주문만 (사장님 지시 2026-12-18 · 시안 2) */
+  const TODO = [
+    ['paid', '발송', (o) => o.status === 'paid' && !isReq(o), 'is-todo'],
+    ['waiting', '입금 대기', (o) => o.status === 'waiting', 'is-todo'],
+    ['cancelreq', '취소 요청', isReq, 'is-warn'],
+    ['notrack', '송장 입력', (o) => noTrackNo(o), 'is-warn'],   // 배송 중으로 먼저 바꾸고 송장번호를 아직 안 넣은 주문 (사장님 지시 2026-12-17)
+  ];
+  const ALL_FILTERS = [...FILTERS, ...TODO];
   const visible = () => orders || [];   // 주문 목록에는 테스트 결제 주문도 늘 보임 ('테스트' 표시 · 사장님 지시 2026-12-17) — 위 '테스트 결제 포함'은 한눈에 · 제품 통계 · 매출 숫자에만
   function noTrackNo(o) { return o.status === 'shipped' && !o.tracking_no && o.courier !== 'direct' && o.delivery !== 'pickup'; }
   const matches = (o, q) => {
@@ -118,17 +134,26 @@
     return hay.includes(q.toLowerCase()) || (digits.length >= 4 && [b.phone, s.phone].some((p) => String(p || '').includes(digits)));
   };
   const shownOrders = () => {
-    const f = (FILTERS.find((x) => x[0] === filter) || FILTERS[0])[2];
+    const f = (ALL_FILTERS.find((x) => x[0] === filter) || FILTERS[0])[2];
     return visible().filter((o) => f(o) && matches(o, query));
   };
   const renderFilter = () => {
     const el = body.querySelector('[data-ado-filter]');
     if (!el) return;
     const list = visible();
-    el.innerHTML = FILTERS.map(([k, label, f]) => {
+    el.innerHTML = FILTERS.map(([k, label, f, onlyIfAny]) => {
       const n = list.filter(f).length;
-      return `<button class="ado-chip${k === filter ? ' is-active' : ''}${(k === 'cancelreq' || k === 'notrack') && n ? ' is-alert' : ''}" type="button" data-ado-filter-k="${k}" aria-pressed="${k === filter}">${esc(label)} <b>${num(n)}</b></button>`;
+      if (onlyIfAny && !n && filter !== k) return '';
+      return `<button type="button" class="${k === filter ? 'is-on' : ''}" data-ado-filter-k="${k}" aria-pressed="${k === filter}">${esc(label)} ${num(n)}</button>`;
     }).join('');
+    const todo = body.querySelector('[data-ado-todo]');
+    if (todo) {
+      const items = TODO.map(([k, label, f, cls]) => {
+        const n = list.filter(f).length;
+        return `<button type="button" class="${n ? cls : 'is-zero'}${k === filter ? ' is-on' : ''}" data-ado-filter-k="${k}" aria-pressed="${k === filter}">${esc(label)} <b>${num(n)}</b></button>`;
+      }).join('');
+      todo.innerHTML = `<span class="ado-todo__h">처리할 일</span>${items}`;
+    }
   };
 
   /* ---------- 주문 (shop_orders — 결제 서버 'shop-payment' 가 저장) ----------
@@ -181,12 +206,30 @@
       <p class="adm-ship__err" data-admcx-err hidden></p>
       <div class="adm-ship__btns"><button class="btn-line adm-cx__go" type="submit" data-label="주문 취소하기">주문 취소하기</button><button class="btn-line" type="button" data-admcx-close>닫기</button></div>
     </form>`;
+  const p2 = (n) => String(n).padStart(2, '0');
+  const kst = (iso) => { const d = new Date(new Date(iso).getTime() + 9 * 3600e3); return { md: `${p2(d.getUTCMonth() + 1)}.${p2(d.getUTCDate())}`, hm: `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}` }; };
+  const METHOD = { card: '카드', bank: '계좌이체', trans: '계좌이체', vbank: '가상계좌', points: '적립금', test: '테스트 결제' };
+  const methodName = (m) => METHOD[String(m || '').toLowerCase()] || m || '';
+  /* 한 줄 목록의 상태 글자 — 할 일은 주황 · 급한 것은 빨강 · 진행 중 초록 · 끝난 것 회색 */
+  const rowStatus = (o) => {
+    const pick = o.delivery === 'pickup';
+    if (o.status === 'canceled') return ['취소', 'is-done'];
+    if (isReq(o)) return ['취소 요청', 'is-warn'];
+    if (o.status === 'waiting') return ['입금 대기', 'is-todo'];
+    if (o.status === 'paid') return [pick ? '수령 대기' : '발송 대기', 'is-todo'];
+    if (noTrackNo(o)) return ['송장 미입력', 'is-warn'];
+    if (o.status === 'shipped') return ['배송 중', 'is-go'];
+    if (o.status === 'delivered') return [pick ? '수령 완료' : '배송 완료', 'is-done'];
+    return [ORDER_STATUS[o.status] || o.status, 'is-done'];
+  };
+  const CHEV = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>';
   const ORDER_STATUS = { paid: '결제 완료', waiting: '입금 대기', shipped: '배송 중', delivered: '배송 완료', canceled: '취소' };   // 배송 완료(delivered): supabase/web19
   const loadOrders = async () => {
     if (!orders) ordersEl.innerHTML = '<p class="adm__empty">불러오는 중…</p>';
     const { data, error } = await db().from('shop_orders').select('*').in('status', Object.keys(ORDER_STATUS)).order('created_at', { ascending: false }).limit(500);
     if (error) { ordersEl.innerHTML = `<p class="adm__err">불러오지 못했습니다. ${esc(errText(error))}</p>`; return; }
     orders = data || [];
+    if (firstLoad) { firstLoad = false; if (filter === 'todo' && !orders.some(FILTERS[0][2])) filter = 'all'; }   // 처리할 주문이 없으면 전체
     renderFilter();
     renderOrders();
     if (started) loadStats();   // 한눈에 숫자도 새로
@@ -201,9 +244,20 @@
       const req = open && !!o.cancel_requested_at;
       const pick = o.delivery === 'pickup';   // 방문 수령 (supabase/web35)
       const vaPaid = o.status === 'paid' && !!va;   // 입금 끝난 가상계좌: 환불 계좌가 필요해 이니시스 가맹점관리자에서 직접 환불
-      return `<li class="adm-card" data-id="${esc(o.id)}"${pick ? ' data-pickup' : ''}>
+      const isOpen = openIds.has(o.id) || data.length === 1;
+      const [stLabel, stCls] = rowStatus(o);
+      const t = kst(o.created_at);
+      const flags = [o.preorder ? '프리오더' : '', pick ? '방문 수령' : ''].filter(Boolean);
+      return `<li class="adm-card ado-row${isOpen ? ' is-open' : ''}" data-id="${esc(o.id)}"${pick ? ' data-pickup' : ''}>
+        <button class="ado-row__sum" type="button" data-ado-toggle aria-expanded="${isOpen}" title="${esc(when(o.created_at))}">
+          <span class="ado-row__date">${t.md}<small>${t.hm}</small></span>
+          <span class="ado-row__main"><b>${esc(o.order_name)}${o.test ? '<span class="ado-row__test">테스트</span>' : ''}</b><small>${esc([b.name || '—', methodName(o.method), ...flags].filter(Boolean).join(' · '))}</small></span>
+          <span class="ado-row__amt">${esc(won(o.amount))}</span>
+          <span class="ado-row__st ${stCls}">${esc(stLabel)}</span>
+          <span class="ado-row__chev">${CHEV}</span>
+        </button>
+        <div class="ado-row__detail"${isOpen ? '' : ' hidden'}>
         <p class="adm-card__top"><span>${esc(when(o.created_at))}</span><span class="adm-card__tags">
-          <span class="adm-status adm-status--${esc(o.status)}">${esc(pick && o.status === 'delivered' ? '수령 완료' : ORDER_STATUS[o.status] || o.status)}</span>
           ${o.preorder ? `<span class="adm-status adm-status--pre">프리오더${o.ship_from ? ` ${esc(o.ship_from.slice(5).replace('-', '.'))} 발송` : ''}</span>` : ''}
           ${pick ? '<span class="adm-status adm-status--pickup">방문 수령</span>' : ''}
           ${req ? '<span class="adm-status adm-status--cancelreq">취소 요청</span>' : ''}
@@ -212,11 +266,10 @@
           ${o.mail_log && Object.keys(o.mail_log).some((k) => /_error$/.test(k)) ? '<span class="adm-card__warn">고객 메일 실패</span>' : ''}
           ${o.test ? '<span class="adm-status adm-status--test">테스트</span>' : ''}
           ${o.email_error ? '<span class="adm-card__warn">메일 발송 실패</span>' : ''}</span></p>
-        <p class="adm-card__title">${esc(o.order_name)} · ${esc(won(o.amount))}${o.points_used ? ` <small>(적립금 ${esc(won(o.points_used))} 사용)</small>` : ''}</p>
         <dl class="adm-card__dl">
           <div><dt>주문번호</dt><dd>${esc(o.id)}</dd></div>
           <div><dt>상품</dt><dd class="adm-card__msg">${(o.items || []).map((i) => `${esc(i.name)} × ${esc(i.qty)}  ${esc(won(i.price * i.qty))}`).join('\n')}${o.shipping ? `\n배송비 ${esc(won(o.shipping))}` : ''}${o.points_used ? `\n적립금 사용 −${esc(won(o.points_used))}` : ''}</dd></div>
-          <div><dt>결제 수단</dt><dd>${esc(o.method || '—')}${o.receipt_url && /^https:\/\//.test(o.receipt_url) ? ` · <a href="${esc(o.receipt_url)}" target="_blank" rel="noopener">영수증</a>` : ''}</dd></div>
+          <div><dt>결제 수단</dt><dd>${esc(methodName(o.method) || '—')}${o.receipt_url && /^https:\/\//.test(o.receipt_url) ? ` · <a href="${esc(o.receipt_url)}" target="_blank" rel="noopener">영수증</a>` : ''}</dd></div>
           ${va ? `<div><dt>입금 계좌</dt><dd>${esc(va.bank)} ${esc(va.accountNumber)}${va.dueDate ? ` (기한 ${esc(when(va.dueDate))})` : ''}</dd></div>` : ''}
           <div><dt>주문자</dt><dd>${esc(b.name || '')} · <a href="tel:${esc(b.phone || '')}">${esc(phoneFmt(b.phone))}</a><br><a href="mailto:${esc(b.email || '')}">${esc(b.email || '')}</a>${o.user_id ? ' · 회원' : ' · 비회원'}</dd></div>
           ${o.preorder ? `<div><dt>프리오더</dt><dd>발송 예정 ${esc(o.ship_from || '—')}부터 순차 발송</dd></div>` : ''}
@@ -234,18 +287,19 @@
         <div class="adm-card__btns">
           ${req ? `<button class="btn-line" type="button" data-cancel-accept data-label="${vaPaid ? '취소 수락 (환불은 이니시스에서 직접)' : '취소 수락 (전액 환불)'}">${vaPaid ? '취소 수락 (환불은 이니시스에서 직접)' : '취소 수락 (전액 환불)'}</button><button class="btn-line" type="button" data-cancel-reject data-label="취소 거부 (그대로 발송)">취소 거부 (그대로 발송)</button>` : ''}
           ${o.status === 'paid' && !req && !o.confirmed_at ? '<button class="btn-line" type="button" data-confirm="1">결제 확인 (발주 확인)</button>' : ''}
-          ${o.status === 'paid' && !req && !pick ? '<button class="btn-line" type="button" data-ship-open>배송 중으로 변경</button>' : ''}
-          ${o.status === 'paid' && !req && pick ? '<button class="btn-line" type="button" data-ship="delivered">수령 완료로 표시</button>' : ''}
+          ${o.status === 'paid' && !req && !pick ? '<button class="btn-line is-main" type="button" data-ship-open>배송 중으로 변경</button>' : ''}
+          ${o.status === 'paid' && !req && pick ? '<button class="btn-line is-main" type="button" data-ship="delivered">수령 완료로 표시</button>' : ''}
           ${o.status === 'paid' && !req && o.confirmed_at ? '<button class="btn-line" type="button" data-confirm="0">결제 확인 되돌리기</button>' : ''}
-          ${o.status === 'shipped' ? `${noTrackNo(o) ? '<button class="btn-line" type="button" data-ship-open>송장 입력</button>' : ''}<button class="btn-line" type="button" data-ship="delivered">배송 완료로 표시</button>${noTrackNo(o) ? '' : '<button class="btn-line" type="button" data-ship-open>송장 수정</button>'}<button class="btn-line" type="button" data-ship="paid">발송 전으로 되돌리기</button>` : ''}
+          ${o.status === 'shipped' ? `${noTrackNo(o) ? '<button class="btn-line is-main" type="button" data-ship-open>송장 입력</button>' : ''}<button class="btn-line${noTrackNo(o) ? '' : ' is-main'}" type="button" data-ship="delivered">배송 완료로 표시</button>${noTrackNo(o) ? '' : '<button class="btn-line" type="button" data-ship-open>송장 수정</button>'}<button class="btn-line" type="button" data-ship="paid">발송 전으로 되돌리기</button>` : ''}
           ${o.status === 'delivered' && !pick ? '<button class="btn-line" type="button" data-ship-open>송장 수정</button><button class="btn-line" type="button" data-ship="shipped">배송 중으로 되돌리기</button>' : ''}
           ${o.status === 'delivered' && pick ? '<button class="btn-line" type="button" data-ship="paid">수령 전으로 되돌리기</button>' : ''}
           ${(o.status === 'waiting' || o.status === 'paid') && !req ? '<button class="btn-line adm-cx__open" type="button" data-admcx-open>주문 취소</button>' : ''}
         </div>
         ${(o.status === 'waiting' || o.status === 'paid') && !req ? adminCancelHtml(o, vaPaid) : ''}
         ${!pick && ((o.status === 'paid' && !req) || o.status === 'shipped' || o.status === 'delivered') ? shipFormHtml(o, o.status !== 'paid') : ''}
+        </div>
       </li>`;
-    }).join('')}</ul>` : `<p class="adm__empty">${orders.length ? '조건에 맞는 주문이 없습니다.' : '아직 주문이 없습니다.'}</p>`;
+    }).join('')}</ul>` : `<p class="adm__empty">${!orders.length ? '아직 주문이 없습니다.' : filter === 'todo' ? '처리할 주문이 없습니다.' : '조건에 맞는 주문이 없습니다.'}</p>`;
   };
   /* 한 번 더 눌러야 실행 (취소 수락 · 거부) */
   const armed = (btn, text) => {
@@ -257,6 +311,16 @@
   };
   body.addEventListener('click', async (e) => {
     if (!e.target.closest('[data-adm-orders]')) return;
+    const tg = e.target.closest('[data-ado-toggle]');
+    if (tg) {   // 한 줄을 누르면 아래로 상세 · 버튼이 펼쳐짐 (다시 누르면 접힘)
+      const row = tg.closest('.adm-card');
+      const open = !row.classList.contains('is-open');
+      row.classList.toggle('is-open', open);
+      tg.setAttribute('aria-expanded', String(open));
+      row.querySelector('.ado-row__detail').hidden = !open;
+      if (open) openIds.add(row.dataset.id); else openIds.delete(row.dataset.id);
+      return;
+    }
     const li = e.target.closest('.adm-card');
     const openShip = e.target.closest('[data-ship-open]');
     const closeShip = e.target.closest('[data-ship-close]');
@@ -479,7 +543,11 @@
     const t = e.target.closest('[data-ado-tab]');
     if (t) { slideTab(t.dataset.adoTab); return; }
     const f = e.target.closest('[data-ado-filter-k]');
-    if (f) { filter = f.dataset.adoFilterK; renderFilter(); renderOrders(); return; }
+    if (f) {
+      const k = f.dataset.adoFilterK;
+      filter = filter === k && TODO.some((x) => x[0] === k) ? 'todo' : k;   // 처리할 일을 한 번 더 누르면 처리할 주문 전체로
+      renderFilter(); renderOrders(); return;
+    }
     const so = e.target.closest('[data-ado-sort]');
     if (so) { sortKey = so.dataset.adoSort; renderProducts(); }
   });
