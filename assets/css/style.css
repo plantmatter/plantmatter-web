@@ -508,8 +508,6 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
    저장해 둔 계정이 있으면 이메일 칸 대신 '저장된 계정' 한 줄 (가린 이메일 + 다른 계정으로 로그인) — account.js applySaved */
 .auth__keep { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 20px; margin: 2px 0 26px; }
 .auth__keep .check { margin: 0; gap: 8px; font-size: 13px; color: var(--mid); }
-.auth__keep .check__box { width: 16px; height: 16px; border-radius: 50%; }
-.auth__keep input:checked + .check__box::after { width: 7px; height: 4px; }
 .auth__find { margin-left: auto; font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 .auth__saved { margin-bottom: 18px; }
 .auth__saved-label { display: block; margin-bottom: 8px; font-size: 13px; color: var(--mid); }
@@ -521,8 +519,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 /* 약관 동의 */
 .agree { margin: 30px 0 20px; padding: 18px 20px 10px; border: 1px solid var(--line); }
 .agree.is-invalid { border-color: #b3261e; }
-.agree .check { flex: 1 1 auto; min-width: 0; align-items: flex-start; margin: 0; line-height: 1.6; }
-.agree .check__box { flex: none; margin-top: 2px; }
+.agree .check { flex: 1 1 auto; min-width: 0; margin: 0; line-height: 1.6; }
 .check--all { width: 100%; padding-bottom: 14px; margin-bottom: 6px !important; border-bottom: 1px solid var(--line); }
 .agree__row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 4px 12px; padding: 8px 0; }
 .agree__view { flex: none; padding: 0; border: 0; background: none; cursor: pointer; font-size: 12px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
@@ -1500,10 +1497,6 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 /* '판매 중인 상품만 보기' (사장님 지시 2026-12-14 · shop.js mountSaleToggle) — 목록 개수 왼쪽에 작은 체크 */
 .list__tools { display: flex; align-items: center; gap: 22px; flex: none; }
 .list__sale { margin: 0; gap: 8px; font-size: 12px; letter-spacing: .04em; color: var(--mid); white-space: nowrap; }
-.list__sale .check__box { width: 14px; height: 14px; border-radius: 50%; }   /* 네모 → 동그라미 (사장님 지시 2026-12-21) */
-.list__sale .check__box { position: relative; top: -1px; }   /* 동그라미를 글씨 높이 가운데로 (한글 · 일본어 글자는 줄 가운데보다 조금 위 · 사장님 지시 2026-12-22) */
-:root:lang(en) .list__sale .check__box { top: 1px; }   /* 영어 글자는 줄 가운데보다 조금 아래 */
-.list__sale input:checked + .check__box::after { width: 7px; height: 4px; }
 .list__sale input:focus-visible + .check__box { outline: 1px solid var(--text); outline-offset: 2px; }
 .list__top .list__tools .list__count { min-width: 96px; }   /* 개수 글씨 길이(2개 ↔ 128개)가 바뀌어도 '판매 중인 상품만 보기' 체크가 옆으로 밀리지 않게 (사장님 지시 2026-12-21 '위치 고정') */
 
@@ -1519,8 +1512,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .pd-rs__input::placeholder { color: #b5b5b5; }
 .pd-rs__input:focus { border-color: var(--text); }
 .pd-rs__agree { margin-top: 8px; }
-.pd-rs__agree .check { flex: 1 1 auto; min-width: 0; align-items: flex-start; margin: 0; font-size: 13px; line-height: 1.6; }
-.pd-rs__agree .check__box { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+.pd-rs__agree .check { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 13px; line-height: 1.6; }
 .pd-rs__err { margin: 2px 0 8px; font-size: 12px; color: #b3261e; }
 .pd-rs__err:empty { display: none; }
 .pd-rs__done { padding-bottom: 8px; }
@@ -1749,8 +1741,8 @@ body:not(.page-adm) .agree.is-invalid { border-top-color: #b3261e; border-bottom
 .rsm__new { margin-right: 6px; font-weight: 500; letter-spacing: .14em; }
 .rsm__cancel { flex: none; padding: 6px 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; cursor: pointer; }
 .rsm__cancel:disabled { opacity: .5; cursor: default; }
-.my-nav__a[data-my-go="restock"] { display: flex; align-items: center; }   /* 점이 글씨 높이 가운데 (사장님 지시 2026-12-22) */
-.my-nav__dot { position: relative; top: -1px; flex: none; width: 6px; height: 6px; margin-left: 7px; border-radius: 50%; background: var(--sold); }   /* 안 본 입고 알림 = 빨간 점 (상단 숫자와 같은 빨강 · 사장님 지시 2026-12-22) */
+.my-nav__a[data-my-go="restock"] { display: flex; align-items: baseline; }   /* 점이 글씨 높이 가운데 — 체크 칸과 같이 기준선에서 맞춤 (사장님 지시 2026-12-22) */
+.my-nav__dot { position: relative; top: calc(3px - .38em); flex: none; width: 6px; height: 6px; margin-left: 7px; border-radius: 50%; background: var(--sold); }   /* 안 본 입고 알림 = 빨간 점 (상단 숫자와 같은 빨강 · 사장님 지시 2026-12-22) */
 
 /* 재입고 알림 숫자 (사장님 지시 2026-12-22 '입고되면 사람 아이콘 위에 빨간 숫자') — 장바구니 숫자와 같은 모양 · SOLD OUT 과 같은 빨강
    PC 상단 사람 아이콘 위 — shop.js rsBadge · layout.js [data-rs-badge] */
@@ -1765,3 +1757,25 @@ body:not(.page-adm) .agree.is-invalid { border-top-color: #b3261e; border-bottom
 /* 관리자: 재고 0 ⇔ 품절 자동으로 바뀐 칸을 잠깐 노랗게 (admin.js syncStock · 사장님 지시 2026-12-22) */
 @keyframes admAuto { 0%, 35% { background-color: #fbefc2; } 100% { background-color: transparent; } }
 .adm-auto { animation: admAuto 1.6s var(--ease); }
+
+/* ───── 체크 칸 = 모두 동그라미 · 글씨 높이 가운데 (사장님 지시 2026-12-22 '네모 칸들도 찾아서 동그라미로 · 중앙 정렬') ─────
+   줄 가운데가 아니라 글자 '기준선'에 맞춤 — 줄 높이는 브라우저마다 글꼴 높이를 달리 읽어(아이폰 Safari ↔ Chrome 1~2px) 어긋났음
+   동그라미 아래 끝을 첫 줄 기준선에 두고(align-items: baseline · 빈 칸은 아래 끝이 기준선) 글자 가운데 높이(--ink)만큼 내림
+   --ink = 기준선에서 글자 잉크 가운데까지 (Noto Sans KR · JP 한글 · 가나 0.38em · 영어 Figtree 0.32em — 잰 값) · --cb = 동그라미 지름 */
+.check { align-items: baseline; --cb: 18px; --ink: .38em; }
+:root:lang(en) .check { --ink: .32em; }
+.check__box { position: relative; top: calc(var(--cb) / 2 - var(--ink)); display: block; flex: none; width: var(--cb); height: var(--cb); margin: 0; border-radius: 50%; }
+.check input:checked + .check__box::after { position: absolute; left: 50%; top: 50%; width: calc(var(--cb) * .5); height: calc(var(--cb) * .28); margin: 0; transform: translate(-50%, -65%) rotate(-45deg); }
+.check.list__sale { --cb: 14px; }
+.auth__keep .check, .pd-rs__agree .check { --cb: 16px; }
+/* 관리자 화면의 기본 체크(주문 관리 · 이용자 관리)도 같은 동그라미 */
+:is(.ado-test, .adm-ship__check, .adu-chk) { align-items: baseline; --ink: .38em; }
+:is(.ado-test, .adm-ship__check, .adu-chk) input[type="checkbox"] {
+  -webkit-appearance: none; appearance: none; position: relative; top: calc(8px - var(--ink)); flex: none; width: 16px; height: 16px; margin: 0; border: 1px solid var(--text); border-radius: 50%; background: #fff center / 10px no-repeat; cursor: pointer;
+}
+:is(.ado-test, .adm-ship__check, .adu-chk) input[type="checkbox"]:checked { background-color: var(--text); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5.2l2 2 4-4.4' fill='none' stroke='%23fff' stroke-width='1.4'/%3E%3C/svg%3E"); }
+:is(.ado-test, .adm-ship__check, .adu-chk) input[type="checkbox"]:focus-visible { outline: 1px solid var(--text); outline-offset: 2px; }
+
+/* 고르기 칸(언어 선택 · 취소 사유 등 테두리 있는 것)도 둥글게 (사장님 지시 2026-12-22 '언어 선택 박스도 직각 말고 곡선으로') — 아래 선만 있는 입력 칸 · 관리자 페이지는 그대로 */
+body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
+:where(body:not(.page-adm)) .select .select__chev { right: 20px; }   /* 아래 선만 있는 칸(.field)의 화살표 위치는 그대로 (그쪽이 더 강함) */
