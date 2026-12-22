@@ -262,37 +262,31 @@
         addBtn.hidden = true;
         return;
       }
-      /* 주소록 = 시안 C '연한 카드형' (사장님 지시 2026-12-22): 배송지마다 옅은 회색 둥근 카드 · 기본 배송지는 흰 바탕 + 검은 테두리 + 초록 '● 기본 배송지'
-         제목 = 배송지 이름(없으면 기본 배송지 · 추가 배송지 N) → 받는 분 · 연락처 / (우편번호) 주소 / 상세 주소 · 오른쪽 위 수정 · 삭제
+      /* 주소록 = 시안 A '정돈형' + 초록 '● 기본 배송지' (사장님 지시 2026-12-22 · 시안 C 카드형에서 바꿈): 상자 없이 줄로 나눔
+         제목 = 배송지 이름(없으면 기본 배송지 · 추가 배송지 N) → '받는 분 · 연락처' 한 줄 / '우편번호 주소, 상세 주소' 한 줄 · 오른쪽 위 수정 · 삭제
          기본 배송지도 배송지 이름 · 받는 분 · 연락처를 따로 가짐 (supabase/web25 · 연락처를 비워 두면 회원 휴대폰 번호) */
       const c = customer;
       const tel = (v) => { const x = String(v || '').replace(/\D/g, ''); return x.length === 11 ? `${x.slice(0, 3)}-${x.slice(3, 7)}-${x.slice(7)}` : x.length === 10 ? `${x.slice(0, 3)}-${x.slice(3, 6)}-${x.slice(6)}` : x; };
       const body = (name, phone, x) => {
         const who = [name, tel(phone)].filter(Boolean).join(' · ');
-        return `<div class="addr-item__text">${who ? `<p>${esc(who)}</p>` : ''}<p>${x.zip ? `(${esc(x.zip)}) ` : ''}${esc(x.addr)}</p>${x.addr2 ? `<p>${esc(x.addr2)}</p>` : ''}</div>`;
+        return `<div class="addr-item__text">${who ? `<p>${esc(who)}</p>` : ''}<p>${x.zip ? `<span class="addr-item__zip">${esc(x.zip)}</span>` : ''}${esc([x.addr, x.addr2].filter(Boolean).join(', '))}</p></div>`;
       };
-      const head = (title, isDef) => `<p class="addr-item__head"><b class="addr-item__name">${esc(title)}</b>${isDef && title !== t('addrDefault') ? `<span class="addr-item__def">${esc(t('addrDefault'))}</span>` : ''}</p>`;
+      /* 제목 줄 = 배송지 이름 · '● 기본 배송지' · 오른쪽 끝 수정 · 삭제 — 한 줄의 같은 기준선에 (브라우저마다 줄 높이가 달라도 글자 아래끝이 맞음) */
+      const head = (title, isDef, act) => `<div class="addr-item__head"><b class="addr-item__name">${esc(title)}</b>${isDef && title !== t('addrDefault') ? `<span class="addr-item__def">${esc(t('addrDefault'))}</span>` : ''}<span class="addr-item__act">${act}</span></div>`;
+      const btn = (attr, key) => `<button class="link-btn" type="button" ${attr}>${esc(t(key))}</button>`;
       const def = c && c.addr
         ? `<li class="addr-item is-default" data-id="default">
-          ${head(c.ship_label || t('addrDefault'), true)}
+          ${head(c.ship_label || t('addrDefault'), true, btn('data-addr-edit', 'addrEdit'))}
           ${body(c.ship_name, c.ship_phone || c.phone, c)}
-          <div class="addr-item__act"><button class="link-btn" type="button" data-addr-edit>${esc(t('addrEdit'))}</button></div>
         </li>`
         : `<li class="addr-item is-default is-empty" data-id="default">
-          ${head(t('addrDefault'), true)}
+          ${head(t('addrDefault'), true, btn('data-addr-edit', 'addrRegister'))}
           <div class="addr-item__text"><p>${esc(t('addrDefaultEmpty'))}</p></div>
-          <div class="addr-item__act"><button class="link-btn" type="button" data-addr-edit>${esc(t('addrRegister'))}</button></div>
         </li>`;
       listEl.innerHTML = def + addresses.map((a, i) => `<li class="addr-item" data-id="${esc(a.id)}">
-          ${head(a.label || t('addrNoLabel', { n: i + 1 }), false)}
+          ${head(a.label || t('addrNoLabel', { n: i + 1 }), false, btn('data-addr-edit', 'addrEdit') + btn('data-addr-del', 'addrDelete'))}
           ${body(a.name, a.phone, a)}
-          <div class="addr-item__act">
-            <button class="link-btn" type="button" data-addr-edit>${esc(t('addrEdit'))}</button>
-            <button class="link-btn" type="button" data-addr-del>${esc(t('addrDelete'))}</button>
-          </div>
         </li>`).join('');
-      /* 추가 버튼 = 점선 칸 '+ 배송지 추가 (2/3)' — 몇 곳 더 넣을 수 있는지 */
-      addBtn.innerHTML = `${esc(t('addrAdd'))} <small>(${(c && c.addr ? 1 : 0) + addresses.length}/${ADDR_MAX + 1})</small>`;
       addBtn.hidden = addresses.length >= ADDR_MAX || editing !== null;
     };
     const loadBook = async () => {
