@@ -441,6 +441,41 @@
           <a class="pd-wish__view" href="/account/#wish">${esc(t('wishView'))}</a>
         </p>`;
   };
+  /* 공유하기 (사장님 지시 2026-12-23): 관심 상품 줄 옆 — 보내는 주소는 공유 미리보기 페이지 https://plantmatter.kr/p/<id>/
+     (카톡 · 인스타 · 문자 미리보기에 이 상품 사진 · 이름 · tools/make_share_pages.py 가 만듦 · 사람이 열면 바로 이 상품 화면, 휴대폰은 모바일 사이트)
+     휴대폰 · 태블릿 = 기기 공유 창 · PC = 링크 복사 + 알림 · 영어 · 일본어 화면에서 보내면 받는 쪽도 같은 언어 (?lang=) */
+  const SHARE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M8 11H6.5a1.5 1.5 0 0 0-1.5 1.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5a1.5 1.5 0 0 0-1.5-1.5H16"/></svg>';
+  const shareUrl = (lang) => `https://plantmatter.kr/p/${encodeURIComponent(p.id)}/${lang && lang !== 'ko' ? `?lang=${lang}` : ''}`;
+  const actsHtml = () => `
+        <div class="pd-acts">${wishHtml()}
+          <button class="pd-share" type="button" data-share>${SHARE_ICON}<span>${esc(t('shareBtn'))}</span></button>
+        </div>`;
+  const copyText = async (text) => {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+    const ta = document.createElement('textarea');   // 예전 브라우저 · 권한 없을 때
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+    return ok;
+  };
+  const shareNow = async () => {
+    if (!p) return;
+    const lang = PM.getLang();
+    const url = shareUrl(lang);
+    const touch = window.matchMedia('(hover: none), (pointer: coarse)').matches;
+    if (touch && navigator.share) {
+      try { await navigator.share({ title: `${S.nameOf(p, lang)} — PLANT MATTER`, url }); return; } catch (e) {
+        if (e && e.name === 'AbortError') return;   // 공유 창을 닫음
+      }
+    }
+    const ok = await copyText(url);
+    if (PM.toast) PM.toast(ok ? t('shareCopied') : `${t('shareFail')} ${url}`);
+  };
   const restockHtml = () => `
         <div class="pd-rs" data-rs hidden>
           <p class="pd-rs__title">${esc(t('rsTitle'))}</p>
@@ -622,9 +657,9 @@
         <div class="pd__cta">
           ${window.PM_CART ? `<button class="btn-buy btn-buy--line" type="button" data-cart-add="${esc(p.id)}" data-qty="${qty}">${esc(t('addToCart'))}</button>` : ''}
           <a class="btn-buy" data-buy href="${buyHref()}">${esc(t(S.isPre(p) ? 'preBuy' : 'buyNow'))}</a>
-        </div>${wishHtml()}` : `
+        </div>${actsHtml()}` : `
         <div class="pd__cta">${sold ? `<button class="btn-buy is-sold" type="button" disabled>${esc(S.soldLabel(p, t))}</button>` : `<a class="btn-buy" href="/contact/?product=${encodeURIComponent(p.id)}">${esc(t('askBtn'))}</a>`}${sold ? `<button class="btn-buy btn-buy--line" type="button" data-rs-open aria-expanded="false">${esc(t('rsBtn'))}</button>` : ''}</div>
-        ${sold ? restockHtml() : ''}${wishHtml()}`}
+        ${sold ? restockHtml() : ''}${actsHtml()}`}
         <div class="acc">
           ${p.sub || col ? `<details class="acc__item">
             <summary>${esc(t('infoTitle'))}${CHEV}</summary>
@@ -698,6 +733,9 @@
     if (sibHere && sibList.scrollWidth > sibList.clientWidth) sibList.scrollLeft = Math.max(0, sibHere.parentElement.offsetLeft - 24);
   };
 
+  main.addEventListener('click', (e) => {
+    if (e.target.closest('[data-share]')) shareNow();
+  });
   main.addEventListener('click', (e) => {
     const buy = e.target.closest('[data-buy]');
     if (buy && p) buy.href = buyHref();

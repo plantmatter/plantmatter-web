@@ -1710,6 +1710,13 @@ body:not(.page-adm) .agree.is-invalid { border-top-color: #b3261e; border-bottom
 .pd-wish.is-on .pd-wish__add { display: none; }
 .pd-wish.is-on .pd-wish__done { display: inline; }
 .pd-wish.is-on .pd-wish__view { display: inline; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+/* 관심 상품 · 공유하기 한 줄 (사장님 지시 2026-12-23 · product.js actsHtml) — 공유하기는 관심 상품 글씨와 같은 크기 · 색 */
+.pd-acts { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 2px 26px; margin: 22px 0 0; }
+.pd-acts .pd-wish { margin: 0; }
+.pd-share { display: inline-flex; align-items: center; gap: 8px; padding: 6px 2px; border: 0; background: none; font: inherit; font-size: 13px; letter-spacing: .04em; color: var(--mid); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pd-share svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.pd-share:hover { color: var(--text); }
+.pd-share:focus-visible { outline: 1px solid var(--text); outline-offset: 2px; }
 .wsh > .my__ptitle { margin: 0; padding-bottom: 16px; border-bottom: 1px solid var(--text); }   /* 계정정보 세 칸과 같은 '줄과 선' */
 .wsh__list { margin: 0; padding: 0; list-style: none; }
 .wsh__row { display: flex; align-items: center; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--line); }

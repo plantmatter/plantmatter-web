@@ -61,6 +61,9 @@ window.PM_I18N = {
     soldOut: 'SOLD OUT',
     newTag: 'NEW',   // 새로 올린 식물 3일 (shop.js isNew)
     wishAria: '{name} 관심 상품',   // 관심 상품 ♡ (사장님 지시 2026-12-22 · shop.js PM_WISH)
+    shareBtn: '공유하기',
+    shareCopied: '링크를 복사했습니다',
+    shareFail: '링크를 복사하지 못했습니다. 이 주소를 복사해 주세요:',
     wishAdd: '관심 상품에 담기',
     wishDone: '관심 상품에 담았습니다',
     wishView: '보기',
@@ -705,6 +708,9 @@ window.PM_I18N = {
     soldOut: 'SOLD OUT',
     newTag: 'NEW',   // 새로 올린 식물 3일 (shop.js isNew)
     wishAria: 'Wishlist: {name}',
+    shareBtn: 'Share',
+    shareCopied: 'Link copied',
+    shareFail: 'Couldn’t copy the link. Please copy this address:',
     wishAdd: 'Add to wishlist',
     wishDone: 'Added to your wishlist',
     wishView: 'View',
@@ -1349,6 +1355,9 @@ window.PM_I18N = {
     soldOut: 'SOLD OUT',
     newTag: 'NEW',   // 새로 올린 식물 3일 (shop.js isNew)
     wishAria: 'お気に入り：{name}',
+    shareBtn: '共有する',
+    shareCopied: 'リンクをコピーしました',
+    shareFail: 'リンクをコピーできませんでした。こちらのアドレスをコピーしてください:',
     wishAdd: 'お気に入りに追加',
     wishDone: 'お気に入りに追加しました',
     wishView: '見る',
