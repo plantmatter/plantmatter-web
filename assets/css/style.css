@@ -1798,3 +1798,12 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 .my-main .addr-item__zip { margin-right: 6px; color: var(--muted); }
 .my-main .addr-item.is-empty .addr-item__text { color: var(--muted); }
 .my-main .addr-item__act { position: static; display: flex; align-items: baseline; gap: 12px; margin: 0 0 0 auto; padding-left: 12px; }   /* 제목과 같은 줄 · 같은 기준선 */
+
+/* ---------- 배송지 추가 · 수정 = 시안 C '양식만 보기' (사장님 지시 2026-12-22 '다른 배송지 추가 시 구분이 모호해') ----------
+   양식을 여는 동안 목록 · 안내 · 추가 버튼을 숨기고 맨 위 '‹ 주소록으로 돌아가기' + 큰 제목(새 배송지 · 배송지 수정) — account.js openAddrForm · closeAddrForm */
+.my-main [data-addr-book].is-editing :is(.addr-list, .my__note, .addr-add) { display: none; }
+.my-main .addr-form { margin: 20px 0 0; }
+.my-main .addr-back { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 18px; padding: 4px 0; border: 0; background: none; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 300; letter-spacing: .02em; color: var(--mid); transition: color .2s var(--ease); }
+.my-main .addr-back:hover { color: var(--text); }
+.my-main .addr-back svg { width: 7px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.3; }
+.my-main .addr-form__title { margin: 0 0 6px; padding-bottom: 14px; border-bottom: 1px solid #ececec; font-size: 17px; font-weight: 500; }

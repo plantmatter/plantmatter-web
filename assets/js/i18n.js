@@ -546,6 +546,7 @@ window.PM_I18N = {
     addrLabel: '배송지 이름 (선택)',
     addrLabelHint: '예: 회사, 부모님 댁',
     addrNoLabel: '추가 배송지 {n}',
+    addrBack: '주소록으로 돌아가기',   /* 배송지 추가 · 수정 양식 맨 위 (사장님 지시 2026-12-22 · 시안 C) */
     addrSaved: '배송지를 저장했습니다.',
     addrDeleted: '배송지를 삭제했습니다.',
     addrLimit: '추가 배송지는 2곳까지 저장할 수 있습니다.',
@@ -1189,6 +1190,7 @@ window.PM_I18N = {
     addrLabel: 'Address name (optional)',
     addrLabelHint: 'e.g. Office, Parents',
     addrNoLabel: 'Address {n}',
+    addrBack: 'Back to address book',
     addrSaved: 'Address saved.',
     addrDeleted: 'Address deleted.',
     addrLimit: 'You can save up to 2 other addresses.',
@@ -1832,6 +1834,7 @@ window.PM_I18N = {
     addrLabel: 'お届け先の名前（任意）',
     addrLabelHint: '例：会社、実家',
     addrNoLabel: 'お届け先 {n}',
+    addrBack: 'お届け先一覧に戻る',
     addrSaved: 'お届け先を保存しました。',
     addrDeleted: 'お届け先を削除しました。',
     addrLimit: 'その他のお届け先は2件まで保存できます。',

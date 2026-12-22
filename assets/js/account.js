@@ -294,13 +294,18 @@
       try { addresses = await A.listAddresses(); } catch (err) { addresses = []; bookError = A.errorKey(err) || 'errNetwork'; }
       renderBook();
     };
+    /* 배송지 추가 · 수정 = 시안 C '양식만 보기' (사장님 지시 2026-12-22 '다른 배송지 추가 시 구분이 모호해'):
+       양식을 여는 동안 목록 · 안내 · 추가 버튼을 숨기고(book.is-editing) 위에 '‹ 주소록으로 돌아가기' — 저장 · 취소 · 돌아가기면 다시 목록 */
     const closeAddrForm = () => {
+      const was = editing !== null;
       editing = null;
       addrForm.reset();
       addrCheck.clear();
       showErr(addrForm, null);
       addrForm.hidden = true;
+      book.classList.remove('is-editing');
       renderBook();
+      if (was) toTop();
     };
     const openAddrForm = (a) => {
       if (a === 'default' && !customer) {   // 기본 배송지는 회원 정보(동의 포함)를 먼저 저장해야 함
@@ -321,11 +326,14 @@
       } else if (a) ['label', 'name', 'phone', 'zip', 'addr', 'addr2'].forEach((k) => { F[k].value = a[k] || ''; });
       addrTitle(book).textContent = t(editing === 'default' ? 'addrDefault' : editing === 'new' ? 'addrNewTitle' : 'addrEditTitle');
       addrForm.hidden = false;
+      book.classList.add('is-editing');
       renderBook();
-      F.label.focus();
+      toTop();
+      F.label.focus({ preventScroll: true });
     };
     addBtn.addEventListener('click', () => openAddrForm(null));
     addrForm.querySelector('[data-addr-cancel]').addEventListener('click', closeAddrForm);
+    addrForm.querySelector('[data-addr-back]').addEventListener('click', closeAddrForm);
     listEl.addEventListener('click', async (e) => {
       const item = e.target.closest('.addr-item');
       if (!item) return;
