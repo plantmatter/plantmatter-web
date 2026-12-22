@@ -218,7 +218,6 @@
     const query = q.trim();
     if (browseEl) browseEl.hidden = Boolean(query);
     if (!query) {
-      if (browseEl) renderBrowse();   // 검색어를 지우면 방금 쓴 최근 검색어까지 바로
       resultsEl.innerHTML = '';
       msg.textContent = submitted ? t('searchEmpty') : '';
       return;
@@ -245,7 +244,6 @@
   search.querySelector('form').addEventListener('submit', (e) => {
     e.preventDefault();
     clearTimeout(searchTimer);
-    if (findPlants(input.value).length) recentAdd(input.value);
     showResults(input.value, true);
   });
 
