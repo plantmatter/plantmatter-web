@@ -32,7 +32,7 @@ TITLES = {
     '공지사항 — PLANT MATTER': 'お知らせ — PLANT MATTER',
     '1:1 문의 — PLANT MATTER': '1:1お問い合わせ — PLANT MATTER',
 }
-SKIP_DIRS = {'.git', '.github', 'ja', 'assets', 'tools', 'supabase', 'node_modules'}
+SKIP_DIRS = {'.git', '.github', 'ja', 'assets', 'tools', 'supabase', 'node_modules', 'p'}   # p = 상품 공유 미리보기 페이지 (tools/make_share_pages.py 가 만듦 · 일본어 판 없음)
 SKIP_FILES = {'404.html'}   # 없는 주소는 모두 이 한 장 (/ja/… 이면 일본어로 보임)
 SITES = ('https://plantmatter.kr', 'https://m.plantmatter.kr')
 

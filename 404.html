@@ -4,6 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="only light">   <!-- 브라우저 다크 모드가 사이트 색을 바꾸지 않게 (style.css 맨 위와 같이) -->
+  <script>
+    /* 공유 주소 /p/<상품 아이디>/ 인데 아직 미리보기 페이지가 없으면 (새로 올린 상품 등 · tools/make_share_pages.py) 상품 화면으로 */
+    (function () {
+      var m = /^\/p\/([A-Za-z0-9._-]+)\/?$/.exec(location.pathname);
+      if (!m) return;
+      var phone = /iPhone|iPod|Android.+Mobile|Windows Phone|Mobile.+Firefox|Opera Mini/i.test(navigator.userAgent);
+      var live = ['plantmatter.kr', 'www.plantmatter.kr'].indexOf(location.hostname) > -1;
+      var l = /[?&]lang=(ko|en|ja)(&|$)/.exec(location.search);
+      location.replace((phone && live ? 'https://m.plantmatter.kr' : '') + '/product/?id=' + encodeURIComponent(m[1]) + (l ? '&lang=' + l[1] : ''));
+    })();
+  </script>
   <title>페이지를 찾을 수 없습니다 — PLANT MATTER</title>
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png?v=2">
