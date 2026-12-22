@@ -122,7 +122,7 @@
     if (open) setTimeout(() => input.focus({ preventScroll: true }), 320);   // 판이 거의 내려온 뒤 커서 (화면 흔들림 없이)
     else { input.value = ''; showResults(''); searchOpen.focus(); }
   };
-  searchOpen.addEventListener('click', () => { setMenu(null); setSearch(true); });
+  searchOpen.addEventListener('click', () => { setMenu(null); renderBrowse(); setSearch(true); if (!popular) loadPopular().then(renderBrowse); });
   search.querySelectorAll('[data-search-close]').forEach((el) => el.addEventListener('click', () => setSearch(false)));
   /* 등록된 식물(products.js) 중 이름(한·영·일)이나 학명이 맞는 것을 입력하는 동안 바로 보여줌.
      띄어쓰기·따옴표는 무시 ('무룽라야' → 무룽 라야) */
@@ -135,8 +135,88 @@
     return (window.PM_PRODUCTS || []).filter((p) => !/^pm-test/.test(p.id) &&   // 결제 테스트 상품(pm-test-…)은 검색에 안 나옴 — 주소로만 (2026-12-21)
       [p.id, ...Object.values(p.name || {}), (p.sci || []).join(' '), (p.sciName || []).join(' '), p.sub || '', p.code || '', ...Object.values(p.origin || {})].some((v) => norm(v).includes(nq)));
   };
+  /* ---------- 검색어가 없을 때 추천 = 시안 B '세 칸 글자형' (사장님 지시 2026-12-23 'PC 검색창도 모바일처럼 누르면 다양하게 추천' → 시안 A · B · C 중 B) ----------
+     추천 검색어(판매 중인 식물이 많은 속 6개 · 누르면 그 말로 검색) · 추천 카테고리(01~05 · 모바일과 같은 순서 — 방문자 많은 순, Supabase popular_categories)
+     · 새롭게 입고된 식물(최근 올린 식물 3개 · 판매 중인 것 먼저 · 작은 사진 + 이름 + 가격) — 글자를 입력하면 숨고 검색 결과 */
+  const browseEl = search.querySelector('[data-search-browse]');
+  const POP_N = 5;
+  const POP_KEY = 'pm-popcats';
+  const SB_KEY = 'sb_publishable_qJhjHRcc95Ew7bYRs3Qt4A_N0nQw9hu';   // 공개 키 (auth.js · products.js 와 같음). 시크릿 키는 절대 넣지 말 것
+  let popular = null;
+  let popLoading = null;
+  const loadPopular = () => {
+    if (popLoading) return popLoading;
+    try {
+      const c = JSON.parse(sessionStorage.getItem(POP_KEY) || 'null');
+      if (c && Array.isArray(c.rows) && Date.now() - c.t < 3600e3) { popular = c.rows; return (popLoading = Promise.resolve()); }
+    } catch (e) { /* 저장소를 못 쓰면 새로 읽음 */ }
+    popLoading = fetch('https://qssrtzvipwvxcfszxomo.supabase.co/rest/v1/rpc/popular_categories', {
+      method: 'POST', headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, 'Content-Type': 'application/json' }, body: '{}',
+    }).then((r) => (r.ok ? r.json() : [])).catch(() => []).then((rows) => {
+      popular = Array.isArray(rows) ? rows.filter((x) => x && x.kind && x.id) : [];
+      try { sessionStorage.setItem(POP_KEY, JSON.stringify({ t: Date.now(), rows: popular })); } catch (e) { /* 없음 */ }
+    });
+    return popLoading;
+  };
+  const popularCats = (S) => {
+    const prods = window.PM_PRODUCTS || [];
+    const GROUPS = [
+      ['plant', '/plant/', window.PM_CATEGORIES, (p, id) => p.category === id],
+      ['collab', '/collaboration/', window.PM_COLLABS, (p, id) => !p.category && p.collab === id],
+      ['product', '/products/', window.PM_PRODUCT_LINES, (p, id) => !p.category && !p.collab && p.line === id],
+    ];
+    const cands = GROUPS.flatMap(([kind, base, list, has]) => (list || []).map((c) => {
+      const mine = prods.filter((p) => has(p, c.id));
+      return { kind, id: c.id, name: c.name, href: `${base}?c=${encodeURIComponent(c.id)}`, n: mine.length, sale: S ? mine.filter(S.onSale).length : mine.length };
+    })).filter((c) => c.n > 0);
+    const rank = (c) => { const i = (popular || []).findIndex((r) => r.kind === c.kind && r.id === c.id); return i < 0 ? 1e9 : i; };
+    return cands.sort((a, b) => rank(a) - rank(b) || b.sale - a.sale || b.n - a.n).slice(0, POP_N);
+  };
+  const freshPlants = (S, n) => {
+    const plants = (window.PM_PRODUCTS || []).filter((p) => p.category && (!S || S.category(p.category)))
+      .sort((a, b) => (Date.parse(b.created) || 0) - (Date.parse(a.created) || 0));
+    return [...(S ? plants.filter(S.onSale) : []), ...plants].filter((p, i, all) => all.indexOf(p) === i).slice(0, n);
+  };
+  /* 추천 검색어 = 판매 중인 식물이 많은 속(屬) — 이름 첫 낱말(지금 언어)로 보여 주고 누르면 그 말로 검색 */
+  const keywordList = (S, n) => {
+    const by = new Map();
+    (window.PM_PRODUCTS || []).filter((p) => p.category && !/^pm-test/.test(p.id)).forEach((p) => {
+      const genus = String((p.sci || [])[0] || '').trim().split(/\s+/)[0];
+      if (!genus) return;
+      const nm = S ? S.nameOf(p, lang) : (p.name && (p.name[lang] || p.name.ko)) || '';
+      const word = String(nm).split(/[\s・·]/)[0] || genus;
+      const g = by.get(genus) || { word, n: 0, sale: 0 };
+      g.n += 1; if (!S || S.onSale(p)) g.sale += 1;
+      by.set(genus, g);
+    });
+    return [...by.values()].sort((a, b) => b.sale - a.sale || b.n - a.n).slice(0, n).map((g) => g.word);
+  };
+  const priceOf = (S, p) => (p.price == null ? t('priceAsk') : S ? S.money(p.price, lang) : `₩ ${Number(p.price).toLocaleString('ko-KR')}`);
+  const renderBrowse = () => {
+    if (!browseEl) return;
+    const S = window.PM_SHOP;
+    const nm = (p) => { const n = S ? S.nameOf(p, lang) : (p.name && (p.name[lang] || p.name.ko)) || p.id; return S ? S.nameHtml(n) : escHtml(n); };
+    const h = (k) => `<p class="search__h">${escHtml(t(k))}</p>`;
+    const kws = keywordList(S, 6);
+    const cats = popularCats(S);
+    const fresh = freshPlants(S, 3);
+    browseEl.innerHTML = `<div class="sb-cols">
+      <section class="sb-col">${kws.length ? `${h('searchKeywords')}<ul class="sb-list">${kws.map((w) => `<li><button type="button" data-q="${escHtml(w)}">${escHtml(w)}</button></li>`).join('')}</ul>` : ''}</section>
+      <section class="sb-col">${cats.length ? `${h('searchBrowse')}<ol class="sb-list">${cats.map((c, i) => `<li><a href="${c.href}"><span class="sb-num">${String(i + 1).padStart(2, '0')}</span>${escHtml(c.name)}</a></li>`).join('')}</ol>` : ''}</section>
+      <section class="sb-col">${fresh.length ? `${h('searchNew')}<ul class="sb-rows">${fresh.map((p) => `<li><a href="/product/?id=${encodeURIComponent(p.id)}"><span class="sb-rows__img${p.plain ? ' is-plain' : ''}"><img src="${escHtml(p.image)}" alt="" width="750" height="1000" loading="lazy"></span><span><span class="sb-rows__name">${nm(p)}</span><span class="sb-rows__price">${escHtml(priceOf(S, p))}</span></span></a></li>`).join('')}</ul>` : ''}</section>
+    </div>`;
+  };
+  if (browseEl) browseEl.addEventListener('click', (e) => {
+    const q = e.target.closest('[data-q]');
+    if (!q) return;
+    input.value = q.dataset.q;
+    showResults(input.value, true);
+    input.focus({ preventScroll: true });
+  });
+  (window.PM_PRODUCTS_READY || Promise.resolve()).then(renderBrowse, () => {});   // 제품 목록을 다 읽은 뒤 한 번 더 (처음 열 때 아직 못 읽었을 수 있음)
   const showResults = (q, submitted = false) => {
     const query = q.trim();
+    if (browseEl) browseEl.hidden = Boolean(query);
     if (!query) {
       resultsEl.innerHTML = '';
       msg.textContent = submitted ? t('searchEmpty') : '';
@@ -160,7 +240,7 @@
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => showResults(input.value), 120);
   });
-  langListeners.push(() => { if (search.classList.contains('is-open')) showResults(input.value); });
+  langListeners.push(() => { renderBrowse(); if (search.classList.contains('is-open')) showResults(input.value); });
   search.querySelector('form').addEventListener('submit', (e) => {
     e.preventDefault();
     clearTimeout(searchTimer);

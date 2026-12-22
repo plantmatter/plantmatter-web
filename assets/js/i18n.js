@@ -18,6 +18,7 @@ window.PM_I18N = {
     searchEmpty: '검색어를 입력해 주세요.',
     searchBrowse: '추천 카테고리',   // 검색 창 아래 추천 카테고리(방문자 많은 순 5개) · 새롭게 입고된 식물 (모바일 main.js · 사장님 지시 2026-12-18)
     searchNew: '새롭게 입고된 식물',   // 사장님 지시 2026-12-18 (처음엔 '새로 들어온 식물')
+    searchKeywords: '추천 검색어',
     account: '내 정보',
     cart: '장바구니',
     soon: '{name} · 준비 중입니다',
@@ -673,6 +674,7 @@ window.PM_I18N = {
     searchEmpty: 'Please enter a search term.',
     searchBrowse: 'Recommended categories',
     searchNew: 'New arrivals',
+    searchKeywords: 'Suggested searches',
     account: 'My account',
     cart: 'Cart',
     soon: '{name} · Coming soon',
@@ -1328,6 +1330,7 @@ window.PM_I18N = {
     searchEmpty: '検索ワードを入力してください。',
     searchBrowse: 'おすすめカテゴリー',
     searchNew: '新入荷の植物',
+    searchKeywords: 'おすすめキーワード',
     account: 'マイページ',
     cart: 'カート',
     soon: '{name} · 準備中です',

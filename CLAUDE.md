@@ -287,6 +287,12 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
   관리자 화면에서 새로 올린 상품은 도구를 돌리기 전까지 /p/<id>/ 가 404.html 을 거쳐 상품 화면으로 넘어감 (미리보기만 기본 로고)
   카톡은 같은 주소의 미리보기를 기억하므로 이미 보낸 링크는 바로 안 바뀜 — 급하면 카카오 개발자 사이트 '공유 디버거'에서 그 주소 캐시 초기화
 
+## PC 검색창 추천 = 시안 B '세 칸 글자형' (사장님 지시 2026-12-23 'PC 검색창도 모바일처럼 누르면 다양하게 추천' → 시안 A · B · C 중 B)
+
+- PC 검색창을 열면(검색어 없을 때) 입력 칸 아래 세 칸: **추천 검색어**(판매 중인 식물이 많은 속 6개 · 지금 언어의 이름 첫 낱말 — 피커스 · Ficus · フィカス · 누르면 그 말로 바로 검색) · **추천 카테고리**(01~05 · 모바일 검색과 같은 순서 = Supabase `popular_categories` 방문자 많은 순) · **새롭게 입고된 식물**(최근 올린 식물 3개 · 판매 중인 것 먼저 · 작은 사진 + 이름 + 가격 · 영어 · 일본어는 환율 금액)
+  글자를 입력하면 숨고 검색 결과 · PC main.js `renderBrowse` · `keywordList` · PC layout.js `[data-search-browse]` · PC style.css `.sb-cols` · i18n `searchKeywords`(새 글자) · `searchBrowse` · `searchNew`
+  시안 A(모바일과 같게 · 카테고리 버튼 + 사진 5개) · C(사진 카드 + 최근 검색어)는 쓰지 않음 · 모바일 검색 화면은 그대로 (추천 카테고리 버튼 + 새롭게 입고된 식물 3개)
+
 ## 로고 (사장님 지시 2026-12-17 · 새 로고로 교체)
 
 - 상단 로고 = layout.js `WORDMARK` (받은 PNG 를 따라 그린 SVG · 글자색 currentColor 라 어두운 첫 화면에서 흰색) · 화면 너비는 예전 그대로 (style.css `--logo-w` PC 200px · 모바일 148px, `aspect-ratio: 8016 / 640`)
