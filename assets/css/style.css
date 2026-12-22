@@ -1817,3 +1817,18 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 
 /* 주소록 목록 ↔ 배송지 양식 전환 (사장님 지시 2026-12-23) — 마이페이지 칸 바꿀 때와 같은 움직임 (account.js addrSwap · .my-out / .my-in) · 양식 아래 [취소]는 없앰 ('주소록으로 돌아가기' = 작성 취소) */
 .my :where([data-addr-book] > .my__pad) { transition: opacity .34s var(--ease), transform .48s var(--ease); }   /* :where — .my-out · .my-in 의 시간 · none 이 이기도록 */
+
+/* ---------- 새 비밀번호 = 시안 B '막대 + 남은 조건 한 줄' (사장님 지시 2026-12-23 · 회원가입 · 비밀번호 찾기 · 비밀번호 변경) ----------
+   form.js pw-meter · pw-match — 막대 다섯 칸이 맞출 때마다 초록 · 아래 한 줄(안내 → 남은 조건 → ✓ 사용할 수 있는 비밀번호) · 확인 칸 아래 ✓ 일치
+   ✓ 는 기준선 방식(아래 끝을 기준선에 두고 반 높이 − 글자 가운데만큼 올림 · 체크 칸과 같음) */
+.pw-meter { margin: 12px 0 0; }
+.pw-meter__bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.pw-meter__bar i { height: 3px; border-radius: 2px; background: #e6e6e6; transition: background-color .3s var(--ease); }
+.pw-meter__bar i.on { background: #2f6b3a; }
+.pw-meter__msg { margin: 8px 0 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
+.pw-meter__msg b { font-weight: 400; color: var(--text); }
+.pw-meter.is-ok .pw-meter__msg, .pw-match { color: #2f6b3a; }
+.pw-match { margin: 10px 0 0; font-size: 12px; line-height: 1.6; }
+.pw-match[hidden] { display: none; }
+.pw-meter.is-ok .pw-meter__msg::before, .pw-match::before { content: ''; position: relative; top: calc(2.5px - .38em); display: inline-block; box-sizing: border-box; width: 9px; height: 5px; margin: 0 8px 0 1px; border-left: 1.3px solid currentColor; border-bottom: 1.3px solid currentColor; transform: rotate(-45deg); vertical-align: baseline; }
+:root:lang(en) .pw-meter.is-ok .pw-meter__msg::before, :root:lang(en) .pw-match::before { top: calc(2.5px - .32em); }

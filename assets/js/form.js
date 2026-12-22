@@ -157,24 +157,58 @@
   });
   if (window.PM) window.PM.onLang(() => toggles.forEach(label));
 
-  /* 새 비밀번호 칸 아래: 조건 4가지를 보여 주고, 맞출 때마다 진하게 */
-  const ruleLists = [];
+  /* 새 비밀번호 칸 아래 = 시안 B '막대 + 남은 조건 한 줄' (사장님 지시 2026-12-23 · 회원가입 · 비밀번호 찾기 · 비밀번호 변경 같음):
+     얇은 막대 다섯 칸이 조건을 맞출 때마다 초록으로 차고, 아래 한 줄은 — 비었을 때 조건 안내(pwHint · 입력 칸 안 예시 문구는 없앰)
+     · 입력 중 '남은 조건 · 특수문자' · 다 맞추면 '✓ 사용할 수 있는 비밀번호입니다'
+     비밀번호 확인 칸(data-match) 아래: 같으면 '✓ 비밀번호가 일치합니다' */
+  const tr = (k) => (window.PM ? window.PM.t(k) : k);
+  const painters = [];
   document.querySelectorAll('.field input[data-rule="password"]').forEach((input) => {
-    const ul = document.createElement('ul');
-    ul.className = 'pw-rules';
-    ul.innerHTML = PW_CHECKS.map(([key]) => `<li data-k="${key}"></li>`).join('');
+    const box = document.createElement('div');
+    box.className = 'pw-meter';
+    box.innerHTML = `<div class="pw-meter__bar" aria-hidden="true">${PW_CHECKS.map(() => '<i></i>').join('')}</div><p class="pw-meter__msg" aria-live="polite"></p>`;
     const field = input.closest('.field');
-    field.insertBefore(ul, field.querySelector('.field__err'));
+    field.insertBefore(box, field.querySelector('.field__err'));
+    const bars = [...box.querySelectorAll('i')];
+    const msg = box.querySelector('.pw-meter__msg');
     const paint = () => {
-      PW_CHECKS.forEach(([key, ok]) => ul.querySelector(`[data-k="${key}"]`).classList.toggle('is-ok', ok(input.value)));
+      const v = input.value;
+      const left = PW_CHECKS.filter(([, ok]) => !ok(v)).map(([key]) => key);
+      const done = v ? PW_CHECKS.length - left.length : 0;
+      bars.forEach((b, i) => b.classList.toggle('on', i < done));
+      box.classList.toggle('is-ok', Boolean(v) && !left.length);
+      msg.textContent = !v ? tr('pwHint') : !left.length ? tr('pwAllOk') : `${tr('pwLeft')} · `;
+      if (v && left.length) {
+        const b = document.createElement('b');
+        b.textContent = left.map(tr).join(' · ');
+        msg.append(b);
+      }
     };
-    const words = () => PW_CHECKS.forEach(([key]) => { ul.querySelector(`[data-k="${key}"]`).textContent = window.PM ? window.PM.t(key) : key; });
-    words();
+    paint();
     input.addEventListener('input', paint);
     if (input.form) input.form.addEventListener('reset', () => setTimeout(paint, 0));
-    ruleLists.push(words);
+    painters.push(paint);
   });
-  if (window.PM) window.PM.onLang(() => ruleLists.forEach((fn) => fn()));
+  document.querySelectorAll('.field input[data-match]').forEach((input) => {
+    const other = input.form && input.form.elements[input.dataset.match];
+    if (!other) return;
+    const field = input.closest('.field');
+    const ok = document.createElement('p');
+    ok.className = 'pw-match';
+    ok.setAttribute('aria-live', 'polite');
+    ok.hidden = true;
+    field.insertBefore(ok, field.querySelector('.field__err'));
+    const paint = () => {
+      const same = Boolean(input.value) && input.value === other.value;
+      ok.hidden = !same;
+      ok.textContent = same ? tr('pwMatchOk') : '';
+    };
+    input.addEventListener('input', paint);
+    other.addEventListener('input', paint);
+    input.form.addEventListener('reset', () => setTimeout(paint, 0));
+    painters.push(paint);
+  });
+  if (window.PM) window.PM.onLang(() => painters.forEach((fn) => fn()));
 
   window.PM_FORM = { bind, bindAgree, digits, bizOk };
 })();

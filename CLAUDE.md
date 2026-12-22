@@ -279,7 +279,8 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - 카톡 · 인스타 · 문자로 보낸 링크에 **그 상품 사진 · 이름**이 보이게: 상품마다 미리보기 전용 페이지 **plantmatter.kr/p/<id>/** (PC 저장소에만 · og 태그 + 열면 바로 상품 화면 · 휴대폰은 m.plantmatter.kr · `?lang=en|ja` 면 그 언어)
   공유 이미지 = PC 저장소 `assets/img/share/<id>.jpg` (1200×630 · 목록 썸네일을 식물이 가운데 알맞은 크기로 · 키우지 않음 · 바탕은 사진 가장자리 색 · 화면 안에 오는 사진 끝은 부드럽게) · 제목 = 한국어 이름 — PLANT MATTER · 설명 = 학명(없으면 Different Plants and Matter) · **가격 · 품절은 넣지 않음** (카톡이 미리보기를 한동안 기억함)
   /product/?id=… 주소를 그대로 보내면 예전처럼 기본 로고 미리보기 (모든 상품이 같은 HTML · 미리보기는 스크립트를 실행하지 않음)
-- 상품 화면 관심 상품 줄 옆 **[공유하기]** (product.js `actsHtml` · `shareNow` · i18n `shareBtn` · `shareCopied` · `shareFail` · style.css `.pd-acts` `.pd-share`) — 휴대폰 · 태블릿은 기기 공유 창, PC 는 링크 복사 + 알림 · 보내는 주소는 늘 https://plantmatter.kr/p/<id>/
+- **[공유하기] 버튼은 지금 숨김** (사장님 지시 2026-12-23 '우선은 공유하기 버튼은 지워두자' · product.js `SHARE_ON = false` → true 면 다시 보임 · 미리보기 페이지 · 이미지 · 도구는 그대로 유지)
+  상품 화면 관심 상품 줄 옆 **[공유하기]** (product.js `actsHtml` · `shareNow` · i18n `shareBtn` · `shareCopied` · `shareFail` · style.css `.pd-acts` `.pd-share`) — 휴대폰 · 태블릿은 기기 공유 창, PC 는 링크 복사 + 알림 · 보내는 주소는 늘 https://plantmatter.kr/p/<id>/
 - **상품 썸네일(image)을 바꾸거나 · 상품을 새로 올리거나 · 이름 · 학명을 바꾸면 PC 저장소에서 `python3 tools/make_share_pages.py` 를 다시 돌려 함께 배포** (사진 파일 배포 → Supabase image 변경 → 도구 → 배포 순서) — 바뀐 상품만 파일이 바뀜 · 이미지 주소 `?v=` = 이미지 내용 해시 · 지우거나 숨긴 상품 · pm-test 상품은 페이지 · 이미지를 지움 · `--check` = 바꿀 것이 있는지만
   관리자 화면에서 새로 올린 상품은 도구를 돌리기 전까지 /p/<id>/ 가 404.html 을 거쳐 상품 화면으로 넘어감 (미리보기만 기본 로고)
   카톡은 같은 주소의 미리보기를 기억하므로 이미 보낸 링크는 바로 안 바뀜 — 급하면 카카오 개발자 사이트 '공유 디버거'에서 그 주소 캐시 초기화
@@ -303,6 +304,13 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - **휴대폰 번호 하나 = 계정 하나** — 고유 색인 `shop_customers_phone_one` · 가입 트리거가 가입 자체를 막음(계정 · 메일 안 생김 · Supabase 응답 500 `phone_taken`) → 가입 화면 휴대폰 칸에 i18n `errPhoneTaken` · 회원 정보에서 남의 번호로 바꾸면 `save_shop_customer` 가 막음
   확인 메일(코드)을 끝내지 않은 계정은 번호를 차지하지 않음 (같은 번호로 새로 가입하면 그 계정 번호를 비움 · `shop_phone_release`) · **번호 가입 여부를 미리 묻는 공개 함수는 두지 않음** (아무 번호나 가입 여부를 알아볼 수 있게 되므로 — 가입 요청은 Supabase 가 횟수 제한)
 - 개인정보처리방침 회원가입 수집 항목에 '이름' (2026-12-22 · 가입 동의 문구 i18n `privacyText`) · 공지 '개인정보처리방침 개정 안내 — 재입고 알림 반복 · 회원가입 이름' 4번 항목
+
+## 새 비밀번호 칸 = 시안 B '막대 + 남은 조건 한 줄' (사장님 지시 2026-12-23 '조금만 더 깔끔하게' → 시안 A 정돈형 · B · C 동그라미 목록 중 B)
+
+- 회원가입 · 비밀번호 찾기 · 마이페이지 비밀번호 변경 모두 같음 (한 부품 — form.js `pw-meter` · `pw-match`) · 입력 칸 안 예시 문구(placeholder pwHint)는 없앰 (아래 한 줄과 겹쳐서)
+- 칸 아래 **얇은 막대 다섯 칸**이 조건(8자 이상 · 영어 대문자 · 소문자 · 숫자 · 특수문자 — form.js `PW_CHECKS`)을 맞출 때마다 초록(#2f6b3a)으로 참 · 그 아래 한 줄 = 비었을 때 조건 안내(i18n `pwHint`) → 입력 중 '남은 조건 · 특수문자'(`pwLeft` · 못 맞춘 것만) → 다 맞추면 초록 '✓ 사용할 수 있는 비밀번호입니다'(`pwAllOk`)
+- 비밀번호 확인 칸 아래: 같으면 초록 '✓ 비밀번호가 일치합니다'(`pwMatchOk`) · 다르면 아무것도 없음(저장할 때 '일치하지 않습니다' 오류는 그대로)
+- ✓ 는 기준선 방식(체크 칸 · 점과 같음 · 픽셀 손질 없이) · style.css 맨 아래 '새 비밀번호 = 시안 B' 묶음
 
 ## 관심 상품 (사장님 지시 2026-12-22 · 상품 화면 '관심 상품에 담기'만)
 

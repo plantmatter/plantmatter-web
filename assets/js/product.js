@@ -446,10 +446,11 @@
      휴대폰 · 태블릿 = 기기 공유 창 · PC = 링크 복사 + 알림 · 영어 · 일본어 화면에서 보내면 받는 쪽도 같은 언어 (?lang=) */
   const SHARE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M8 11H6.5a1.5 1.5 0 0 0-1.5 1.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5a1.5 1.5 0 0 0-1.5-1.5H16"/></svg>';
   const shareUrl = (lang) => `https://plantmatter.kr/p/${encodeURIComponent(p.id)}/${lang && lang !== 'ko' ? `?lang=${lang}` : ''}`;
-  const actsHtml = () => `
+  const SHARE_ON = false;   // [공유하기] 버튼 — 사장님 지시 2026-12-23 '우선은 지워두자' (true 로 바꾸면 다시 보임 · 공유 미리보기 페이지 /p/<id>/ 는 그대로 둠)
+  const actsHtml = () => (!SHARE_ON ? wishHtml() : `
         <div class="pd-acts">${wishHtml()}
           <button class="pd-share" type="button" data-share>${SHARE_ICON}<span>${esc(t('shareBtn'))}</span></button>
-        </div>`;
+        </div>`);
   const copyText = async (text) => {
     try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
     const ta = document.createElement('textarea');   // 예전 브라우저 · 권한 없을 때
