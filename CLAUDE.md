@@ -279,7 +279,8 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - 카톡 · 인스타 · 문자로 보낸 링크에 **그 상품 사진 · 이름**이 보이게: 상품마다 미리보기 전용 페이지 **plantmatter.kr/p/<id>/** (PC 저장소에만 · og 태그 + 열면 바로 상품 화면 · 휴대폰은 m.plantmatter.kr · `?lang=en|ja` 면 그 언어)
   공유 이미지 = PC 저장소 `assets/img/share/<id>.jpg` (1200×630 · 목록 썸네일을 식물이 가운데 알맞은 크기로 · 키우지 않음 · 바탕은 사진 가장자리 색 · 화면 안에 오는 사진 끝은 부드럽게) · 제목 = 한국어 이름 — PLANT MATTER · 설명 = 학명(없으면 Different Plants and Matter) · **가격 · 품절은 넣지 않음** (카톡이 미리보기를 한동안 기억함)
   /product/?id=… 주소를 그대로 보내면 예전처럼 기본 로고 미리보기 (모든 상품이 같은 HTML · 미리보기는 스크립트를 실행하지 않음)
-- 상품 화면 관심 상품 줄 옆 **[공유하기]** (product.js `actsHtml` · `shareNow` · i18n `shareBtn` · `shareCopied` · `shareFail` · style.css `.pd-acts` `.pd-share`) — 휴대폰 · 태블릿은 기기 공유 창, PC 는 링크 복사 + 알림 · 보내는 주소는 늘 https://plantmatter.kr/p/<id>/
+- **[공유하기] 버튼은 지금 숨김** (사장님 지시 2026-12-23 '우선은 공유하기 버튼은 지워두자' · product.js `SHARE_ON = false` → true 면 다시 보임 · 미리보기 페이지 · 이미지 · 도구는 그대로 유지)
+  상품 화면 관심 상품 줄 옆 **[공유하기]** (product.js `actsHtml` · `shareNow` · i18n `shareBtn` · `shareCopied` · `shareFail` · style.css `.pd-acts` `.pd-share`) — 휴대폰 · 태블릿은 기기 공유 창, PC 는 링크 복사 + 알림 · 보내는 주소는 늘 https://plantmatter.kr/p/<id>/
 - **상품 썸네일(image)을 바꾸거나 · 상품을 새로 올리거나 · 이름 · 학명을 바꾸면 PC 저장소에서 `python3 tools/make_share_pages.py` 를 다시 돌려 함께 배포** (사진 파일 배포 → Supabase image 변경 → 도구 → 배포 순서) — 바뀐 상품만 파일이 바뀜 · 이미지 주소 `?v=` = 이미지 내용 해시 · 지우거나 숨긴 상품 · pm-test 상품은 페이지 · 이미지를 지움 · `--check` = 바꿀 것이 있는지만
   관리자 화면에서 새로 올린 상품은 도구를 돌리기 전까지 /p/<id>/ 가 404.html 을 거쳐 상품 화면으로 넘어감 (미리보기만 기본 로고)
   카톡은 같은 주소의 미리보기를 기억하므로 이미 보낸 링크는 바로 안 바뀜 — 급하면 카카오 개발자 사이트 '공유 디버거'에서 그 주소 캐시 초기화
