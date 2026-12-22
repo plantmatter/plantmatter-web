@@ -309,6 +309,7 @@ ${collabItems}
     ceo: '이성범',
     bizNo: '740-10-03079',   // 사업자등록번호 — '사업자정보확인'(공정거래위원회) 링크도 이 번호로
     mailOrderNo: '제2026-용인수지-3916호',
+    escrowMid: 'plantmat46',   // 구매안전서비스(KG이니시스 에스크로) 상점아이디 — 하단 마크 · '가입 사실 확인' 링크 (비우면 안 보임 · 사장님 2026-12-23 인증마크 발급)
     addr: '경기도 용인시 수지구 용구대로2771번길 66, 상가동 지하1층 B04호 (죽전동, 용인수지벽산타운2단지)',
     phone: '010-8746-3917',  // 고객센터 전화 (하단 '대표번호')
     hours: '평일 10:00 - 18:00',   // 고객센터 운영 시간 (대표번호 옆에 괄호로)
@@ -339,6 +340,23 @@ ${collabItems}
   var OUT = ' target="_blank" rel="noopener"';
   var bizDigits = BIZ.bizNo.replace(/\D/g, '');
   var bizBit = function (key, label, value, html, wrap) { return value ? '<span class="foot__bi' + (wrap ? ' is-wrap' : '') + '">' + (key ? '<span data-i18n="' + key + '">' + label + '</span>: ' : '') + (html || escH(value)) + '</span>' : ''; };
+  /* 구매안전서비스 표시 (전자상거래법 · 현금 결제를 받으므로 · 사장님 2026-12-23) — 이니시스가 준 인증마크(에스크로 60x60 gray)와 가입 사실 확인 창
+     모바일은 사업자 정보를 접어 두어도 이 줄은 늘 보임 · PC 는 이니시스 코드처럼 작은 창(565×683)으로, 모바일은 새 탭으로 엶 */
+  var ESCROW_URL = BIZ.escrowMid ? 'https://mark.inicis.com/mark/escrow_popup_v3.php?mid=' + encodeURIComponent(BIZ.escrowMid) : '';
+  var ESCROW = ESCROW_URL ? '<div class="foot__escrow">'
+    + '<a class="foot__escrow-mark" href="' + ESCROW_URL + '"' + OUT + ' data-escrow-check aria-label="구매안전서비스 가입 사실 확인" data-i18n-attr="aria-label: footEscrowAria">'
+    + '<img src="https://image.inicis.com/mkt/certmark/escrow/escrow_60x60_gray.png" alt="" width="30" height="30" loading="lazy" onerror="this.parentNode.hidden=true"></a>'
+    + '<p><span class="foot__escrow-t" data-i18n="footEscrow">구매안전서비스</span> <span data-i18n="footEscrowText">현금(계좌이체 · 무통장입금)으로 결제하실 때 플랜트매터가 가입한 KG이니시스의 구매안전서비스(에스크로)를 이용하실 수 있습니다.</span>'
+    + ' <a class="foot__check" href="' + ESCROW_URL + '"' + OUT + ' data-escrow-check data-i18n="footEscrowCheck">가입 사실 확인</a></p></div>' : '';
+  if (ESCROW_URL && !window.PM_ESCROW_LINK) {
+    window.PM_ESCROW_LINK = true;
+    document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[data-escrow-check]') : null;
+      if (!a || !window.matchMedia('(hover: hover) and (min-width: 900px)').matches) return;   // 모바일 · 태블릿은 새 탭 그대로
+      var w = window.open(a.href, 'mark', 'scrollbars=no,resizable=no,width=565,height=683');
+      if (w) e.preventDefault();
+    });
+  }
   var FOOT_INFO = '<div class="foot__cols">'
     + footCol('footColCs', '고객서비스', [
       footLink('footOrders', '주문 조회', ordersHref(), ' data-orders-link'),   // 로그인 → 마이페이지 › 주문 내역 · 아니면 비회원 주문 조회 /order/ (사장님 지시 2026-12-10)
@@ -369,7 +387,7 @@ ${collabItems}
       bizBit('footMailOrder', '통신판매업신고', BIZ.mailOrderNo)
     ].filter(Boolean).join('<span class="foot__sep" aria-hidden="true"> | </span>')
     + (bizDigits.length === 10 ? ' <a class="foot__check" href="https://www.ftc.go.kr/bizCommPop.do?wrkr_no=' + bizDigits + '"' + OUT + ' data-i18n="footBizCheck">사업자정보확인</a>' : '')
-    + '</p></div>';
+    + '</p>' + ESCROW + '</div>';
 
   var BOTTOM = `  <!-- ───────── 하단 ───────── -->
   <footer class="foot">

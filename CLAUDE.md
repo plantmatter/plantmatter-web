@@ -266,6 +266,13 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - **⑤** 행사 화면 맨 아래 버튼 = 공지사항과 같은 [목록] (events.js `.ev__foot.ntc-doc__foot` · PC 가운데 180px · 모바일 전체 폭) · **[자세히 보기]가 있는 행사는 [자세히 보기] · [목록] 양옆에 나란히 같은 너비** (`.ev__actions` · 사장님 지시 2026-12-18) · **한국어 행사 날짜 = 2026.12.19~20** (공지사항과 같은 형식 · events.js `dayLabel` · `dateRange`) · PC CONTACT `.ct__sec` 1000px (제목 아래 선 = 양식 끝) · 비밀번호 조건 글씨 `--muted`(#777 · 두 사이트)
 - **모바일 개인정보처리방침 표**(처리 항목 · 국외 이전)는 옆으로 밀지 않고 줄마다 묶음으로 (사장님 지시 2026-12-18 "옆으로 밀 필요 없이 보이게") — 모바일 privacy/index.html `.legal__scroll.is-stack` · 칸마다 `data-th`(그 칸 제목) · 표를 고치면 data-th 도 같이 · 두 칸 표(수탁자)는 그대로 표
 
+## 구매안전서비스(에스크로) 표시 (2026-12-23 · 사장님이 이니시스 가맹점관리자에서 인증마크 발급)
+
+- 현금(실시간 계좌이체 · 무통장입금)을 받으므로 전자상거래법상 구매안전서비스 가입 사실을 화면에 표시 — 이니시스 에스크로 가입됨(가맹점관리자 첫 화면 왼쪽 목록 '에스크로' 초록 불)
+- **하단 사업자 정보 아래 한 줄** = 이니시스 인증마크(에스크로 60x60 gray · `image.inicis.com/mkt/certmark/escrow/escrow_60x60_gray.png`) + '구매안전서비스 …를 이용하실 수 있습니다.' + [가입 사실 확인] (`mark.inicis.com/mark/escrow_popup_v3.php?mid=plantmat46`)
+  layout.js `BIZ.escrowMid` (비우면 줄이 사라짐) · `ESCROW` · 누르면 PC 는 이니시스 코드처럼 작은 창(565×683), 모바일은 새 탭 · **모바일은 사업자 정보를 접어도 이 줄은 늘 보임** · 마크 그림이 안 열리면 그림만 숨김 · i18n `footEscrow*` · style.css `.foot__escrow`
+- **아직 안 한 것**: 결제창에서 에스크로를 고르게 하는 것 (계좌이체 · 가상계좌) — 켜면 발송 후 이니시스에 배송 등록 · 손님 구매 확정 뒤 정산으로 흐름이 바뀜 → 사장님 결정 후
+
 ## 로고 (사장님 지시 2026-12-17 · 새 로고로 교체)
 
 - 상단 로고 = layout.js `WORDMARK` (받은 PNG 를 따라 그린 SVG · 글자색 currentColor 라 어두운 첫 화면에서 흰색) · 화면 너비는 예전 그대로 (style.css `--logo-w` PC 200px · 모바일 148px, `aspect-ratio: 8016 / 640`)
