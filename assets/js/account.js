@@ -704,7 +704,8 @@
 
     /* ---------- 재입고 알림 (사장님 지시 2026-12-22 '재입고 알림 받기를 누르면 마이페이지에서도 알람') ----------
        회원으로 신청한 재입고 알림 (표 restock_alerts · 본인 것만 RLS · supabase/web36) — 입고되면 메일과 함께 여기에도
-       다시 입고됨(초록 · 알림 보낸 날 · 처음 보면 NEW) 먼저 → 기다리는 중(신청한 날 · [알림 취소]) · 보낸 알림은 30일 뒤 지워짐(개인정보처리방침)
+       다시 입고됨(초록 · 알림 보낸 날 · 처음 보면 NEW) 먼저 → 기다리는 중(신청한 날 · 다시 기다리는 반복 신청은 '지난 알림' 날) · [신청 취소] (반복 신청은 보낸 뒤에도)
+       반복 신청(web44 repeat)은 다시 품절되면 자동으로 기다리는 상태로 → 다음 입고 때 또 알림 · 예전 '한 번' 신청은 보낸 날부터 30일 뒤 지워짐
        아직 안 본 입고 알림이 있으면 왼쪽 메뉴 '재입고 알림' 옆에 빨간 점 — 그 칸을 열면 본 것으로 (이 기기 localStorage pm-rs-seen) */
     const loadRestock = (() => {
       const box = myEl.querySelector('[data-my-panel="restock"]');
@@ -738,12 +739,12 @@
             <a class="wsh__link" href="/product/?id=${encodeURIComponent(p.id)}">
               <span class="wsh__img"><img src="${esc(p.image)}" alt="" width="750" height="1000" loading="lazy"></span>
               <span class="wsh__text">
-                <span class="rsm__state">${fresh ? `<b class="rsm__new">${esc(t('newTag'))}</b>` : ''}${esc(t(arrived ? 'rsMyArrived' : 'rsMyWaiting'))} · ${esc(arrived ? day(r.notified_at) : `${t('rsMyAsked')} ${day(r.created_at)}`)}</span>
+                <span class="rsm__state">${fresh ? `<b class="rsm__new">${esc(t('newTag'))}</b>` : ''}${esc(t(arrived ? 'rsMyArrived' : 'rsMyWaiting'))} · ${esc(arrived ? day(r.notified_at) : r.last_notified_at ? `${t('rsMyLast')} ${day(r.last_notified_at)}` : `${t('rsMyAsked')} ${day(r.created_at)}`)}</span>
                 <span class="wsh__name">${S.nameHtml(name)}</span>
                 <span class="wsh__price${sold ? ' is-sold' : ''}">${esc(sold ? S.soldLabel(p, t) : p.price == null ? t('priceAsk') : S.money(p.price, lang))}</span>
               </span>
             </a>
-            ${arrived ? '' : `<button class="rsm__cancel" type="button" data-rsm-cancel="${esc(p.id)}">${esc(t('rsCancel'))}</button>`}
+            ${arrived && !r.repeat ? '' : `<button class="rsm__cancel" type="button" data-rsm-cancel="${esc(p.id)}">${esc(t('rsCancel'))}</button>`}
           </li>`;
         }).join('');
       };
@@ -763,7 +764,7 @@
         const id = b.dataset.rsmCancel;
         const r = await window.PM_SHOP.payCall({ action: 'restock_unsub', id }, await A.accessToken()).catch(() => null);
         if (!r || !r.ok) { b.disabled = false; PM.toast(t('rsErr')); return; }
-        rows = rows.filter((x) => !(x.product_id === id && !x.notified_at));
+        rows = rows.filter((x) => x.product_id !== id);   // 반복 신청은 보낸 뒤에도 남아 있으니 그 상품 줄을 모두
         draw();
         PM.toast(t('rsCanceled'));
       });
@@ -773,7 +774,7 @@
         if (!c || !u) return;
         uid = u.id;
         try {
-          const { data, error } = await c.from('restock_alerts').select('product_id,created_at,notified_at').eq('user_id', u.id).order('created_at', { ascending: false }).limit(100);
+          const { data, error } = await c.from('restock_alerts').select('product_id,created_at,notified_at,last_notified_at,repeat').eq('user_id', u.id).order('created_at', { ascending: false }).limit(100);
           if (error) throw error;
           await (window.PM_PRODUCTS_READY || Promise.resolve());
           rows = data || [];

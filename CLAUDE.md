@@ -123,10 +123,16 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 
 - 품절 상품 화면: [품절] 옆 **[재입고 알림 신청]** → 이메일 + 개인정보 동의(필수) → 결제 서버 shop-payment `action=restock_sub` (product.js · i18n `rs*`)
   품절일 때만 받음 · 같은 상품 · 같은 이메일은 한 번 · 같은 곳(IP) 1시간 10건 · 회원은 이메일을 채워 두고 기기가 달라도 신청 상태 · 취소가 이어짐 · 비회원 취소 token 은 그 기기에만 (localStorage `pm-restock`)
-- **다시 판매 중이 되면 자동으로 메일 한 번** (ko · en · ja · 신청한 쪽 PC/모바일 상품 링크): 표 `restock_alerts` · 트리거 `shop_products_restock` → pg_net → `action=restock_send` (supabase/web36)
+- **상품마다 한 번만 등록 · 다시 품절되면 다음 입고 때도 자동으로** (사장님 지시 2026-12-22 '같은 제품이 중복으로 등록되지 않게, 단 재입고 후 다시 품절이 되면 자동으로 다음 재입고시에도 알람') — supabase/web44
+  같은 상품 · 같은 이메일(회원은 같은 계정)은 한 줄만 (`restock_alerts_one` · `restock_alerts_one_user` 고유 색인) · 다시 신청하면 새 줄 대신 그 줄을 다시 기다리는 상태로 (shop-payment `handleRestockSub`)
+  `repeat` = true(2026-12-22 이후 '입고될 때마다' 동의로 신청) → 알림을 보낸 뒤 **판매 중 → 품절**이 되면 DB(`restock_kick`)가 `notified_at` 을 비워 다시 기다림 → 다음 입고 때 또 메일 · 예전 '한 번' 신청(repeat false)은 그대로 한 번만 (다시 신청하면 새 동의로 repeat)
+  알림 요청은 **품절 → 판매 중**으로 바뀔 때만 (판매 중인 채 가격 등을 고쳐도 보내지 않음) · 마지막 알림 뒤 1시간 안에는 다시 보내지 않음(`RESTOCK_COOLDOWN_MIN` · 결제 실패 · 취소로 잠깐 품절됐다 돌아올 때) · `last_notified_at` = 마지막으로 보낸 때
+  반복 신청 메일 끝에 **'재입고 알림 그만 받기'** 링크 (`…/product/?id=…&rs_off=token` → product.js 가 그 신청을 지우고 주소에서 뺌) · 마이페이지 › 재입고 알림은 반복 신청이면 보낸 뒤에도 [신청 취소] · 다시 기다리는 줄은 '지난 알림 날짜'
+  보관: 신청을 취소할 때까지 (신청일 · 다시 신청한 날과 마지막 알림일이 모두 1년 지나면 삭제) — 개인정보처리방침 2026-12-22 개정 · 공지 '개인정보처리방침 개정 안내 — 재입고 알림 반복' · 동의 문구 i18n `rsText` · `rsAgreeText`
+- **다시 판매 중이 되면 자동으로 메일** (ko · en · ja · 신청한 쪽 PC/모바일 상품 링크): 표 `restock_alerts` · 트리거 `shop_products_restock` → pg_net → `action=restock_send` (supabase/web36 · web44)
   관리자가 재고 · 상태를 바꾸든, 주문 취소 · 결제 실패로 재고가 돌아오든 같음 · 판매 중 = SQL `shop_product_on_sale` = 서버 `onSaleRow` (상태 판매 중 · 재고 0 아님 · 프리오더 마감 아님 — 두 곳 같게)
   못 보낸 메일은 다시 기다리는 신청으로 (`mail_error`) · 관리자 페이지 제품 목록에 '재입고 알림 N명'
-- 보관: 보낸 날부터 30일 · 입고 안 되면 신청일부터 1년 · 취소하면 바로 삭제 — 개인정보처리방침 (2026-12-14 개정 · 공지사항 '개인정보처리방침 개정 안내 — 재입고 알림')
+- 보관 (예전 '한 번' 신청 · repeat false): 보낸 날부터 30일 · 입고 안 되면 신청일부터 1년 · 취소하면 바로 삭제 — 개인정보처리방침 (2026-12-14 개정) · 반복 신청은 위 web44 보관
 - **마이페이지 › 재입고 알림** (사장님 지시 2026-12-22 '재입고 알림 받기를 누르면 마이페이지에서도 알람'): 회원으로 신청한 알림 (표 `restock_alerts` 의 user_id · 본인 것만 RLS) — 메뉴 '관심 상품' 아래 `#restock`
   다시 입고됨(초록 '다시 입고되었습니다 · 보낸 날' · 처음 보면 NEW) 먼저 → 기다리는 중(회색 '입고되면 알려 드립니다 · 신청 날' · [신청 취소] = `action=restock_unsub`) · 줄을 누르면 상품 화면 · 보낸 알림은 30일 뒤 지워짐
   **안 본 입고 알림이 있으면 메뉴 '재입고 알림' 옆 빨간 점** (글씨 높이 가운데 · 상단 숫자와 같은 빨강 · 사장님 지시 2026-12-22) — 그 칸을 열면 본 것으로 (이 기기 localStorage `pm-rs-seen`) — account.js `loadRestock` · `panelHooks` · style.css `.rsm__*` · `.my-nav__dot` · i18n `rsMy*`

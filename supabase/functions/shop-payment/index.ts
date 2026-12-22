@@ -1105,7 +1105,8 @@ const handleShip = async (req: Request, b: Record<string, unknown>) => {
                    판매 중인지는 여기서 DB 로 다시 확인하고, 아직 안 보낸 것만 먼저 표시(notified_at)한 뒤 보내므로 누가 몇 번 불러도 한 번만 감 */
 const RESTOCK_PER_HOUR = 10;
 const RESTOCK_SENT_KEEP_DAYS = 30;     // 알림을 보낸 기록 보관 (개인정보처리방침)
-const RESTOCK_WAIT_KEEP_DAYS = 365;    // 보내지 못한 신청 보관
+const RESTOCK_WAIT_KEEP_DAYS = 365;    // 보내지 못한 신청 보관 · 반복 신청은 신청일(다시 신청한 날) 또는 마지막 알림일부터 (web44)
+const RESTOCK_COOLDOWN_MIN = 60;       // 마지막 알림 뒤 이 시간 안에는 다시 보내지 않음 (잠깐 품절됐다 돌아올 때)
 const todayKst = () => kstParts().slice(0, 10);
 /* 판매 중 — SQL public.shop_product_on_sale 과 같게 */
 const onSaleRow = (p: Record<string, any> | null) => Boolean(p) && p!.status === 'available' && (p!.stock == null || p!.stock > 0)
@@ -1113,12 +1114,15 @@ const onSaleRow = (p: Record<string, any> | null) => Boolean(p) && p!.status ===
 const RS: Record<Lang, Record<string, string>> = {
   ko: { title: '재입고 알림', lead: '신청하신 상품이 다시 입고되었습니다. 수량이 적어 먼저 주문하신 분께 판매되니, 원하시면 서둘러 확인해 주세요.',
     pre: '프리오더', priceAsk: '가격 문의', btn: '상품 보러 가기', note: '이 메일은 재입고 알림을 신청하신 분께 한 번만 보내 드립니다. 신청 정보(이메일)는 보낸 날부터 30일 뒤 지웁니다.',
+    noteRepeat: '이 메일은 재입고 알림을 신청하신 분께 보내 드립니다. 다시 품절되었다가 입고되면 그때도 알려 드립니다.', off: '재입고 알림 그만 받기',
     price: '가격', product: '상품' },
   en: { title: 'Back in stock', lead: 'The item you asked about is back in stock. Quantities are limited and go to whoever orders first, so take a look soon if you\'d like it.',
     pre: 'Pre-order', priceAsk: 'Price on request', btn: 'View the item', note: 'We send this email only once, to people who signed up for a restock alert. Your email address is deleted 30 days after this message.',
+    noteRepeat: "You're receiving this because you signed up for restock alerts. If it sells out and comes back again, we'll let you know again.", off: 'Stop restock alerts',
     price: 'Price', product: 'Item' },
   ja: { title: '再入荷のお知らせ', lead: 'お申し込みいただいた商品が再入荷しました。数量が限られており、先にご注文いただいた方に販売しますので、お早めにご確認ください。',
     pre: '予約注文', priceAsk: '価格はお問い合わせ', btn: '商品を見る', note: 'このメールは再入荷のお知らせにお申し込みいただいた方に一度だけお送りしています。メールアドレスは送信日から30日後に削除します。',
+    noteRepeat: 'このメールは再入荷のお知らせにお申し込みいただいた方にお送りしています。再び品切れになって入荷したときも、またお知らせします。', off: '再入荷のお知らせを停止',
     price: '価格', product: '商品' },
 };
 const rsName = (p: Record<string, any>, lang: Lang) => {
@@ -1151,6 +1155,9 @@ const mailRestock = async (a: Record<string, any>, p: Record<string, any>) => {
   const name = rsName(p, lang);
   const site = SITES[a.site === 'm' ? 'm' : 'pc'];
   const link = `${site}${lang === 'ja' ? '/ja' : ''}/product/?id=${encodeURIComponent(p.id)}`;
+  // 반복 신청(web44 repeat)은 다음 입고 때도 가니 '그만 받기' 링크 — 상품 화면이 token 으로 신청을 지움 (product.js rs_off)
+  const off = a.repeat && /^[a-f0-9]{36}$/.test(String(a.token ?? '')) ? `${link}&rs_off=${a.token}` : '';
+  const note = a.repeat ? L.noteRepeat : L.note;
   const img = absImg(p.image);
   const price = p.price == null ? L.priceAsk : won(p.price);
   const font = "-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Hiragino Sans',sans-serif";
@@ -1165,10 +1172,10 @@ ${img ? `<a href="${esc(link)}" style="display:block;margin:0 0 16px"><img src="
 <tr><th style="text-align:left;vertical-align:top;width:110px;padding:10px 12px 10px 0;border-top:1px solid #e8e8e8;color:#777;font-weight:400;font-size:13px">${esc(L.price)}</th><td style="padding:10px 0;border-top:1px solid #e8e8e8">${esc(price)}</td></tr>
 <tr><td colspan="2" style="border-top:1px solid #e8e8e8;font-size:0;line-height:0">&nbsp;</td></tr></table>
 <p style="margin:24px 0 0"><a href="${esc(link)}" style="display:inline-block;padding:11px 20px;border:1px solid #171717;background:#171717;color:#ffffff;text-decoration:none;font-size:13px">${esc(L.btn)}</a></p>
-<p style="margin:32px 0 0;color:#777;font-size:12px">${esc(L.note)}<br>${esc(M[lang].contact)}: <a href="mailto:${esc(BIZ.email)}" style="color:#777">${esc(BIZ.email)}</a> · ${esc(BIZ.phone)}</p>
+<p style="margin:32px 0 0;color:#777;font-size:12px">${esc(note)}${off ? ` <a href="${esc(off)}" style="color:#777">${esc(L.off)}</a>` : ''}<br>${esc(M[lang].contact)}: <a href="mailto:${esc(BIZ.email)}" style="color:#777">${esc(BIZ.email)}</a> · ${esc(BIZ.phone)}</p>
 <p style="margin:16px 0 0;padding-top:16px;border-top:1px solid #e8e8e8;color:#999;font-size:11px;line-height:1.6">${esc(BIZ.name)} | ${esc(M[lang].ceo)} ${esc(BIZ.ceo)} | ${esc(M[lang].bizNo)} ${esc(BIZ.bizNo)} | ${esc(M[lang].mailOrder)} ${esc(BIZ.mailOrderNo)}<br>${esc(BIZ.addr)}</p>
 </div></div>`;
-  const textBody = [L.title, '', L.lead, '', `${L.product}: ${name}`, `${L.price}: ${price}`, '', `${L.btn}: ${link}`, '', L.note].join('\n');
+  const textBody = [L.title, '', L.lead, '', `${L.product}: ${name}`, `${L.price}: ${price}`, '', `${L.btn}: ${link}`, '', note, ...(off ? [`${L.off}: ${off}`] : [])].join('\n');
   try {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -1183,8 +1190,11 @@ const sendRestock = async (id: string) => {
   const p = await getProduct(id);
   if (!onSaleRow(p)) return { sent: 0, failed: 0, onSale: false };
   const now = new Date().toISOString();
+  const cool = new Date(Date.now() - RESTOCK_COOLDOWN_MIN * 60e3).toISOString();
   // 아직 안 보낸 신청을 먼저 '보냄'으로 표시하며 가져옴 → 동시에 불려도 같은 신청을 두 번 잡지 않음
-  const cr = await api(`/rest/v1/restock_alerts?product_id=eq.${encodeURIComponent(id)}&notified_at=is.null&select=id,email,lang,site`, {
+  // 마지막 알림 뒤 1시간 안이면 건너뜀 (결제 실패 · 취소로 잠깐 품절됐다 돌아올 때 메일이 거듭 가지 않게 — 기다리는 상태로 남아 다음 입고 때 감)
+  const coolOr = encodeURIComponent(`(last_notified_at.is.null,last_notified_at.lt."${cool}")`);
+  const cr = await api(`/rest/v1/restock_alerts?product_id=eq.${encodeURIComponent(id)}&notified_at=is.null&or=${coolOr}&select=id,email,lang,site,token,repeat`, {
     method: 'PATCH', headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
     body: JSON.stringify({ notified_at: now, mail_error: null }),
   });
@@ -1198,7 +1208,11 @@ const sendRestock = async (id: string) => {
       console.error('restock mail', a.id, err);
       await api(`/rest/v1/restock_alerts?id=eq.${a.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
         body: JSON.stringify({ notified_at: null, mail_error: err.slice(0, 300) }) });
-    } else sent++;
+    } else {
+      sent++;
+      await api(`/rest/v1/restock_alerts?id=eq.${a.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify({ last_notified_at: now }) });
+    }
   }
   return { sent, failed, onSale: true };
 };
@@ -1220,23 +1234,41 @@ const handleRestockSub = async (req: Request, b: Record<string, unknown>) => {
     const r = await api(`/rest/v1/restock_alerts?select=id&ip_hash=eq.${ipHash}&created_at=gte.${since}&limit=${RESTOCK_PER_HOUR}`);
     if (r.ok && (await r.json()).length >= RESTOCK_PER_HOUR) return json(req, 429, { error: 'rate' });
   }
-  // 보관 기간이 지난 신청 · 보낸 기록 지우기
+  // 보관 기간이 지난 신청 · 보낸 기록 지우기 — 예전(한 번) 신청: 보낸 날부터 30일 · 못 보내면 1년 / 반복 신청: 신청일(다시 신청한 날)과 마지막 알림일이 모두 1년 지난 것
   const sentCut = new Date(Date.now() - RESTOCK_SENT_KEEP_DAYS * 864e5).toISOString();
   const waitCut = new Date(Date.now() - RESTOCK_WAIT_KEEP_DAYS * 864e5).toISOString();
-  await api(`/rest/v1/restock_alerts?or=(notified_at.lt."${sentCut}",and(notified_at.is.null,created_at.lt."${waitCut}"))`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+  await api(`/rest/v1/restock_alerts?or=(and(repeat.is.false,notified_at.lt."${sentCut}"),and(repeat.is.false,notified_at.is.null,created_at.lt."${waitCut}"),and(repeat.is.true,consent_at.lt."${waitCut}",or(last_notified_at.is.null,last_notified_at.lt."${waitCut}")))`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
 
   const userId = await userIdOf(req);
-  const token = Array.from(crypto.getRandomValues(new Uint8Array(18)), (x) => x.toString(16).padStart(2, '0')).join('');
   const lang = b.lang === 'en' || b.lang === 'ja' ? b.lang : 'ko';
+  const site = b.site === 'm' ? 'm' : 'pc';
+  const nowIso = new Date().toISOString();
+  /* 같은 상품에 이미 있는 신청 (같은 이메일 · 회원은 같은 계정) — 새 줄을 만들지 않음 (사장님 지시 2026-12-22 '같은 제품이 중복으로 등록되지 않게') */
+  const ors = [`email.eq."${email}"`];   // 이메일의 . @ + 는 따옴표 · 주소 인코딩으로 (PostgREST or= 안)
+  if (userId) ors.push(`user_id.eq.${userId}`);
+  const ex = await api(`/rest/v1/restock_alerts?product_id=eq.${encodeURIComponent(id)}&or=${encodeURIComponent(`(${ors.join(',')})`)}&select=id,email,user_id,notified_at,repeat&order=created_at.desc`);
+  const found = ex.ok ? await ex.json() as Record<string, any>[] : [];
+  if (found.length) {
+    const keep = found.find((x) => userId && x.user_id === userId) ?? found[0];
+    for (const x of found) if (x.id !== keep.id) await api(`/rest/v1/restock_alerts?id=eq.${x.id}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });   // 이메일 줄 · 회원 줄이 따로 있었으면 하나로
+    const waiting = keep.notified_at === null && keep.repeat === true;
+    const patch: Record<string, unknown> = waiting
+      ? (userId && !keep.user_id ? { user_id: userId } : {})   // 이미 기다리는 중 — 회원 본인 것이면 회원으로 이어 둠
+      : { repeat: true, notified_at: null, mail_error: null, consent_at: nowIso, lang, site, ip_hash: ipHash, ...(userId ? { user_id: userId, email } : {}) };   // 보냈던 신청 · 예전(한 번) 신청 → 새 동의로 다시 기다리는 상태로
+    if (Object.keys(patch).length) {
+      const up = await api(`/rest/v1/restock_alerts?id=eq.${keep.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(patch) });
+      if (!up.ok) { console.error('restock resub', up.status, await up.text()); return json(req, 500, { error: 'server' }); }
+    }
+    const again0 = await getProduct(id);
+    if (!waiting && onSaleRow(again0)) await sendRestock(id);
+    return json(req, 200, { ok: true, dup: waiting, email: maskEmail(email) });
+  }
+  const token = Array.from(crypto.getRandomValues(new Uint8Array(18)), (x) => x.toString(16).padStart(2, '0')).join('');
   const r = await api('/rest/v1/restock_alerts', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-    body: JSON.stringify({ product_id: id, email, user_id: userId, lang, site: b.site === 'm' ? 'm' : 'pc', token, ip_hash: ipHash, consent_at: new Date().toISOString() }),
+    body: JSON.stringify({ product_id: id, email, user_id: userId, lang, site, token, ip_hash: ipHash, consent_at: nowIso, repeat: true }),
   });
-  if (r.status === 409) {   // 같은 상품 · 같은 이메일로 이미 기다리는 중 — 회원 본인 것이면 회원으로 이어 둠
-    if (userId) await api(`/rest/v1/restock_alerts?product_id=eq.${encodeURIComponent(id)}&email=eq.${encodeURIComponent(email)}&notified_at=is.null&user_id=is.null`, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ user_id: userId }) });
-    return json(req, 200, { ok: true, dup: true, email: maskEmail(email) });
-  }
+  if (r.status === 409) return json(req, 200, { ok: true, dup: true, email: maskEmail(email) });   // 동시에 두 번 눌렀을 때
   if (!r.ok) { console.error('restock sub', r.status, await r.text()); return json(req, 500, { error: 'server' }); }
   // 신청하는 사이에 다시 판매 중이 됐으면 바로 보냄
   const again = await getProduct(id);
@@ -1245,7 +1277,7 @@ const handleRestockSub = async (req: Request, b: Record<string, unknown>) => {
 };
 
 /* token(이 기기) 또는 로그인한 회원으로 이 상품의 기다리는 신청 찾기 */
-const restockFilter = async (req: Request, b: Record<string, unknown>) => {
+const restockFilter = async (req: Request, b: Record<string, unknown>, pendingOnly = true) => {
   const id = String(b.id ?? '');
   if (!ID_RE.test(id)) return null;
   const token = String(b.token ?? '');
@@ -1254,7 +1286,7 @@ const restockFilter = async (req: Request, b: Record<string, unknown>) => {
   const userId = await userIdOf(req);
   if (userId) ors.push(`user_id.eq.${userId}`);
   if (!ors.length) return '';
-  return `product_id=eq.${encodeURIComponent(id)}&notified_at=is.null&or=(${ors.join(',')})`;
+  return `product_id=eq.${encodeURIComponent(id)}${pendingOnly ? '&notified_at=is.null' : ''}&or=(${ors.join(',')})`;
 };
 const handleRestockState = async (req: Request, b: Record<string, unknown>) => {
   const f = await restockFilter(req, b);
@@ -1265,7 +1297,7 @@ const handleRestockState = async (req: Request, b: Record<string, unknown>) => {
   return json(req, 200, { ok: true, pending: rows.length > 0, email: rows[0] ? maskEmail(rows[0].email) : '' });
 };
 const handleRestockUnsub = async (req: Request, b: Record<string, unknown>) => {
-  const f = await restockFilter(req, b);
+  const f = await restockFilter(req, b, false);   // 반복 신청은 보낸 뒤에도 남아 있으니 모두 지움 (메일의 '그만 받기' · 마이페이지 [신청 취소])
   if (f === null) return json(req, 400, { error: 'invalid' });
   if (f) await api(`/rest/v1/restock_alerts?${f}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
   return json(req, 200, { ok: true });

@@ -480,6 +480,24 @@
     box.querySelector('[data-rs-done]').hidden = !on;
     if (on) box.querySelector('[data-rs-done-text]').textContent = t(st.member ? 'rsDoneMember' : 'rsDone', { email: st.email || '' });   // 회원 = 마이페이지 › 재입고 알림에도
   };
+  /* 메일의 '재입고 알림 그만 받기' 링크 (…/product/?id=…&rs_off=token · shop-payment mailRestock · 사장님 지시 2026-12-22 반복 알림)
+     → 그 신청을 지우고 주소에서 rs_off 를 뺌 (다시 열어도 또 지우지 않게) */
+  (() => {
+    const q = new URLSearchParams(location.search);
+    const token = q.get('rs_off');
+    const id = q.get('id');
+    if (!token || !id) return;
+    q.delete('rs_off');
+    history.replaceState(history.state, '', `${location.pathname}?${q.toString()}${location.hash}`);
+    if (!/^[a-f0-9]{36}$/.test(token)) return;
+    S.payCall({ action: 'restock_unsub', id, token }).then((r) => {
+      if (!r || !r.ok) { PM.toast(t('rsErr')); return; }
+      rsSave(id, null);
+      rsState[id] = { pending: false };
+      if (p && p.id === id) paintRestock();
+      PM.toast(t('rsOff'));
+    }).catch(() => PM.toast(t('rsErr')));
+  })();
   const setupRestock = () => {
     if (!main.querySelector('[data-rs]') || !p) return;
     const id = p.id;
