@@ -1786,10 +1786,11 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 .my-main .addr-list { display: grid; gap: 12px; margin-top: 14px; }
 .my-main .addr-item { position: relative; padding: 22px 22px 20px; border: 0; border-radius: 16px; background: #f6f6f4; }
 .my-main .addr-item.is-default { background: #fff; box-shadow: inset 0 0 0 1px var(--text); }
-.my-main .addr-item__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 10px; padding-right: 88px; }
+.my-main .addr-item__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 10px; padding-right: 88px; }
 .my-main .addr-item__name { font-size: 15px; font-weight: 500; }
 .my-main .addr-item__def { font-size: 11.5px; letter-spacing: .02em; color: #2f6b3a; white-space: nowrap; }
-.my-main .addr-item__def::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: currentColor; vertical-align: middle; }
+.my-main .addr-item__def::before { content: ''; position: relative; top: calc(3px - .38em); display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: currentColor; vertical-align: baseline; }   /* 점 가운데 = 글자 가운데 — 아래 끝을 기준선에 두고 (반지름 − 글자 가운데 높이)만큼 올림 (체크 칸 · 재입고 점과 같은 방식) */
+:root:lang(en) .my-main .addr-item__def::before { top: calc(3px - .32em); }
 .my-main .addr-item__text { font-size: 13.5px; line-height: 1.75; color: var(--mid); overflow-wrap: anywhere; }
 .my-main .addr-item.is-empty .addr-item__text { color: var(--muted); }
 .my-main .addr-item__act { position: absolute; top: 24px; right: 22px; margin: 0; gap: 12px; }
