@@ -866,6 +866,40 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .hit__sci i { font-style: italic; }
 .hit__price { font-size: 14px; letter-spacing: .02em; }
 .hit:hover .hit__name { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+/* 검색어가 없을 때 추천 (사장님 지시 2026-12-23 'PC 검색창도 모바일처럼 누르면 다양하게 추천' · main.js renderBrowse) */
+.search__browse { max-width: 760px; max-height: calc(100vh - 330px); margin: 8px auto 0; overflow-y: auto; scrollbar-width: none; }
+.search__browse::-webkit-scrollbar { display: none; }
+.search__browse[hidden] { display: none; }
+.search__h { margin: 0 0 14px; font-size: 11px; letter-spacing: .16em; color: var(--muted); }
+.sb-sec + .sb-sec { margin-top: 36px; }
+.search__chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.search__chips .pill { flex: none; border: 0; font-family: inherit; font-weight: 300; cursor: pointer; }
+.sb-new, .sb-rows, .sb-cards, .sb-list { margin: 0; padding: 0; list-style: none; }
+.sb-new, .sb-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+:is(.sb-new, .sb-cards, .sb-rows) a { display: block; color: var(--text); }
+:is(.sb-new__img, .sb-cards__img, .sb-rows__img) { position: relative; display: block; aspect-ratio: 3 / 4; overflow: hidden; background: #f4f4f2; }
+:is(.sb-new__img, .sb-cards__img, .sb-rows__img) img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sb-new__name, .sb-cards__name { display: block; margin-top: 10px; font-size: 13px; line-height: 1.5; }
+:is(.sb-new, .sb-cards, .sb-rows) a:hover :is(.sb-new__name, .sb-cards__name, .sb-rows__name), .sb-list :is(a, button):hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+/* 시안 B — 세 칸 글자형 */
+.sb-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.5fr); gap: 48px; }
+.sb-list li + li { margin-top: 12px; }
+.sb-list :is(a, button) { display: inline-flex; align-items: baseline; gap: 12px; padding: 0; border: 0; background: none; font: inherit; font-size: 15px; color: var(--text); cursor: pointer; text-align: left; }
+.sb-list small { font-size: 10px; letter-spacing: .14em; color: var(--muted); }
+.sb-num { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sb-rows li + li { margin-top: 14px; }
+.sb-rows a { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 16px; align-items: center; }
+.sb-rows__img { aspect-ratio: 1 / 1; }
+.sb-rows__name { display: block; font-size: 14px; line-height: 1.5; }
+.sb-rows__price { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
+/* 시안 C — 사진 카드형 */
+.sb-row-h { display: flex; justify-content: space-between; align-items: baseline; }
+.sb-clear { padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.search__chips .sb-recent { gap: 8px; padding-right: 14px; cursor: default; }
+.sb-recent button { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.sb-recent__x { font-size: 15px; line-height: 1; color: var(--muted); }
+.sb-cards__label { display: block; margin-top: 10px; font-size: 10px; letter-spacing: .14em; color: var(--muted); }
+.sb-cards__name { margin-top: 2px; }
 .search__close {
   position: absolute; top: 34px; right: var(--side);
   padding: 8px 0; border: 0; background: none; cursor: pointer;
