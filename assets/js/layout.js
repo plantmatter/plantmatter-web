@@ -409,6 +409,7 @@ ${collabItems}
         </button>
       </form>
       <p class="search__msg" aria-live="polite"></p>
+      <div class="search__browse" data-search-browse></div>   <!-- 검색어가 없을 때 보이는 추천 (main.js renderBrowse) -->
       <ul class="search__results"></ul>
       <button class="search__close" type="button" data-search-close>CLOSE</button>
     </div>
