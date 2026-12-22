@@ -304,7 +304,7 @@ window.PM_I18N = {
     privacyTitle: '개인정보처리방침',
     legalNote: '',
     termsText: '회원가입과 주문에 적용되는 PLANT MATTER 이용약관입니다.',
-    privacyText: '수집 항목: 이메일, 비밀번호, 아이디, 휴대폰 번호, 주소\n이용 목적: 회원 관리, 주문·배송, 문의 응대\n보유 기간: 회원 탈퇴 시까지 (법령에 따라 보관해야 하는 거래 기록은 정해진 기간 동안 보관)\n동의를 거부할 수 있으나, 거부하면 회원가입을 할 수 없습니다.',
+    privacyText: '수집 항목: 이메일, 비밀번호, 이름, 아이디, 휴대폰 번호, 주소\n이용 목적: 회원 관리, 주문·배송, 문의 응대\n보유 기간: 회원 탈퇴 시까지 (법령에 따라 보관해야 하는 거래 기록은 정해진 기간 동안 보관)\n동의를 거부할 수 있으나, 거부하면 회원가입을 할 수 없습니다.',
     marketingText: '새 식물 입고와 행사 소식을 이메일·문자로 보내 드립니다. 동의하지 않아도 가입할 수 있고, 마이페이지에서 언제든 바꿀 수 있습니다.',
     consentNeeded: '웹사이트를 처음 이용하시네요. 아래 항목에 동의해 주세요.',
     errPwMatch: '비밀번호가 서로 다릅니다.',
@@ -567,6 +567,9 @@ window.PM_I18N = {
     phoneVerified: '본인인증한 번호입니다.',
     errIdTaken: '이미 사용 중인 아이디입니다.',
     errIdFormat: '아이디는 2~20자로, 한글·영문·숫자와 . _ - 만 쓸 수 있습니다.',
+    fRealName: '이름',   /* 회원가입 · 회원 정보 이름 (supabase/web45 · real_name) */
+    errRealName: '이름을 정확히 입력해 주세요.',
+    errPhoneTaken: '이미 가입된 휴대폰 번호입니다. 휴대폰 번호 하나로 한 계정만 만들 수 있습니다.',   /* supabase/web45 */
     /* 장바구니 (assets/js/cart.js) */
     cartEmpty: '장바구니에 담긴 제품이 없습니다',
     cartTotal: '합계',
@@ -940,7 +943,7 @@ window.PM_I18N = {
     privacyTitle: 'Privacy Policy',
     legalNote: 'This document is provided in Korean, and the Korean text is the governing version.',
     termsText: 'These are the PLANT MATTER terms of use for accounts and orders.',
-    privacyText: 'Collected: email, password, user ID, mobile number, address\nPurpose: account management, orders and delivery, customer support\nKept until: you delete your account (transaction records required by law are kept for the legal period)\nYou may refuse, but you cannot create an account without agreeing.',
+    privacyText: 'Collected: email, password, name, user ID, mobile number, address\nPurpose: account management, orders and delivery, customer support\nKept until: you delete your account (transaction records required by law are kept for the legal period)\nYou may refuse, but you cannot create an account without agreeing.',
     marketingText: 'We will send news about new plants and events by email and SMS. You can sign up without agreeing and change this anytime in My account.',
     consentNeeded: 'Welcome to the website. Please agree to the items below.',
     errPwMatch: 'The passwords do not match.',
@@ -1203,6 +1206,9 @@ window.PM_I18N = {
     phoneVerified: 'Verified number.',
     errIdTaken: 'This ID is already taken.',
     errIdFormat: 'Use 2–20 characters: Korean or English letters, numbers, and . _ - only.',
+    fRealName: 'Name',
+    errRealName: 'Please enter your name.',
+    errPhoneTaken: 'This mobile number is already registered. Each mobile number can be used for one account only.',
     /* Cart */
     cartEmpty: 'Your cart is empty',
     cartTotal: 'Total',
@@ -1576,7 +1582,7 @@ window.PM_I18N = {
     privacyTitle: '個人情報処理方針',
     legalNote: '本書は韓国語で提供しており、韓国語版を正本とします。',
     termsText: '会員登録とご注文に適用される PLANT MATTER の利用規約です。',
-    privacyText: '収集項目：メールアドレス、パスワード、ユーザーID、携帯電話番号、住所\n利用目的：会員管理、ご注文・配送、お問い合わせ対応\n保管期間：退会まで（法令で保管が必要な取引記録は定められた期間保管）\n同意を拒否できますが、同意いただけない場合は会員登録ができません。',
+    privacyText: '収集項目：メールアドレス、パスワード、氏名、ユーザーID、携帯電話番号、住所\n利用目的：会員管理、ご注文・配送、お問い合わせ対応\n保管期間：退会まで（法令で保管が必要な取引記録は定められた期間保管）\n同意を拒否できますが、同意いただけない場合は会員登録ができません。',
     marketingText: '新しい植物の入荷やイベントのお知らせをメール・SMSでお送りします。同意しなくても登録でき、マイページでいつでも変更できます。',
     consentNeeded: 'ウェブサイトのご利用ははじめてですね。以下の項目に同意してください。',
     errPwMatch: 'パスワードが一致しません。',
@@ -1839,6 +1845,9 @@ window.PM_I18N = {
     phoneVerified: '本人確認済みの番号です。',
     errIdTaken: 'このIDはすでに使われています。',
     errIdFormat: 'IDは2〜20文字で、ハングル・英字・数字と . _ - のみ使えます。',
+    fRealName: '氏名',
+    errRealName: 'お名前を正しく入力してください。',
+    errPhoneTaken: 'この携帯電話番号はすでに登録されています。携帯電話番号1つにつき1つのアカウントのみ作成できます。',
     /* カート */
     cartEmpty: 'カートに商品がありません',
     cartTotal: '合計',

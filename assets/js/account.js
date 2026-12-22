@@ -890,10 +890,11 @@
       if (!customer) openPanel('info', false, false);   // 웹을 처음 쓰는 회원: 정보·동의 입력이 필요하니 회원 정보 칸을 먼저
       const verified = Boolean(customer && customer.identity_verified_at);
       F.phone.readOnly = verified;   // 본인인증한 번호는 고정 (서버에서도 고정)
+      F.real_name.readOnly = verified;   // 본인인증한 이름도 고정 (set_my_real_name)
       root.querySelector('[data-phone-hint]').textContent = verified ? t('phoneVerified') : '';
       nameInput.dataset.keep = (customer && customer.name) || '';
       if (customer) {
-        ['name', 'phone'].forEach((k) => { F[k].value = customer[k] || ''; });
+        ['name', 'real_name', 'phone'].forEach((k) => { F[k].value = customer[k] || ''; });
         F.marketing.checked = Boolean(customer.marketing_consent);
       } else if (!F.name.value) {
         const m = u.user_metadata || {};   // 앱에서 정한 이름이 있으면 미리 채움
@@ -977,6 +978,7 @@
       const u = A.user();
       const rows = [
         [t('fEmail'), maskEmail(u && u.email)],
+        [t('fRealName'), (customer && customer.real_name) || ''],
         [t('fUserId'), (customer && customer.name) || ''],
         [t('fPhone'), maskPhone(customer && customer.phone)],
         [t('infoMarketing'), t(customer && customer.marketing_consent ? 'infoMkOn' : 'infoMkOff')],
@@ -993,7 +995,7 @@
     infoForm.querySelector('[data-info-edit]').addEventListener('click', () => { setInfoMode(true); const f = infoForm.elements.name; if (f && !f.readOnly) f.focus(); });
     infoForm.querySelector('[data-info-cancel]').addEventListener('click', () => {
       const F = infoForm.elements;
-      if (customer) { F.name.value = customer.name || ''; F.phone.value = customer.phone || ''; F.marketing.checked = Boolean(customer.marketing_consent); }
+      if (customer) { F.name.value = customer.name || ''; F.real_name.value = customer.real_name || ''; F.phone.value = customer.phone || ''; F.marketing.checked = Boolean(customer.marketing_consent); }
       infoCheck.clear();
       showErr(infoForm, null);
       updateNameHint();
@@ -1094,6 +1096,8 @@
           marketing: infoForm.elements.marketing.checked,
           ...(firstBox.hidden ? {} : firstAgree.values()),
         });
+        const rn = val(infoForm, 'real_name');
+        if (rn && !infoForm.elements.real_name.readOnly && rn !== ((customer && customer.real_name) || '')) await A.setRealName(rn);
         customer = await A.getCustomer();
         firstBox.hidden = Boolean(customer);
         updateNameHint();
@@ -1107,6 +1111,9 @@
         if (idKey === 'errIdTaken' || idKey === 'errIdFormat') {
           infoCheck.setErr(nameInput, idKey);
           nameInput.focus();
+        } else if (idKey === 'errPhoneTaken') {
+          infoCheck.setErr(infoForm.elements.phone, idKey);
+          infoForm.elements.phone.focus();
         } else if (locked) {
           showText(infoForm, t('nameLocked', { date: fmtDate(new Date(locked[1])) }));
           try { customer = await A.getCustomer(); } catch (e2) { /* 그대로 */ }
@@ -1173,14 +1180,18 @@
       }
       try {
         const r = await A.signUp(email, form.elements.password.value, {
-          name: val(form, 'name'), phone: val(form, 'phone'),
+          name: val(form, 'name'), real_name: val(form, 'real_name'), phone: val(form, 'phone'),
           zip: val(form, 'zip'), addr: val(form, 'addr'), addr2: val(form, 'addr2'),
           marketing: Boolean(v.marketing), terms: Boolean(v.terms), privacy: Boolean(v.privacy), age14: Boolean(v.age14),
         });
         if (r.confirm) verify.open(email);
         else { PM.toast(t('welcome')); done(); }
       } catch (err) {
-        showErr(form, err);
+        /* 휴대폰 번호 하나당 한 계정 (supabase/web45): 가입 트리거가 막으면 Supabase 는 'phone_taken' (예전 방식이면 'Database error saving new user' — auth.users 트리거는 그것 하나) */
+        if (A.errorKey(err) === 'errPhoneTaken' || /database error saving new user/i.test(String((err && err.message) || ''))) {
+          check.setErr(form.elements.phone, 'errPhoneTaken');
+          form.elements.phone.focus();
+        } else showErr(form, err);
       } finally {
         busy(form, false);
       }

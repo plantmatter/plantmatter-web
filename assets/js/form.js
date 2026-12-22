@@ -33,6 +33,7 @@
     password: (v) => PW_CHECKS.every(([, ok]) => ok(v)) || 'errPwRule',   // 8자 이상 + 영어 대문자 + 소문자 + 숫자 + 특수문자 (Supabase 'Lowercase, uppercase letters, digits and symbols' 와 같음)
     code: (v) => /^\d{6,10}$/.test(v) || 'errCodeFormat',   // 메일로 받은 인증 코드 (기본 6자리)
     userid: (v) => /^[가-힣A-Za-z0-9._-]{2,20}$/.test(v) || 'errIdFormat',   // 아이디: 2~20자, 한글·영문·숫자 . _ -
+    realname: (v) => /^[\p{L}\p{M}][\p{L}\p{M} .'’·-]{0,39}$/u.test(v) || 'errRealName',   // 이름: 글자로 시작 · 40자까지 (숫자 · 기호 없이 · supabase/web45)
     bizno: (v) => bizOk(digits(v)) || 'errBizNo',
     url: (v) => /^(https?:\/\/)?[^\s/.]+(\.[^\s/.]+)+(\/\S*)?$/i.test(v) || 'errUrl',   // 링크 (https:// 는 없어도 됨)
     doc: (v, el) => {
