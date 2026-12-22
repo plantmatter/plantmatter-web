@@ -866,40 +866,23 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .hit__sci i { font-style: italic; }
 .hit__price { font-size: 14px; letter-spacing: .02em; }
 .hit:hover .hit__name { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
-/* 검색어가 없을 때 추천 (사장님 지시 2026-12-23 'PC 검색창도 모바일처럼 누르면 다양하게 추천' · main.js renderBrowse) */
+/* 검색어가 없을 때 추천 = 시안 B '세 칸 글자형' (사장님 지시 2026-12-23 · main.js renderBrowse) — 추천 검색어 · 추천 카테고리 · 새롭게 입고된 식물 */
 .search__browse { max-width: 760px; max-height: calc(100vh - 330px); margin: 8px auto 0; overflow-y: auto; scrollbar-width: none; }
 .search__browse::-webkit-scrollbar { display: none; }
 .search__browse[hidden] { display: none; }
 .search__h { margin: 0 0 14px; font-size: 11px; letter-spacing: .16em; color: var(--muted); }
-.sb-sec + .sb-sec { margin-top: 36px; }
-.search__chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.search__chips .pill { flex: none; border: 0; font-family: inherit; font-weight: 300; cursor: pointer; }
-.sb-new, .sb-rows, .sb-cards, .sb-list { margin: 0; padding: 0; list-style: none; }
-.sb-new, .sb-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
-:is(.sb-new, .sb-cards, .sb-rows) a { display: block; color: var(--text); }
-:is(.sb-new__img, .sb-cards__img, .sb-rows__img) { position: relative; display: block; aspect-ratio: 3 / 4; overflow: hidden; background: #f4f4f2; }
-:is(.sb-new__img, .sb-cards__img, .sb-rows__img) img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.sb-new__name, .sb-cards__name { display: block; margin-top: 10px; font-size: 13px; line-height: 1.5; }
-:is(.sb-new, .sb-cards, .sb-rows) a:hover :is(.sb-new__name, .sb-cards__name, .sb-rows__name), .sb-list :is(a, button):hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
-/* 시안 B — 세 칸 글자형 */
 .sb-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.5fr); gap: 48px; }
+.sb-list, .sb-rows { margin: 0; padding: 0; list-style: none; }
 .sb-list li + li { margin-top: 12px; }
 .sb-list :is(a, button) { display: inline-flex; align-items: baseline; gap: 12px; padding: 0; border: 0; background: none; font: inherit; font-size: 15px; color: var(--text); cursor: pointer; text-align: left; }
-.sb-list small { font-size: 10px; letter-spacing: .14em; color: var(--muted); }
 .sb-num { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .sb-rows li + li { margin-top: 14px; }
-.sb-rows a { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 16px; align-items: center; }
-.sb-rows__img { aspect-ratio: 1 / 1; }
+.sb-rows a { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 16px; align-items: center; color: var(--text); }
+.sb-rows__img { position: relative; display: block; aspect-ratio: 1 / 1; overflow: hidden; background: #f4f4f2; }
+.sb-rows__img img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .sb-rows__name { display: block; font-size: 14px; line-height: 1.5; }
 .sb-rows__price { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
-/* 시안 C — 사진 카드형 */
-.sb-row-h { display: flex; justify-content: space-between; align-items: baseline; }
-.sb-clear { padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.search__chips .sb-recent { gap: 8px; padding-right: 14px; cursor: default; }
-.sb-recent button { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
-.sb-recent__x { font-size: 15px; line-height: 1; color: var(--muted); }
-.sb-cards__label { display: block; margin-top: 10px; font-size: 10px; letter-spacing: .14em; color: var(--muted); }
-.sb-cards__name { margin-top: 2px; }
+.sb-list :is(a, button):hover, .sb-rows a:hover .sb-rows__name { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 .search__close {
   position: absolute; top: 34px; right: var(--side);
   padding: 8px 0; border: 0; background: none; cursor: pointer;
@@ -1866,3 +1849,38 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 .pw-match[hidden] { display: none; }
 .pw-meter.is-ok .pw-meter__msg::before, .pw-match::before { content: ''; position: relative; top: calc(2.5px - .38em); display: inline-block; box-sizing: border-box; width: 9px; height: 5px; margin: 0 8px 0 1px; border-left: 1.3px solid currentColor; border-bottom: 1.3px solid currentColor; transform: rotate(-45deg); vertical-align: baseline; }
 :root:lang(en) .pw-meter.is-ok .pw-meter__msg::before, :root:lang(en) .pw-match::before { top: calc(2.5px - .32em); }
+
+/* ---------- 고객센터 첫 화면 = 시안 1 '도움말 먼저' (사장님 지시 2026-12-23) — CONTACT › Customer Support · help.js ----------
+   '무엇을 도와드릴까요?' + 바로가기 + 주제 카드 여섯 개 → 자주 묻는 답 → [주제 1:1 문의하기] = 양식 (.is-form) · 아래 고객센터 전화 · 이메일 */
+.ct__sec--support { display: block; }
+.ct__sec--support:not(.is-form) .hc-form, .ct__sec--support.is-form .hc, .ct__sec--support.is-form .inq-hist { display: none; }
+.hc-back { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 18px; padding: 4px 0; border: 0; background: none; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 300; letter-spacing: .02em; color: var(--mid); transition: color .2s var(--ease); }
+.hc-back:hover { color: var(--text); }
+.hc-back svg { width: 7px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.3; }
+.hc__h { margin: 0; font-size: 24px; font-weight: 400; line-height: 1.4; letter-spacing: -.01em; }
+.hc__sub { margin: 8px 0 0; font-size: 14px; line-height: 1.8; color: var(--mid); }
+.hc__quick { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0 0; }
+.hc__quick :is(a, button) { display: inline-flex; align-items: center; height: 40px; padding: 0 18px; border: 1px solid #d6d6d6; border-radius: 999px; background: #fff; font: inherit; font-size: 13px; color: var(--text); text-decoration: none; cursor: pointer; transition: border-color .2s var(--ease); }
+.hc__quick :is(a, button):hover { border-color: var(--text); }
+.hc__quick :is(a, button)::after { content: '→'; margin-left: 6px; }
+.hc__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 34px 0 0; }
+.hc__t { display: block; padding: 22px 22px 20px; border: 0; border-radius: 16px; background: #f6f6f4; font: inherit; text-align: left; color: var(--text); cursor: pointer; transition: background-color .2s var(--ease), box-shadow .2s var(--ease); }
+.hc__t b { display: block; font-size: 15px; font-weight: 500; }
+.hc__t span { display: block; margin-top: 6px; font-size: 12.5px; line-height: 1.6; color: var(--mid); }
+.hc__t:hover { background: #efefec; }
+.hc__t.is-on { background: #fff; box-shadow: inset 0 0 0 1px var(--text); }
+.hc__open { margin: 14px 0 0; padding: 26px 28px 28px; border-radius: 16px; box-shadow: inset 0 0 0 1px #e4e4e4; }
+.hc__open-t { margin: 0 0 6px; font-size: 15px; font-weight: 500; }
+.hc__qa { margin: 0; }
+.hc__qa > div { padding: 14px 0; border-bottom: 1px solid #ececec; }
+.hc__qa > div:last-child { border-bottom: 0; }
+.hc__qa dt { font-size: 14px; }
+.hc__qa dd { margin: 6px 0 0; font-size: 13px; line-height: 1.8; color: var(--mid); }
+.hc__link { color: var(--text); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; white-space: nowrap; }
+.hc__ask { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 18px; padding-top: 18px; border-top: 1px solid #ececec; font-size: 13px; color: var(--mid); }
+.hc__ask .btn-buy { flex: none; width: auto; height: 46px; padding: 0 26px; border-radius: 999px; }
+.ct .ct__sec--support .inq-hist { margin-top: 48px; }
+.hc__contact { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 40px 0 0; padding: 18px 0 0; border-top: 1px solid var(--text); font-size: 13px; color: var(--mid); }
+.hc__contact b { margin-right: 10px; font-weight: 400; color: var(--text); }
+.hc__contact a { color: inherit; }
+.hc-form { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 2fr); gap: 40px; }   /* 양식 = 예전처럼 왼쪽 '1:1 문의' · 오른쪽 양식 */

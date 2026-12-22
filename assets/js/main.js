@@ -135,8 +135,9 @@
     return (window.PM_PRODUCTS || []).filter((p) => !/^pm-test/.test(p.id) &&   // 결제 테스트 상품(pm-test-…)은 검색에 안 나옴 — 주소로만 (2026-12-21)
       [p.id, ...Object.values(p.name || {}), (p.sci || []).join(' '), (p.sciName || []).join(' '), p.sub || '', p.code || '', ...Object.values(p.origin || {})].some((v) => norm(v).includes(nq)));
   };
-  /* ---------- 검색어가 없을 때 추천 (시안 — 사장님 지시 2026-12-23 'PC 검색창도 모바일처럼 누르면 다양하게 추천') ---------- */
-  const SV = new URLSearchParams(location.search).get('sv') || 'a';
+  /* ---------- 검색어가 없을 때 추천 = 시안 B '세 칸 글자형' (사장님 지시 2026-12-23 'PC 검색창도 모바일처럼 누르면 다양하게 추천' → 시안 A · B · C 중 B) ----------
+     추천 검색어(판매 중인 식물이 많은 속 6개 · 누르면 그 말로 검색) · 추천 카테고리(01~05 · 모바일과 같은 순서 — 방문자 많은 순, Supabase popular_categories)
+     · 새롭게 입고된 식물(최근 올린 식물 3개 · 판매 중인 것 먼저 · 작은 사진 + 이름 + 가격) — 글자를 입력하면 숨고 검색 결과 */
   const browseEl = search.querySelector('[data-search-browse]');
   const POP_N = 5;
   const POP_KEY = 'pm-popcats';
@@ -160,13 +161,13 @@
   const popularCats = (S) => {
     const prods = window.PM_PRODUCTS || [];
     const GROUPS = [
-      ['plant', 'PLANT', '/plant/', window.PM_CATEGORIES, (p, id) => p.category === id],
-      ['collab', 'COLLAB', '/collaboration/', window.PM_COLLABS, (p, id) => !p.category && p.collab === id],
-      ['product', 'PRODUCT', '/products/', window.PM_PRODUCT_LINES, (p, id) => !p.category && !p.collab && p.line === id],
+      ['plant', '/plant/', window.PM_CATEGORIES, (p, id) => p.category === id],
+      ['collab', '/collaboration/', window.PM_COLLABS, (p, id) => !p.category && p.collab === id],
+      ['product', '/products/', window.PM_PRODUCT_LINES, (p, id) => !p.category && !p.collab && p.line === id],
     ];
-    const cands = GROUPS.flatMap(([kind, label, base, list, has]) => (list || []).map((c) => {
+    const cands = GROUPS.flatMap(([kind, base, list, has]) => (list || []).map((c) => {
       const mine = prods.filter((p) => has(p, c.id));
-      return { kind, label, id: c.id, name: c.name, img: c.img || (mine[0] && mine[0].image) || '', href: `${base}?c=${encodeURIComponent(c.id)}`, n: mine.length, sale: S ? mine.filter(S.onSale).length : mine.length };
+      return { kind, id: c.id, name: c.name, href: `${base}?c=${encodeURIComponent(c.id)}`, n: mine.length, sale: S ? mine.filter(S.onSale).length : mine.length };
     })).filter((c) => c.n > 0);
     const rank = (c) => { const i = (popular || []).findIndex((r) => r.kind === c.kind && r.id === c.id); return i < 0 ? 1e9 : i; };
     return cands.sort((a, b) => rank(a) - rank(b) || b.sale - a.sale || b.n - a.n).slice(0, POP_N);
@@ -190,59 +191,29 @@
     });
     return [...by.values()].sort((a, b) => b.sale - a.sale || b.n - a.n).slice(0, n).map((g) => g.word);
   };
-  /* 최근 검색어 (이 기기에만 · 서버로 보내지 않음) */
-  const RECENT_KEY = 'pm-recent-q';
-  const recentList = () => { try { const a = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string' && x).slice(0, 8) : []; } catch (e) { return []; } };
-  const recentSave = (a) => { try { if (a.length) localStorage.setItem(RECENT_KEY, JSON.stringify(a.slice(0, 8))); else localStorage.removeItem(RECENT_KEY); } catch (e) { /* 없음 */ } };
-  const recentAdd = (q) => { const v = String(q || '').trim().slice(0, 40); if (v) recentSave([v, ...recentList().filter((x) => x !== v)]); };
   const priceOf = (S, p) => (p.price == null ? t('priceAsk') : S ? S.money(p.price, lang) : `₩ ${Number(p.price).toLocaleString('ko-KR')}`);
-  const nameOf = (S, p) => (S ? S.nameOf(p, lang) : (p.name && (p.name[lang] || p.name.ko)) || p.id);
-  const thumb = (p, cls) => `<span class="${cls}${p.plain ? ' is-plain' : ''}"><img src="${escHtml(p.image)}" alt="" width="750" height="1000" loading="lazy"></span>`;
-  const head = (k) => `<p class="search__h">${escHtml(t(k))}</p>`;
-  const kwBtn = (w) => `<button class="pill" type="button" data-q="${escHtml(w)}">${escHtml(w)}</button>`;
-  const VIEWS = {
-    /* 시안 A — 모바일과 같게: 추천 카테고리(글자 버튼) + 새롭게 입고된 식물(사진 5개 한 줄) */
-    a: (S) => {
-      const cats = popularCats(S);
-      const fresh = freshPlants(S, 5);
-      return (cats.length ? `<section class="sb-sec">${head('searchBrowse')}<div class="search__chips">${cats.map((c) => `<a class="pill" href="${c.href}">${escHtml(c.name)}</a>`).join('')}</div></section>` : '')
-        + (fresh.length ? `<section class="sb-sec">${head('searchNew')}<ul class="sb-new">${fresh.map((p) => `<li><a href="/product/?id=${encodeURIComponent(p.id)}">${thumb(p, 'sb-new__img')}<span class="sb-new__name">${S ? S.nameHtml(nameOf(S, p)) : escHtml(nameOf(S, p))}</span></a></li>`).join('')}</ul></section>` : '');
-    },
-    /* 시안 B — 세 칸 글자형: 추천 검색어 · 추천 카테고리 · 새롭게 입고된 식물(작은 사진 + 이름 + 가격) */
-    b: (S) => {
-      const kws = keywordList(S, 6);
-      const cats = popularCats(S);
-      const fresh = freshPlants(S, 3);
-      return `<div class="sb-cols">
-        <section class="sb-col">${head('searchKeywords')}<ul class="sb-list">${kws.map((w) => `<li><button type="button" data-q="${escHtml(w)}">${escHtml(w)}</button></li>`).join('')}</ul></section>
-        <section class="sb-col">${head('searchBrowse')}<ol class="sb-list sb-list--num">${cats.map((c, i) => `<li><a href="${c.href}"><span class="sb-num">${String(i + 1).padStart(2, '0')}</span>${escHtml(c.name)}</a></li>`).join('')}</ol></section>
-        <section class="sb-col sb-col--wide">${head('searchNew')}<ul class="sb-rows">${fresh.map((p) => `<li><a href="/product/?id=${encodeURIComponent(p.id)}">${thumb(p, 'sb-rows__img')}<span class="sb-rows__text"><span class="sb-rows__name">${S ? S.nameHtml(nameOf(S, p)) : escHtml(nameOf(S, p))}</span><span class="sb-rows__price">${escHtml(priceOf(S, p))}</span></span></a></li>`).join('')}</ul></section>
-      </div>`;
-    },
-    /* 시안 C — 사진 카드형: 최근 검색어(이 기기) · 추천 검색어 + 추천 카테고리 사진 카드 5개 */
-    c: (S) => {
-      const rec = recentList();
-      const kws = keywordList(S, 6);
-      const cats = popularCats(S);
-      return (rec.length ? `<section class="sb-sec sb-sec--row"><div class="sb-row-h">${head('searchRecent')}<button class="sb-clear" type="button" data-recent-clear>${escHtml(t('searchRecentClear'))}</button></div><div class="search__chips">${rec.map((w) => `<span class="pill sb-recent"><button type="button" data-q="${escHtml(w)}">${escHtml(w)}</button><button class="sb-recent__x" type="button" data-recent-del="${escHtml(w)}" aria-label="${escHtml(t('searchRecentDel'))}">×</button></span>`).join('')}</div></section>` : '')
-        + (kws.length ? `<section class="sb-sec">${head('searchKeywords')}<div class="search__chips">${kws.map(kwBtn).join('')}</div></section>` : '')
-        + (cats.length ? `<section class="sb-sec">${head('searchBrowse')}<ul class="sb-cards">${cats.map((c) => `<li><a href="${c.href}"><span class="sb-cards__img">${c.img ? `<img src="${escHtml(c.img)}" alt="" width="720" height="960" loading="lazy">` : ''}</span><span class="sb-cards__label">${c.label}</span><span class="sb-cards__name">${escHtml(c.name)}</span></a></li>`).join('')}</ul></section>` : '');
-    },
-  };
   const renderBrowse = () => {
     if (!browseEl) return;
-    browseEl.className = `search__browse sv-${SV}`;
-    browseEl.innerHTML = (VIEWS[SV] || VIEWS.a)(window.PM_SHOP);
+    const S = window.PM_SHOP;
+    const nm = (p) => { const n = S ? S.nameOf(p, lang) : (p.name && (p.name[lang] || p.name.ko)) || p.id; return S ? S.nameHtml(n) : escHtml(n); };
+    const h = (k) => `<p class="search__h">${escHtml(t(k))}</p>`;
+    const kws = keywordList(S, 6);
+    const cats = popularCats(S);
+    const fresh = freshPlants(S, 3);
+    browseEl.innerHTML = `<div class="sb-cols">
+      <section class="sb-col">${kws.length ? `${h('searchKeywords')}<ul class="sb-list">${kws.map((w) => `<li><button type="button" data-q="${escHtml(w)}">${escHtml(w)}</button></li>`).join('')}</ul>` : ''}</section>
+      <section class="sb-col">${cats.length ? `${h('searchBrowse')}<ol class="sb-list">${cats.map((c, i) => `<li><a href="${c.href}"><span class="sb-num">${String(i + 1).padStart(2, '0')}</span>${escHtml(c.name)}</a></li>`).join('')}</ol>` : ''}</section>
+      <section class="sb-col">${fresh.length ? `${h('searchNew')}<ul class="sb-rows">${fresh.map((p) => `<li><a href="/product/?id=${encodeURIComponent(p.id)}"><span class="sb-rows__img${p.plain ? ' is-plain' : ''}"><img src="${escHtml(p.image)}" alt="" width="750" height="1000" loading="lazy"></span><span><span class="sb-rows__name">${nm(p)}</span><span class="sb-rows__price">${escHtml(priceOf(S, p))}</span></span></a></li>`).join('')}</ul>` : ''}</section>
+    </div>`;
   };
-  browseEl && browseEl.addEventListener('click', (e) => {
+  if (browseEl) browseEl.addEventListener('click', (e) => {
     const q = e.target.closest('[data-q]');
-    if (q) { input.value = q.dataset.q; recentAdd(q.dataset.q); showResults(input.value, true); input.focus({ preventScroll: true }); return; }
-    const del = e.target.closest('[data-recent-del]');
-    if (del) { recentSave(recentList().filter((x) => x !== del.dataset.recentDel)); renderBrowse(); return; }
-    if (e.target.closest('[data-recent-clear]')) { recentSave([]); renderBrowse(); }
+    if (!q) return;
+    input.value = q.dataset.q;
+    showResults(input.value, true);
+    input.focus({ preventScroll: true });
   });
-  resultsEl.addEventListener('click', (e) => { if (e.target.closest('a.hit')) recentAdd(input.value); });
-  (window.PM_PRODUCTS_READY || Promise.resolve()).then(renderBrowse, () => {});
+  (window.PM_PRODUCTS_READY || Promise.resolve()).then(renderBrowse, () => {});   // 제품 목록을 다 읽은 뒤 한 번 더 (처음 열 때 아직 못 읽었을 수 있음)
   const showResults = (q, submitted = false) => {
     const query = q.trim();
     if (browseEl) browseEl.hidden = Boolean(query);
