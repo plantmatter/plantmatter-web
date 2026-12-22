@@ -1807,3 +1807,6 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 .my-main .addr-back:hover { color: var(--text); }
 .my-main .addr-back svg { width: 7px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.3; }
 .my-main .addr-form__title { margin: 0 0 6px; padding-bottom: 14px; border-bottom: 1px solid #ececec; font-size: 17px; font-weight: 500; }
+
+/* 주소록 목록 ↔ 배송지 양식 전환 (사장님 지시 2026-12-23) — 마이페이지 칸 바꿀 때와 같은 움직임 (account.js addrSwap · .my-out / .my-in) · 양식 아래 [취소]는 없앰 ('주소록으로 돌아가기' = 작성 취소) */
+.my :where([data-addr-book] > .my__pad) { transition: opacity .34s var(--ease), transform .48s var(--ease); }   /* :where — .my-out · .my-in 의 시간 · none 이 이기도록 */

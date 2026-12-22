@@ -296,16 +296,41 @@
     };
     /* 배송지 추가 · 수정 = 시안 C '양식만 보기' (사장님 지시 2026-12-22 '다른 배송지 추가 시 구분이 모호해'):
        양식을 여는 동안 목록 · 안내 · 추가 버튼을 숨기고(book.is-editing) 위에 '‹ 주소록으로 돌아가기' — 저장 · 취소 · 돌아가기면 다시 목록 */
-    const closeAddrForm = () => {
+    /* 목록 ↔ 양식 전환 움직임 = 마이페이지 칸을 바꿀 때와 같음 (사장님 지시 2026-12-23 '전환시 애니메이션'):
+       '주소록' 제목 아래 내용만 — 나가는 쪽은 살짝 밀리며 사라지고(.2초) 새 쪽은 반대편에서 들어옴 · dir 1 = 양식으로, -1 = 목록으로 · 움직임 줄이기 설정이면 바로 */
+    let addrSwapT = 0;
+    let addrSwapFn = null;
+    const addrSwap = (dir, fn) => {
+      const pad = book.querySelector('.my__pad');
+      if (addrSwapFn) { clearTimeout(addrSwapT); const f = addrSwapFn; addrSwapFn = null; f(); }   // 앞의 전환이 남았으면 먼저 끝냄
+      if (!pad || calm() || book.hidden) { if (pad) pad.classList.remove('my-out', 'my-in'); fn(); return; }
+      pad.style.setProperty('--my-dir', String(dir));
+      pad.classList.remove('my-in');
+      pad.classList.add('my-out');
+      addrSwapFn = fn;
+      addrSwapT = setTimeout(() => {
+        addrSwapFn = null;
+        pad.classList.remove('my-out');
+        fn();
+        pad.classList.add('my-in');   // 들어올 쪽에 먼저 놓고
+        void pad.offsetWidth;
+        pad.classList.remove('my-in');   // → 제자리로 (transition)
+      }, 200);
+    };
+    /* 닫기 = 쓰던 내용은 버림 ('주소록으로 돌아가기' = 작성 취소 · 사장님 지시 2026-12-23 · 아래 [취소] 버튼은 없앰) · animate: 돌아가기 · 저장 뒤에만 움직임 */
+    const closeAddrForm = (animate) => {
       const was = editing !== null;
       editing = null;
-      addrForm.reset();
-      addrCheck.clear();
-      showErr(addrForm, null);
-      addrForm.hidden = true;
-      book.classList.remove('is-editing');
-      renderBook();
-      if (was) toTop();
+      const done = () => {
+        addrForm.reset();
+        addrCheck.clear();
+        showErr(addrForm, null);
+        addrForm.hidden = true;
+        book.classList.remove('is-editing');
+        renderBook();
+        if (was) toTop();
+      };
+      if (animate === true && was) addrSwap(-1, done); else done();
     };
     const openAddrForm = (a) => {
       if (a === 'default' && !customer) {   // 기본 배송지는 회원 정보(동의 포함)를 먼저 저장해야 함
@@ -325,15 +350,16 @@
           .forEach(([k, v]) => { F[k].value = v || ''; });
       } else if (a) ['label', 'name', 'phone', 'zip', 'addr', 'addr2'].forEach((k) => { F[k].value = a[k] || ''; });
       addrTitle(book).textContent = t(editing === 'default' ? 'addrDefault' : editing === 'new' ? 'addrNewTitle' : 'addrEditTitle');
-      addrForm.hidden = false;
-      book.classList.add('is-editing');
-      renderBook();
-      toTop();
-      F.label.focus({ preventScroll: true });
+      addrSwap(1, () => {
+        addrForm.hidden = false;
+        book.classList.add('is-editing');
+        renderBook();
+        toTop();
+        F.label.focus({ preventScroll: true });
+      });
     };
     addBtn.addEventListener('click', () => openAddrForm(null));
-    addrForm.querySelector('[data-addr-cancel]').addEventListener('click', closeAddrForm);
-    addrForm.querySelector('[data-addr-back]').addEventListener('click', closeAddrForm);
+    addrForm.querySelector('[data-addr-back]').addEventListener('click', () => closeAddrForm(true));
     listEl.addEventListener('click', async (e) => {
       const item = e.target.closest('.addr-item');
       if (!item) return;
@@ -374,7 +400,7 @@
           customer = await A.getCustomer();
         } else if (editing === 'new') await A.addAddress(data);
         else await A.updateAddress(editing, data);
-        closeAddrForm();
+        closeAddrForm(true);
         await loadBook();
         PM.toast(t('addrSaved'));
       } catch (err) {
