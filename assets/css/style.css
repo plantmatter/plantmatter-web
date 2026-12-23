@@ -1903,3 +1903,6 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 .co__closed:not([hidden]):not(.co__closed--soft) + .co__member { display: none; }   /* '비회원으로도 바로 주문할 수 있습니다' — 막아 둔 동안은 숨김 */
 .cart__closed { margin: 0 0 12px; padding: 14px 16px; font-size: 12.5px; }
 .cart__closed strong { font-size: 14px; }
+
+/* 좁은 화면 상품 버튼 (사장님 지시 2026-12-23 · 시안 B) — 짧은 이름(product.js fitCta)으로도 두 줄이 되면 글자 사이 · 옆 여백만 줄여 한 줄 (1세대 폴드 280px 의 SOLD OUT 등) */
+.pd__cta .is-tight { padding-left: 8px; padding-right: 8px; letter-spacing: 0; }

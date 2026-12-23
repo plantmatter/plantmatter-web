@@ -499,6 +499,25 @@
             <button class="pd-rs__cancel" type="button" data-rs-cancel>${esc(t('rsCancel'))}</button>
           </div>
         </div>`;
+  /* 좁은 화면 버튼 이름 (사장님 지시 2026-12-23 · 시안 B) — 갤럭시 폴드 접은 화면 · 일본어 등에서 [장바구니에 담기]가 두 줄로 나뉘면
+     그 버튼만 짧은 이름(i18n '…Short' · 장바구니 · 재입고 알림 · カート …), 그래도 넘치면 글자 사이 · 옆 여백만 조금 줄임(.is-tight) — 넓은 화면은 그대로 */
+  const lbl = (key) => ` data-full="${esc(key)}"`;
+  const lineCount = (el) => { const r = document.createRange(); r.selectNodeContents(el); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; };
+  const fitBtn = (el) => {
+    const key = el.dataset.full;
+    el.classList.remove('is-tight');
+    el.textContent = t(key);
+    if (lineCount(el) < 2) return;   // 한 줄이면 그대로 (화면에 안 보일 때도 0)
+    const sk = `${key}Short`;
+    if (t(sk) !== sk) el.textContent = t(sk);   // 짧은 이름이 없는 말(SOLD OUT)은 그대로
+    if (lineCount(el) > 1) el.classList.add('is-tight');
+  };
+  const setLabel = (el, key) => { el.dataset.full = key; fitBtn(el); };
+  const fitCta = () => main.querySelectorAll('.pd__cta [data-full]').forEach(fitBtn);
+  let fitRaf = 0;
+  addEventListener('resize', () => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(fitCta); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitCta);   // 글꼴이 늦게 오면 폭이 달라져 다시 맞춤
+
   /* 상태에 맞게 버튼 글자 · 칸 보이기 */
   const paintRestock = () => {
     const box = main.querySelector('[data-rs]');
@@ -507,7 +526,7 @@
     const on = Boolean(st.pending);
     const openBtn = main.querySelector('[data-rs-open]');
     if (openBtn) {
-      openBtn.textContent = t(on ? 'rsBtnOn' : 'rsBtn');
+      setLabel(openBtn, on ? 'rsBtnOn' : 'rsBtn');
       openBtn.classList.toggle('is-on', on);
       openBtn.setAttribute('aria-expanded', String(rsOpen));
     }
@@ -656,10 +675,10 @@
         </div>
         <div class="pd__total"><span>${esc(t('total'))}</span><span><strong data-total>${esc(S.money(p.price, lang, qty))}</strong> <small data-pcs>${esc(pcs(qty))}</small></span></div>
         <div class="pd__cta">
-          ${window.PM_CART ? `<button class="btn-buy btn-buy--line" type="button" data-cart-add="${esc(p.id)}" data-qty="${qty}">${esc(t('addToCart'))}</button>` : ''}
-          <a class="btn-buy" data-buy href="${buyHref()}">${esc(t(S.isPre(p) ? 'preBuy' : 'buyNow'))}</a>
+          ${window.PM_CART ? `<button class="btn-buy btn-buy--line" type="button" data-cart-add="${esc(p.id)}" data-qty="${qty}"${lbl('addToCart')}>${esc(t('addToCart'))}</button>` : ''}
+          <a class="btn-buy" data-buy href="${buyHref()}"${lbl(S.isPre(p) ? 'preBuy' : 'buyNow')}>${esc(t(S.isPre(p) ? 'preBuy' : 'buyNow'))}</a>
         </div>${actsHtml()}` : `
-        <div class="pd__cta">${sold ? `<button class="btn-buy is-sold" type="button" disabled>${esc(S.soldLabel(p, t))}</button>` : `<a class="btn-buy" href="/contact/?product=${encodeURIComponent(p.id)}">${esc(t('askBtn'))}</a>`}${sold ? `<button class="btn-buy btn-buy--line" type="button" data-rs-open aria-expanded="false">${esc(t('rsBtn'))}</button>` : ''}</div>
+        <div class="pd__cta">${sold ? `<button class="btn-buy is-sold" type="button" disabled${lbl(p.pre && p.pre.closed ? 'preClosed' : 'soldOut')}>${esc(S.soldLabel(p, t))}</button>` : `<a class="btn-buy" href="/contact/?product=${encodeURIComponent(p.id)}">${esc(t('askBtn'))}</a>`}${sold ? `<button class="btn-buy btn-buy--line" type="button" data-rs-open aria-expanded="false"${lbl('rsBtn')}>${esc(t('rsBtn'))}</button>` : ''}</div>
         ${sold ? restockHtml() : ''}${actsHtml()}`}
         <div class="acc">
           ${p.sub || col ? `<details class="acc__item">
@@ -721,6 +740,7 @@
     if (canBuy) update();
     setupGallery();
     setupRestock();
+    fitCta();
     fillMap(PM.getLang());
     setupStackDots();
     /* 가로 사진(예: 16:9): stack 이면 제 비율로, slide 면 같은 틀 가운데에 (.pd__img.is-wide) */
