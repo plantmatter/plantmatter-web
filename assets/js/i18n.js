@@ -59,6 +59,7 @@ window.PM_I18N = {
     countOne: '1개의 식물',
     empty: '이 분류의 식물을 준비하고 있습니다.',
     addToCart: '장바구니에 담기',
+    addToCartShort: '장바구니',   // 좁은 화면(갤럭시 폴드 접은 화면 등)에서 글씨가 두 줄이 되면 짧은 이름 (product.js fitCta · 사장님 지시 2026-12-23 시안 B)
     soldOut: 'SOLD OUT',
     newTag: 'NEW',   // 새로 올린 식물 3일 (shop.js isNew)
     wishAria: '{name} 관심 상품',   // 관심 상품 ♡ (사장님 지시 2026-12-22 · shop.js PM_WISH)
@@ -78,6 +79,7 @@ window.PM_I18N = {
     langApply: '적용하기',
     /* 제품 상세 */
     buyNow: '구매하기',
+    buyNowShort: '구매하기',
     qty: '수량',
     qtyDown: '수량 줄이기',
     qtyUp: '수량 늘리기',
@@ -507,6 +509,8 @@ window.PM_I18N = {
     onSaleNone: '지금 판매 중인 상품이 없습니다.',
     rsBtn: '재입고 알림 신청',
     rsBtnOn: '재입고 알림 신청됨',
+    rsBtnShort: '재입고 알림',
+    rsBtnOnShort: '알림 신청됨',
     rsTitle: '재입고 알림',
     rsText: '다시 입고될 때마다 이메일로 알려 드립니다 (신청을 취소할 때까지). 수량이 적어 먼저 주문하신 분께 판매됩니다.',
     rsEmail: '이메일',
@@ -539,6 +543,8 @@ window.PM_I18N = {
     preText: '지금 결제하시면 발송 예정일부터 순차적으로 보내 드립니다. 발송 전에는 언제든 취소하실 수 있습니다.',
     preBuy: '프리오더 주문하기',
     preClosed: '프리오더 마감',
+    preBuyShort: '프리오더',
+    preClosedShort: '마감',
     preMixNote: '프리오더 상품은 일반 상품과 함께 주문할 수 없습니다. 장바구니에서 나눠 주문해 주세요.',
     coPreAgree: '프리오더 상품은 {date}부터 순차 발송되며, 그때까지 기다리는 데 동의합니다. (필수)',
     coPreAgreeErr: '프리오더 발송 예정일에 동의해 주세요.',
@@ -721,6 +727,7 @@ window.PM_I18N = {
     countOne: '1 plant',
     empty: 'Plants in this category are coming soon.',
     addToCart: 'ADD TO CART',
+    addToCartShort: 'CART',
     soldOut: 'SOLD OUT',
     newTag: 'NEW',   // 새로 올린 식물 3일 (shop.js isNew)
     wishAria: 'Wishlist: {name}',
@@ -740,6 +747,7 @@ window.PM_I18N = {
     langApply: 'Apply',
     /* product */
     buyNow: 'BUY NOW',
+    buyNowShort: 'BUY',
     qty: 'Quantity',
     qtyDown: 'Decrease quantity',
     qtyUp: 'Increase quantity',
@@ -1169,6 +1177,8 @@ window.PM_I18N = {
     onSaleNone: 'Nothing is available right now.',
     rsBtn: 'Notify me',
     rsBtnOn: 'Alert is set',
+    rsBtnShort: 'Notify me',
+    rsBtnOnShort: 'Alert set',
     rsTitle: 'Restock alert',
     rsText: "We'll email you each time it's back in stock, until you cancel. Quantities are limited and go to whoever orders first.",
     rsEmail: 'Email',
@@ -1201,6 +1211,8 @@ window.PM_I18N = {
     preText: 'Pay now and we will ship in turn from the scheduled date. You can cancel at any time before it ships.',
     preBuy: 'Pre-order now',
     preClosed: 'Pre-order closed',
+    preBuyShort: 'Pre-order',
+    preClosedShort: 'Closed',
     preMixNote: 'Pre-order items can’t be ordered together with other items. Please order them separately from your bag.',
     coPreAgree: 'I understand pre-order items ship in turn from {date} and agree to wait until then. (Required)',
     coPreAgreeErr: 'Please agree to the pre-order shipping date.',
@@ -1383,6 +1395,7 @@ window.PM_I18N = {
     countOne: '1点',
     empty: 'このカテゴリーの植物は準備中です。',
     addToCart: 'カートに入れる',
+    addToCartShort: 'カート',
     soldOut: 'SOLD OUT',
     newTag: 'NEW',   // 새로 올린 식물 3일 (shop.js isNew)
     wishAria: 'お気に入り：{name}',
@@ -1402,6 +1415,7 @@ window.PM_I18N = {
     langApply: '適用する',
     /* 商品詳細 */
     buyNow: '購入する',
+    buyNowShort: '購入',
     qty: '数量',
     qtyDown: '数量を減らす',
     qtyUp: '数量を増やす',
@@ -1831,6 +1845,8 @@ window.PM_I18N = {
     onSaleNone: '現在販売中の商品はありません。',
     rsBtn: '再入荷通知を受け取る',
     rsBtnOn: '再入荷通知 申込済み',
+    rsBtnShort: '再入荷通知',
+    rsBtnOnShort: '通知申込済み',
     rsTitle: '再入荷のお知らせ',
     rsText: '再入荷するたびにメールでお知らせします(お申し込みを取り消すまで)。数量が限られているため、先にご注文いただいた方に販売します。',
     rsEmail: 'メールアドレス',
@@ -1863,6 +1879,8 @@ window.PM_I18N = {
     preText: '今お支払いいただくと、発送予定日から順次お届けします。発送前であればいつでもキャンセルできます。',
     preBuy: '予約注文する',
     preClosed: '予約受付終了',
+    preBuyShort: '予約注文',
+    preClosedShort: '受付終了',
     preMixNote: '予約注文の商品は、通常の商品と一緒にご注文いただけません。カートから分けてご注文ください。',
     coPreAgree: '予約注文の商品は{date}から順次発送されること、それまでお待ちいただくことに同意します。(必須)',
     coPreAgreeErr: '予約注文の発送予定日に同意してください。',
