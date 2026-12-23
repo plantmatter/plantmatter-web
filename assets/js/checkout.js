@@ -36,6 +36,23 @@
   const addQty = Math.max(1, parseInt(q.get('qty'), 10) || 1);   // 상품 페이지에서 고른 수량
   const C = window.PM_CART;
   testBadge.hidden = !S.isTest();
+  /* 결제를 막아 둔 때 (shop.js config.payOpen false · 사장님 지시 2026-12-23 · 이니시스 상점 서비스 개시 전)
+     → 제목 아래 '지금은 결제할 수 없습니다' 안내 + 결제 버튼 막음 · 결제 테스트 상품(pm-test-…)만 든 주문은 그대로 결제 */
+  let closedEl = null;
+  const closed = () => Boolean(S.payClosed && S.payClosed(lines.map((l) => l.p)));
+  const syncClosed = () => {
+    const on = lines.length > 0 && closed();
+    if (on && !closedEl) {
+      closedEl = document.createElement('div');
+      closedEl.className = 'co__closed';
+      closedEl.setAttribute('role', 'status');
+      document.querySelector('.co__head').after(closedEl);
+    }
+    if (closedEl) {
+      closedEl.hidden = !on;
+      closedEl.innerHTML = on ? `<strong>${esc(t('payClosedTitle'))}</strong><p>${esc(t('payClosedText'))} <a href="/contact/">${esc(t('payClosedLink'))}</a></p>` : '';
+    }
+  };
 
   /* 주문할 식물들: [{ p, qty }] */
   const single = fromCart ? null : S.find(q.get('id'));
@@ -132,7 +149,8 @@
       ${usePts ? `<div class="co-sum__use"><dt>${esc(t('coPtsUsed'))}</dt><dd>− ${esc(F ? F.fmt(Math.floor(usePts * Number(window.PM_FX[F.cur]) / (F.cur === 'JPY' ? 100 : 1)) * (F.cur === 'JPY' ? 100 : 1)) : won(usePts))}</dd></div>` : ''}
       <div class="co-sum__total"><dt>${esc(t('payTotal'))}</dt><dd>${esc(F ? F.fmt(localTotal) : won(amount))}</dd></div>${F ? `<div class="co-sum__krw"><dt>${esc(t('fxCharge'))}</dt><dd>${esc(won(amount))}</dd></div><p class="co-sum__fx">${esc(t('fxNote'))}</p>` : ''}
       ${member ? `<div class="co-sum__pts"><dt>${esc(t('coPoints'))}${S.isTest && S.isTest() ? `<small>${esc(t('coPointsTest'))}</small>` : ''}</dt><dd>${esc(won(Math.floor(Math.max(0, subtotal - usePts) * POINT_RATE)))}</dd></div>` : ''}`;
-    payBtn.textContent = amount === 0 && usePts ? t('payPointsBtn') : t('payBtn', { amount: won(amount) });
+    payBtn.textContent = closed() ? t('payClosedBtn') : amount === 0 && usePts ? t('payPointsBtn') : t('payBtn', { amount: won(amount) });
+    syncClosed();
     syncPts();
     syncPre();
   };
@@ -160,7 +178,7 @@
       agree.before(mixEl);
     }
     if (mixEl) { mixEl.hidden = !mix; mixEl.innerHTML = mix ? `${esc(t('preMixNote'))} <a href="#" data-cart-open-link>${esc(t('cart'))}</a>` : ''; }
-    payBtn.disabled = !lines.length || mix;
+    payBtn.disabled = !lines.length || mix || closed();
   }
   form.addEventListener('click', (e) => {
     if (!e.target.closest('[data-cart-open-link]')) return;
@@ -385,7 +403,7 @@
   const PC = window.PM_GALLERY === 'stack';   // PC 사이트 (layout.js) — 결제창 P_DEVICE_TYPE
   const proReady = () => Boolean(window.INIPayPro && typeof window.INIPayPro.requestPayment === 'function');
   if (agreeBox) agreeBox.addEventListener('change', () => { if (agreeBox.checked) showPayErr(''); });
-  payBtn.disabled = !lines.length || mix;
+  payBtn.disabled = !lines.length || mix || closed();
   /* 장바구니 주문: 이 화면을 연 채로 장바구니를 바꾸면 주문 상품·금액도 바로 바뀜 */
   if (fromCart && C) {
     C.onChange(() => {
@@ -398,6 +416,7 @@
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     showPayErr('');
+    if (closed()) { showPayErr(t('payClosedText')); return; }
     if (!check.validate() || !lines.length) return;
     if (mix) { showPayErr(t('preMixNote')); return; }
     if (pre && preBox && !preBox.querySelector('input').checked) { showPayErr(t('coPreAgreeErr')); preBox.querySelector('input').focus(); return; }
@@ -477,8 +496,8 @@
       showPayErr(t('payError', { msg: (err && err.message) || '' }));
       return;
     }
-    setTimeout(() => { payBtn.disabled = mix; }, 5000);   // 결제창을 그냥 닫았을 때 다시 누를 수 있게
+    setTimeout(() => { payBtn.disabled = mix || closed(); }, 5000);   // 결제창을 그냥 닫았을 때 다시 누를 수 있게
   });
   /* 결제창에서 '뒤로'로 돌아온 경우 버튼 다시 켜기 */
-  window.addEventListener('pageshow', (e) => { if (e.persisted && lines.length && !mix) payBtn.disabled = false; });
+  window.addEventListener('pageshow', (e) => { if (e.persisted && lines.length && !mix && !closed()) payBtn.disabled = false; });
 });
