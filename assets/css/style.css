@@ -1900,6 +1900,6 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 .co__closed strong, .cart__closed strong { display: block; margin-bottom: 4px; font-size: 15px; font-weight: 500; color: var(--text); }
 .co__closed p { margin: 0; }
 .co__closed a, .cart__closed a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; white-space: nowrap; }
-.co__closed:not([hidden]) + .co__member { display: none; }   /* '비회원으로도 바로 주문할 수 있습니다' — 막아 둔 동안은 숨김 */
+.co__closed:not([hidden]):not(.co__closed--soft) + .co__member { display: none; }   /* '비회원으로도 바로 주문할 수 있습니다' — 막아 둔 동안은 숨김 */
 .cart__closed { margin: 0 0 12px; padding: 14px 16px; font-size: 12.5px; }
 .cart__closed strong { font-size: 14px; }

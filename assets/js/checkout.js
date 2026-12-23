@@ -37,11 +37,14 @@
   const C = window.PM_CART;
   testBadge.hidden = !S.isTest();
   /* 결제를 막아 둔 때 (shop.js config.payOpen false · 사장님 지시 2026-12-23 · 이니시스 상점 서비스 개시 전)
-     → 제목 아래 '지금은 결제할 수 없습니다' 안내 + 결제 버튼 막음 · 결제 테스트 상품(pm-test-…)만 든 주문은 그대로 결제 */
+     → 제목 아래 '지금은 결제할 수 없습니다' 안내 + 결제 버튼 막음 · 결제 테스트 상품(pm-test-…)만 든 주문은 그대로 결제
+     config.payNotice 면 버튼은 열어 둔 채 '결제 서비스 준비 중입니다' 안내만 (.co__closed--soft · 사장님 지시 2026-12-23 '안내만 올려두고 버튼은 열어놔') */
   let closedEl = null;
   const closed = () => Boolean(S.payClosed && S.payClosed(lines.map((l) => l.p)));
   const syncClosed = () => {
-    const on = lines.length > 0 && closed();
+    const block = lines.length > 0 && closed();
+    const soft = !block && lines.length > 0 && Boolean(S.payNotice && S.payNotice(lines.map((l) => l.p)));   // 버튼은 열어 둔 채 안내만 (config.payNotice)
+    const on = block || soft;
     if (on && !closedEl) {
       closedEl = document.createElement('div');
       closedEl.className = 'co__closed';
@@ -50,7 +53,8 @@
     }
     if (closedEl) {
       closedEl.hidden = !on;
-      closedEl.innerHTML = on ? `<strong>${esc(t('payClosedTitle'))}</strong><p>${esc(t('payClosedText'))} <a href="/contact/">${esc(t('payClosedLink'))}</a></p>` : '';
+      closedEl.classList.toggle('co__closed--soft', soft);
+      closedEl.innerHTML = on ? `<strong>${esc(t(soft ? 'payNoticeTitle' : 'payClosedTitle'))}</strong><p>${esc(t(soft ? 'payNoticeText' : 'payClosedText'))} <a href="/contact/">${esc(t('payClosedLink'))}</a></p>` : '';
     }
   };
 
