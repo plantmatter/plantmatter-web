@@ -13,8 +13,10 @@
 (() => {
   const config = {
     payTest: false,          // 이니시스 테스트 상점(INIpayTest)으로 결제 중이면 true — 2026-12-21 실제 상점(plantmat46) 키를 넣고 false (실제 판매)
-    payOpen: false,          // 결제 받기 — false 면 장바구니 · 결제 화면에 '지금은 결제할 수 없습니다' + 결제 버튼 막음 (사장님 지시 2026-12-23 · 이니시스 상점 서비스 개시 전)
-                             //   결제 테스트 상품(pm-test-…)만 든 주문은 막지 않음 (개시 확인용) · 개시되고 실결제 · 취소를 확인하면 true
+    payOpen: true,           // 결제 받기 — false 면 장바구니 · 결제 화면에 '지금은 결제할 수 없습니다' + 결제 버튼 막음 (결제 테스트 상품 pm-test-… 만 든 주문은 그대로)
+                             //   2026-12-23 잠깐 false 로 막았다가 같은 날 다시 true — 카드사 심사 중에는 결제창이 열려야 해서 (사장님 지시 '결제 다시 열기')
+    payNotice: true,         // 버튼은 열어 두고 안내만 — 장바구니 · 결제 화면에 '결제 서비스 준비 중입니다 · 지금은 결제가 되지 않을 수 있습니다' (사장님 지시 2026-12-23 '안내만 올려두고 버튼은 열어놔')
+                             //   이니시스 상점 서비스 개시 · 실결제 확인 뒤 false (결제 테스트 상품 pm-test-… 만 든 주문에는 안 보임)
     payUrl: 'https://qssrtzvipwvxcfszxomo.supabase.co/functions/v1/shop-payment',   // 주문 · 결제 승인 서버
     shippingFee: 4500,       // 배송비(원). 0 이면 화면에 표시하지 않음 (사장님 지시 2026-12: 4,500원)
     freeShippingOver: 50000, // 상품 합계가 이 금액(원) 이상이면 배송비 무료. 쓰지 않으면 null
@@ -137,6 +139,8 @@
   const isTest = () => config.payTest === true;
   /* 결제를 막아 둔 때(config.payOpen false): 결제 테스트 상품(pm-test-…)만 든 주문만 결제창으로 */
   const payClosed = (products) => config.payOpen !== true && (products || []).some((p) => !(p && /^pm-test/.test(p.id)));
+  /* 버튼은 열어 둔 채 '결제 서비스 준비 중' 안내만 (config.payNotice) */
+  const payNotice = (products) => config.payNotice === true && (products || []).some((p) => !(p && /^pm-test/.test(p.id)));
   /* 장바구니 · 주문/결제의 배송비 줄: 배송비 [5만원 이상 구매 시 무료]   ₩ 4,500 (무료면 ₩ 0)
      사장님 지시 2026-12: 배송비는 장바구니 · 결제에서만 보임 (제품 상세에는 없음) */
   const shipRowHtml = (shipping, t, pickup) => {
@@ -468,6 +472,6 @@
   const saveOrder = (o) => { try { sessionStorage.setItem(ORDER_KEY, JSON.stringify(o)); } catch (e) {} };
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
-  window.PM_SHOP = { config, esc, nameHtml, won, fx, money, moneySum, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest, payClosed,
+  window.PM_SHOP = { config, esc, nameHtml, won, fx, money, moneySum, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest, payClosed, payNotice,
     isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, withRegion, regionName, codeHtml, textOf, cardHtml, HEART, wish, loadAuth, rsBadge, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
 })();

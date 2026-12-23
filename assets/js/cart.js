@@ -122,6 +122,7 @@
     const ok = all.filter((x) => x.ok);
     const mix = S.preMix(ok);   // 프리오더 + 일반 상품 → 주문 버튼을 막고 나눠 주문하라고 안내
     const closed = ok.length > 0 && S.payClosed(ok.map((x) => x.p));   // 결제를 막아 둔 때 (shop.js config.payOpen) → 안내 + 주문 버튼 막음
+    const soft = !closed && ok.length > 0 && Boolean(S.payNotice && S.payNotice(ok.map((x) => x.p)));   // 버튼은 열어 둔 채 안내만 (config.payNotice)
     const subtotal = ok.reduce((s, x) => s + x.p.price * x.qty, 0);
     const shipping = ok.length ? S.shippingFor(subtotal) : 0;
     footEl.innerHTML = `
@@ -131,7 +132,7 @@
         <div class="cart-sum__total"><dt>${esc(t('cartTotal'))}</dt><dd>${esc(S.moneySum(ok.map((x) => [x.p.price, x.qty]).concat([[shipping, 1]]), lang))}</dd></div>
       </dl>
       ${mix ? `<p class="cart__warn" role="alert">${esc(t('preMixNote'))}</p>` : ''}
-      ${closed ? `<p class="cart__closed" role="status"><strong>${esc(t('payClosedTitle'))}</strong>${esc(t('payClosedText'))} <a href="/contact/">${esc(t('payClosedLink'))}</a></p>` : ''}
+      ${closed || soft ? `<p class="cart__closed" role="status"><strong>${esc(t(soft ? 'payNoticeTitle' : 'payClosedTitle'))}</strong>${esc(t(soft ? 'payNoticeText' : 'payClosedText'))} <a href="/contact/">${esc(t('payClosedLink'))}</a></p>` : ''}
       ${ok.length && !mix && !closed
         ? `<a class="btn-buy" href="/checkout/?from=cart">${esc(t('cartOrder'))}</a>`
         : `<button class="btn-buy" type="button" disabled>${esc(t('cartOrder'))}</button>`}`;
