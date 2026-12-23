@@ -14,6 +14,7 @@ window.PM_I18N = {
     searchSubmit: '검색하기',
     searchPlaceholder: '식물 이름, 학명으로 검색',
     searchCount: '검색 결과 {n}',
+    searchRelated: '‘{q}’ 관련 식물 {n}',   // 이름으로 맞은 식물 없이 연관어(난초 · 고사리 · 덩굴식물 …)로만 찾았을 때 (main.js RELATED)
     searchNone: '‘{q}’ 검색 결과가 없습니다.',
     searchEmpty: '검색어를 입력해 주세요.',
     searchBrowse: '추천 카테고리',   // 검색 창 아래 추천 카테고리(방문자 많은 순 5개) · 새롭게 입고된 식물 (모바일 main.js · 사장님 지시 2026-12-18)
@@ -682,6 +683,7 @@ window.PM_I18N = {
     searchSubmit: 'Search',
     searchPlaceholder: 'Search by plant or scientific name',
     searchCount: 'Results: {n}',
+    searchRelated: 'Related to “{q}”: {n}',
     searchNone: 'No plants match “{q}”.',
     searchEmpty: 'Please enter a search term.',
     searchBrowse: 'Recommended categories',
@@ -1350,6 +1352,7 @@ window.PM_I18N = {
     searchSubmit: '検索する',
     searchPlaceholder: '植物名・学名で検索',
     searchCount: '検索結果 {n}件',
+    searchRelated: '「{q}」の関連 {n}件',
     searchNone: '「{q}」に一致する植物はありません。',
     searchEmpty: '検索ワードを入力してください。',
     searchBrowse: 'おすすめカテゴリー',
