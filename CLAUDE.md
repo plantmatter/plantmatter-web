@@ -304,6 +304,14 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
   글자를 입력하면 숨고 검색 결과 · PC main.js `renderBrowse` · `keywordList` · PC layout.js `[data-search-browse]` · PC style.css `.sb-cols` · i18n `searchKeywords`(새 글자) · `searchBrowse` · `searchNew`
   시안 A(모바일과 같게 · 카테고리 버튼 + 사진 5개) · C(사진 카드 + 최근 검색어)는 쓰지 않음 · 모바일 검색 화면은 그대로 (추천 카테고리 버튼 + 새롭게 입고된 식물 3개)
 
+## 검색 = 연관어로도 (사장님 지시 2026-12-23 '난초, 고사리, 덩굴식물 등 연관된 말로도 검색')
+
+- PC · 모바일 검색(main.js `findPlants` · 두 저장소 같은 묶음)이 이름 · 학명 · 원산지 말고도 찾음: ① 이름 · 학명 · 원산지 → ② **연관어 사전 `RELATED`** → ③ 설명 · 자생 환경 글(한 · 영 · 일)에 그 말이 든 식물 순서
+  사전 = 난초(난 · 란 · orchid · ラン → 분류 orchid · 착생 포함) · 고사리(양치 · fern · シダ → fern) · 괴근(caudex) · 열대 · 관엽(tropical) · 덩굴식물(넝쿨 · vine · つる → 설명에 '덩굴' · '타고 자랍/오르' · climb) · 천남성 · 아로이드(속 목록) · 수초 · 계류 · 무화과(Ficus) · 후추(Piper) · 꽃 · 소형 · 은빛 · 무늬 · 화분(鉢 · pot → 제품 이름 · 제품 정보 표)
+  한국어 · 영어 · 일본어 어느 쪽 말이든 같음 · 사전 낱말을 그대로 치면 그 분류 · 속 식물이 먼저(‘란’ → 난초 먼저, 부세파란드라는 뒤) · 결과 문구 '‘난초’ 관련 식물 2' (i18n `searchRelated`)
+  띄어 쓴 낱말이 여럿이면 낱말마다 맞는 것의 겹치는 식물 (피커스 덩굴 → 덩굴성 피커스 3 · 필로덴드론 미니 → 2) · 이름으로 맞은 게 없을 때만 입력 중인 앞부분(고사 → 고사리)
+  '미니'는 사전에 넣지 않음 (상품 이름 ‘미니 산티아고’ 등으로 찾게) · 새 분류 · 속이 생기면 `RELATED` 에 낱말을 더할 것 (두 저장소 main.js 같게)
+
 ## 로고 (사장님 지시 2026-12-17 · 새 로고로 교체)
 
 - 상단 로고 = layout.js `WORDMARK` (받은 PNG 를 따라 그린 SVG · 글자색 currentColor 라 어두운 첫 화면에서 흰색) · 화면 너비는 예전 그대로 (style.css `--logo-w` PC 200px · 모바일 148px, `aspect-ratio: 8016 / 640`)

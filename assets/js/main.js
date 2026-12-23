@@ -129,11 +129,74 @@
   const resultsEl = search.querySelector('.search__results');
   const norm = (s) => String(s ?? '').normalize('NFKC').toLowerCase().replace(/[\s'"‘’“”「」・.·-]/g, '');
   const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  /* ---------- 연관어 검색 (사장님 지시 2026-12-23 '난초, 고사리, 덩굴식물 등 연관된 말로도 검색') ----------
+     ① 이름 · 학명 · 원산지에 맞는 식물 (예전 그대로) → ② 연관어 사전(RELATED)에 맞는 식물 → ③ 설명 · 자생 환경 글(한 · 영 · 일)에 그 말이 든 식물 순서로
+     연관어는 한국어 · 영어 · 일본어 어느 쪽으로 찾아도 같음 · 낱말을 더하려면 아래 words 에 넣으면 됨 (두 저장소 main.js 같게)
+     cat = 분류(category) · genus = 속명 · text = 설명 · 자생 환경 글에 이 말 중 하나가 있으면 · goods = 화분 등 제품의 이름 · 규격 · 제품 정보 표에 이 말이 있으면 */
+  const RELATED = [
+    { words: ['난초', '난', '란', '난과', '난초과', '착생란', '오키드', 'orchid', 'orchids', 'orchidaceae', 'ラン', '蘭', '洋蘭', 'ラン科'], cat: 'orchid' },
+    { words: ['고사리', '고사리류', '양치', '양치류', '양치식물', '펀', 'fern', 'ferns', 'シダ', '羊歯', 'シダ植物'], cat: 'fern' },
+    { words: ['괴근', '괴근식물', '코덱스', 'caudex', 'caudiciform', '塊根', '塊根植物', 'コーデックス'], cat: 'caudex' },
+    { words: ['열대', '열대식물', '트로피컬', '관엽', '관엽식물', 'tropical', 'tropicalplant', 'foliage', '熱帯', '熱帯植物', '観葉', '観葉植物'], cat: 'tropical' },
+    { words: ['덩굴', '덩굴식물', '덩굴성', '넝쿨', '바인', '클라이머', '덩쿨', 'vine', 'vines', 'climber', 'climbers', 'climbing', 'creeper', 'つる', 'ツル', 'つる植物', 'つる性'],
+      text: ['덩굴', '타고자랍', '타고오르', 'climb', 'vine', 'つる', 'よじ登'] },
+    { words: ['천남성', '천남성과', '아로이드', 'aroid', 'aroids', 'araceae', 'サトイモ', 'サトイモ科', 'アロイド'],
+      genus: ['Philodendron', 'Culcasia', 'Bucephalandra', 'Anthurium', 'Alocasia', 'Monstera', 'Schismatoglottis', 'Homalomena', 'Aglaonema', 'Rhaphidophora', 'Scindapsus', 'Epipremnum', 'Amydrium', 'Pothos', 'Aridarum', 'Piptospatha'] },
+    { words: ['수초', '수생', '수생식물', '물가', '물가식물', '아쿠아', '어항', '계류', 'aquarium', 'aquatic', 'rheophyte', '水草', '渓流', '渓流植物'], genus: ['Bucephalandra', 'Aridarum', 'Piptospatha'] },
+    { words: ['무화과', '고무나무', '피쿠스', 'fig', 'figs', 'イチジク'], genus: ['Ficus'] },
+    { words: ['후추', 'pepper', 'コショウ', '胡椒'], genus: ['Piper'] },
+    { words: ['착생', '착생식물', 'epiphyte', 'epiphytic', '着生', '着生植物'], cat: 'orchid', text: ['착생', 'epiphyt', '着生'] },
+    { words: ['꽃', '꽃피는', '개화', '꽃식물', 'flower', 'flowers', 'flowering', 'bloom', '花', '開花'], text: ['꽃', 'flower', '花'] },
+    { words: ['소형', '초소형', '작은', '미니어처', 'small', 'miniature', 'compact', '小型', '小さい'], text: ['소형', '초소형', 'small', 'miniature', '小型'] },   // '미니'는 상품 이름(‘미니 산티아고’ 등)으로 찾게 넣지 않음
+    { words: ['무늬', '반점', '점무늬', '은빛', '실버', 'silver', 'spotted', 'spots', '斑', '斑点', 'シルバー'], text: ['반점', '점무늬', '은빛', '은녹색', '은백색', 'silver', 'spot', '斑点', '銀'] },
+    { words: ['화분', '토분', '플랜터', '도자기', 'pot', 'pots', 'planter', 'bowl', '鉢', '植木鉢', 'ポット'], goods: ['鉢', 'bowl', 'pot', '화분', '식재', 'planting', '植え付け'] },
+  ].map((r) => ({ ...r, words: r.words.map(norm), text: (r.text || []).map(norm), goods: (r.goods || []).map(norm), genus: (r.genus || []).map((g) => g.toLowerCase()) }));
+  const isGoods = (p) => !p.category;   // 식물 = 분류(category)가 있는 상품 · 화분 등 제품(PRODUCT · COLLAB)은 없음
+  const relatedHit = (r, p) => {
+    const genus = String((p.taxon && p.taxon.genus) || (p.sci && p.sci[0]) || '').split(' ')[0].toLowerCase();
+    if (r.cat && p.category === r.cat) return true;
+    if (r.genus.length && !isGoods(p) && r.genus.includes(genus)) return true;
+    if (r.text.length && !isGoods(p)) { const tx = norm([...Object.values(p.desc || {}), ...Object.values(p.habitat || {})].join(' ')); if (r.text.some((w) => tx.includes(w))) return true; }
+    if (r.goods.length && isGoods(p)) { const nm = norm(JSON.stringify([p.name, p.sub, p.spec && p.spec.rows])); if (r.goods.some((w) => nm.includes(w))) return true; }
+    return false;
+  };
+  /* 검색어가 사전의 낱말과 같으면 그 묶음 · 이름으로 맞은 식물이 없을 때만 입력 중인 앞부분(고사 → 고사리 · 한글 · 가나 2글자 · 영어 3글자부터)이나 낱말을 품은 말(덩굴식물들 → 덩굴식물)도 */
+  const relatedFor = (nq, loose) => {
+    const pre = /^[a-z0-9]+$/.test(nq) ? 3 : 2;
+    return RELATED.filter((r) => r.words.some((w) => w === nq || (loose && ((nq.length >= pre && w.startsWith(nq)) || (w.length >= 2 && nq.includes(w))))));
+  };
+  const fieldsOf = (p) => [p.id, ...Object.values(p.name || {}), (p.sci || []).join(' '), (p.sciName || []).join(' '), p.sub || '', p.code || '', ...Object.values(p.origin || {})].map(norm);
+  const textOf = (p) => norm([...Object.values(p.desc || {}), ...Object.values(p.habitat || {})].join(' '));
+  /* 낱말 하나로 찾기: ① 이름 · 학명 · 원산지 ② 연관어 묶음 ③ 설명 · 자생 환경 글 (두 글자 이상 · 사전 낱말 그대로면 하지 않음 — プラント 의 'ラン' 같은 우연한 겹침)
+     사전 낱말이 분류 · 속 묶음이면 그 식물을 먼저 — '란'이 든 이름(부세파란드라)보다 난초가 앞에 */
+  const matchOne = (all, w) => {
+    const direct = all.filter((p) => fieldsOf(p).some((v) => v.includes(w)));
+    const rel = relatedFor(w, !direct.length);
+    const byWord = rel.length ? all.filter((p) => rel.some((r) => relatedHit(r, p))) : [];
+    const exact = RELATED.some((r) => r.words.includes(w));
+    const groupFirst = rel.some((r) => r.words.includes(w) && (r.cat || r.genus.length));
+    const seen = new Set();
+    const head = (groupFirst ? [...byWord, ...direct] : [...direct, ...byWord]).filter((p) => !seen.has(p.id) && seen.add(p.id));
+    const byText = w.length >= 2 && !exact ? all.filter((p) => !seen.has(p.id) && !isGoods(p) && textOf(p).includes(w)) : [];
+    const list = [...head, ...byText];
+    return { list, related: (!direct.length || exact) && list.length > 0 };
+  };
+  let lastRelatedOnly = false;   // 이름으로 맞은 식물 없이(또는 사전 낱말로) 찾았는지 — 결과 문구 '‘난초’ 관련 식물 2' (searchRelated)
   const findPlants = (q) => {
     const nq = norm(q);
+    lastRelatedOnly = false;
     if (!nq) return [];
-    return (window.PM_PRODUCTS || []).filter((p) => !/^pm-test/.test(p.id) &&   // 결제 테스트 상품(pm-test-…)은 검색에 안 나옴 — 주소로만 (2026-12-21)
-      [p.id, ...Object.values(p.name || {}), (p.sci || []).join(' '), (p.sciName || []).join(' '), p.sub || '', p.code || '', ...Object.values(p.origin || {})].some((v) => norm(v).includes(nq)));
+    const all = (window.PM_PRODUCTS || []).filter((p) => !/^pm-test/.test(p.id));   // 결제 테스트 상품(pm-test-…)은 검색에 안 나옴 — 주소로만 (2026-12-21)
+    /* 띄어 쓴 낱말이 여럿이면 낱말마다 맞는 식물의 겹치는 것 (필로덴드론 미니 · 피커스 덩굴 → 덩굴성 피커스) — 없으면 전체를 한 말로 */
+    const words = String(q).trim().split(/\s+/).map(norm).filter(Boolean);
+    if (words.length > 1) {
+      const each = words.map((w) => matchOne(all, w));
+      const both = each[0].list.filter((p) => each.every((e) => e.list.includes(p)));
+      if (both.length) { lastRelatedOnly = each.some((e) => e.related); return both; }
+    }
+    const m = matchOne(all, nq);
+    lastRelatedOnly = m.related;
+    return m.list;
   };
   /* ---------- 검색어가 없을 때 추천 = 시안 B '세 칸 글자형' (사장님 지시 2026-12-23 'PC 검색창도 모바일처럼 누르면 다양하게 추천' → 시안 A · B · C 중 B) ----------
      추천 검색어(판매 중인 식물이 많은 속 6개 · 누르면 그 말로 검색) · 추천 카테고리(01~05 · 모바일과 같은 순서 — 방문자 많은 순, Supabase popular_categories)
@@ -223,7 +286,7 @@
       return;
     }
     const list = findPlants(query);
-    msg.textContent = list.length ? t('searchCount', { n: list.length }) : t('searchNone', { q: query });
+    msg.textContent = !list.length ? t('searchNone', { q: query }) : lastRelatedOnly ? t('searchRelated', { q: query, n: list.length }) : t('searchCount', { n: list.length });   // 연관어로만 찾았으면 '‘난초’ 관련 식물 3'
     resultsEl.innerHTML = list.map((p) => {
       const name = (p.name && (p.name[lang] || p.name.ko)) || p.id;
       const [italic = '', rest = ''] = p.sci || [];
