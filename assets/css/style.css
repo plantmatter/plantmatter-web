@@ -1884,3 +1884,14 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 .hc__contact b { margin-right: 10px; font-weight: 400; color: var(--text); }
 .hc__contact a { color: inherit; }
 .hc-form { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 2fr); gap: 40px; }   /* 양식 = 예전처럼 왼쪽 '1:1 문의' · 오른쪽 양식 */
+
+/* ── 결제를 막아 둔 때 '지금은 결제할 수 없습니다' (사장님 지시 2026-12-23 · shop.js config.payOpen false · checkout.js · cart.js) ── */
+.co__closed, .cart__closed { background: #f4f4f2; border-radius: 14px; color: var(--mid); line-height: 1.7; }
+.co__closed { margin: -8px 0 32px; padding: 18px 22px; font-size: 13px; }
+.co__closed[hidden] { display: none; }
+.co__closed strong, .cart__closed strong { display: block; margin-bottom: 4px; font-size: 15px; font-weight: 500; color: var(--text); }
+.co__closed p { margin: 0; }
+.co__closed a, .cart__closed a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; white-space: nowrap; }
+.co__closed:not([hidden]) + .co__member { display: none; }   /* '비회원으로도 바로 주문할 수 있습니다' — 막아 둔 동안은 숨김 */
+.cart__closed { margin: 0 0 12px; padding: 14px 16px; font-size: 12.5px; }
+.cart__closed strong { font-size: 14px; }
