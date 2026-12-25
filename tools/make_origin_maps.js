@@ -44,6 +44,7 @@ const SHAPES = {
   malaysia: () => take('Malaysia'),
   thailand: () => take('Thailand'),
   ecuador: () => take('Ecuador', { lon: [-82, -74] }),
+  peru: () => take('Peru'),
   madagascar: () => take('Madagascar'),
   'gabon-eq-guinea': () => [...take('Gabon'), ...take('Eq. Guinea')],
   'se-asia': () => SEA_W(),
