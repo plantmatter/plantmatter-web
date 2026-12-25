@@ -1869,7 +1869,8 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 .hc-back:hover { color: var(--text); }
 .hc-back svg { width: 7px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.3; }
 .hc__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px 24px; }
-.hc__h { margin: 0; font-size: 24px; font-weight: 400; line-height: 1.4; letter-spacing: -.01em; }
+/* 제목 '무엇을 도와드릴까요?' = 도매 문의 · 협업 제목(.ct__h)과 같은 크기 · 굵기 (사장님 지시 2026-12-25) */
+.hc__h { margin: 0; font-size: 18px; font-weight: 300; line-height: 1.5; letter-spacing: .02em; }
 .hc__links { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13px; }
 .hc__links :is(a, button) { padding: 0; border: 0; background: none; font: inherit; color: var(--mid); white-space: nowrap; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; cursor: pointer; transition: color .2s var(--ease); }
 .hc__links :is(a, button):hover { color: var(--text); }
