@@ -6,6 +6,8 @@
    - 주문하기 → /checkout/?from=cart : 담긴 식물을 한 번에 결제 → 결제가 끝나면 주문한 식물은 장바구니에서 빠짐 (result.js)
    - 수량은 +/− 또는 숫자를 직접 입력 (한 개체뿐인 '동일 개체 배송' 식물은 1개 고정)
    - 품절·가격 미정이 된 식물은 장바구니에 남아 있지만 표시만 되고 주문에서는 빠집니다.
+   - 비어 있으면 '추천 상품' 4개 (사장님 지시 2026-12-25 · 다른 쇼핑몰처럼): 살 수 있는 관심 상품(최근 담은 순) → 새로 올린 판매 중인 식물
+     목록 카드와 같은 모양(shop.js cardHtml) · 가방 버튼으로 바로 담김 · '전체 보기' = /plant/
    PC(plantmatter-web)와 모바일(plantmatter-mobile) 저장소에 같은 파일이 있으니 둘 다 고쳐 주세요.
    필요한 스크립트 순서: i18n → main → products → shop → cart */
 (() => {
@@ -38,6 +40,24 @@
   const save = (typing) => {
     try { localStorage.setItem(KEY, JSON.stringify(lines)); } catch (e) {}
     changed(typing);
+  };
+
+  /* 장바구니가 비었을 때 추천 — 살 수 있는 것만 (품절 · 가격 문의 · 결제 테스트 상품 빼고) */
+  const REC_N = 4;
+  const recommend = () => {
+    const can = (p) => buyable(p) && !/^pm-test/.test(p.id) && (!p.category || Boolean(S.category(p.category)));
+    const wished = (window.PM_WISH ? window.PM_WISH.list() : []).map((x) => S.find(x.id));
+    const fresh = (window.PM_PRODUCTS || []).filter((p) => p.category)
+      .sort((a, b) => (Date.parse(b.created) || 0) - (Date.parse(a.created) || 0));
+    return [...wished, ...fresh].filter((p, i, all) => can(p) && all.indexOf(p) === i).slice(0, REC_N);
+  };
+  const recHtml = (lang) => {
+    const rec = recommend();
+    if (!rec.length) return '';
+    return `<section class="cart-rec" aria-labelledby="cart-rec-h">
+      <div class="cart-rec__head"><h3 class="cart-rec__h" id="cart-rec-h">${esc(t('cartRec'))}</h3><a class="cart-rec__all" href="/plant/">${esc(t('cartRecAll'))}</a></div>
+      <ul class="grid cart-rec__grid">${rec.map((p) => S.cardHtml(p, lang)).join('')}</ul>
+    </section>`;
   };
 
   const items = () => lines.map((l) => { const p = S.find(l.id); return { id: l.id, qty: l.qty, p, ok: buyable(p) }; });
@@ -101,7 +121,7 @@
       el.classList.toggle('has-items', n > 0);   // 담긴 것이 있으면 가방 안을 초록으로 (style.css .icon-cart.has-items)
     });
     if (!all.length) {
-      bodyEl.innerHTML = `<p class="cart__empty">${esc(t('cartEmpty'))}</p>`;
+      bodyEl.innerHTML = `<p class="cart__empty">${esc(t('cartEmpty'))}</p>${recHtml(lang)}`;
       footEl.innerHTML = '';
       footEl.hidden = true;
       return;
@@ -275,6 +295,8 @@
   PM.onLang(render);
   let isReady = false;
   whenReady(() => { lines = load(); isReady = true; changed(); });
+  /* 관심 상품이 바뀌면 빈 장바구니의 추천도 다시 */
+  if (window.PM_WISH && window.PM_WISH.onChange) window.PM_WISH.onChange(() => { if (isReady && !lines.length) render(); });
   /* 장바구니를 다 읽기 전에 들어온 담기 · 수량 · 빼기 요청은 읽은 뒤에 처리 (결제 완료 페이지의 '주문한 식물 빼기' 등) */
   const later = (fn) => (...args) => (isReady ? fn(...args) : whenReady(() => fn(...args)));
 

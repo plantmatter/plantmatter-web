@@ -980,6 +980,16 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .cart__n { color: var(--muted); }
 .cart__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 40px 32px; }
 .cart__empty { margin: 0; padding-top: 32px; font-size: 14px; line-height: 1.7; color: var(--mid); }
+/* 장바구니가 비었을 때 '추천 상품' 4개 (사장님 지시 2026-12-25 · cart.js recommend) — 목록 카드 그대로 2열 · 가방 버튼으로 바로 담기 · 오른쪽 '전체 보기' = /plant/ */
+.cart-rec { margin-top: 36px; padding-top: 26px; border-top: 1px solid var(--line); }
+.cart-rec__head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.cart-rec__h { margin: 0; font-size: 15px; font-weight: 400; letter-spacing: .02em; }
+.cart-rec__all { font-size: 13px; color: var(--mid); white-space: nowrap; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; transition: color .2s var(--ease); }
+.cart-rec__all:hover { color: var(--text); }
+.cart-rec__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; }
+.cart-rec__grid { gap: 36px 12px; }
+.cart-rec__grid .card__cart { top: 10px; right: 10px; width: 34px; height: 34px; }
+.cart-rec__grid .card__cart svg { width: 17px; height: 17px; }
 .cart__list { margin: 0; padding: 0; list-style: none; }
 .cart-item { position: relative; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 20px; padding: 24px 0; border-bottom: 1px solid var(--line); }
 .cart-item:first-child { border-top: 1px solid var(--line); }

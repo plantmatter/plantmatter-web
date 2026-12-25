@@ -607,6 +607,8 @@ window.PM_I18N = {
     errPhoneTaken: '이미 가입된 휴대폰 번호입니다. 휴대폰 번호 하나로 한 계정만 만들 수 있습니다.',   /* supabase/web45 */
     /* 장바구니 (assets/js/cart.js) */
     cartEmpty: '장바구니에 담긴 제품이 없습니다',
+    cartRec: '추천 상품',   /* 빈 장바구니 추천 (cart.js · 2026-12-25) */
+    cartRecAll: '전체 보기',
     cartTotal: '합계',
     cartOrder: '주문하기',
     cartRemove: '{name} 삭제',
@@ -1281,6 +1283,8 @@ window.PM_I18N = {
     errPhoneTaken: 'This mobile number is already registered. Each mobile number can be used for one account only.',
     /* Cart */
     cartEmpty: 'Your cart is empty',
+    cartRec: 'You may also like',
+    cartRecAll: 'View all',
     cartTotal: 'Total',
     cartOrder: 'CHECKOUT',
     cartRemove: 'Remove {name}',
@@ -1955,6 +1959,8 @@ window.PM_I18N = {
     errPhoneTaken: 'この携帯電話番号はすでに登録されています。携帯電話番号1つにつき1つのアカウントのみ作成できます。',
     /* カート */
     cartEmpty: 'カートに商品がありません',
+    cartRec: 'おすすめ商品',
+    cartRecAll: 'すべて見る',
     cartTotal: '合計',
     cartOrder: 'ご注文手続きへ',
     cartRemove: '{name}を削除',
