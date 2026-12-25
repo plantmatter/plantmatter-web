@@ -62,11 +62,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://qssrtzvipwvxcfszxomo.supabase.co" crossorigin>   <!-- 제품 목록(Supabase)을 빨리 읽도록 미리 연결 -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;0,700;0,800;1,300;1,700&family=Noto+Sans+KR:wght@300;700&family=Noto+Sans+JP:wght@300;700&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261223srch1">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261225inq1">
 </head>
 <body class="page-sub page-ct">
   <!-- 상단 바 · PLANT 메뉴 (공통: assets/js/layout.js) -->
-  <script src="/assets/js/layout.js?v=20261223srch1"></script>
+  <script src="/assets/js/layout.js?v=20261225inq1"></script>
   <script>PM_LAYOUT.top()</script>
 
   <!-- ───────── CONTACT · CUSTOMER SUPPORT(1:1 문의) · B2B(도매 문의) · COLLAB(협업 제안) ─────────
@@ -90,12 +90,16 @@
       <div class="hc" data-hc>
         <div class="hc__head">
           <h2 class="hc__h" id="hc-title" data-i18n="hcTitle">무엇을 도와드릴까요?</h2>
-          <nav class="hc__links">
+          <nav class="hc__links" data-hc-links>
             <a href="/order/" data-orders-link data-i18n="footOrders">주문 조회</a>
-            <button type="button" data-hc-hist hidden data-i18n="inqHistory">내 문의 내역</button>
           </nav>
+          <!-- 회원 = '도움말 · 내 문의 내역' 글자 탭 (시안 C · 사장님 지시 2026-12-25) — 내 문의 내역은 같은 자리에서 왼쪽 목록 · 오른쪽 답변 (help.js · inquiry.js) -->
+          <div class="hc__views" data-hc-views role="tablist" aria-labelledby="hc-title" hidden>
+            <button class="hc__view" type="button" role="tab" id="hc-view-help" aria-controls="hc-help" aria-selected="true" data-hc-view="help" data-i18n="hcHelp">도움말</button>
+            <button class="hc__view" type="button" role="tab" id="hc-view-hist" aria-controls="hc-hist" aria-selected="false" tabindex="-1" data-hc-view="hist"><span data-i18n="inqHistory">내 문의 내역</span><span class="hc__wait" data-hc-wait hidden></span></button>
+          </div>
         </div>
-        <div class="hc__body">
+        <div class="hc__body" id="hc-help" role="tabpanel" aria-labelledby="hc-view-help">
           <div class="hc__nav" data-hc-nav role="tablist" aria-labelledby="hc-title"></div>
           <div class="hc__main">
             <div class="hc__pane" id="hc-pane" data-hc-pane role="tabpanel"></div>
@@ -104,6 +108,9 @@
             </p>
           </div>
         </div>
+        <section class="inq-hist" id="hc-hist" role="tabpanel" aria-labelledby="hc-view-hist" data-inq-history hidden>
+          <div data-inq-list></div>
+        </section>
       </div>
       <div class="hc-form" data-hc-form>
         <h2 class="ct__h" id="ct-support" data-i18n="inqTitle">1:1 문의</h2>
@@ -173,14 +180,11 @@
           <p class="ws-done__title" data-i18n="inqDoneTitle">문의가 접수되었습니다</p>
           <p class="ws-done__text" data-inq-done-text data-i18n="inqDoneText">확인한 뒤 남겨 주신 이메일로 답변드리겠습니다.</p>
           <button class="btn-line" type="button" data-inq-again data-i18n="inqAgain">다른 문의 남기기</button>
+          <button class="btn-line" type="button" data-hc-to-hist hidden data-i18n="inqSeeHist">내 문의 내역 보기</button>
         </div>
 
         </div>
       </div>
-      <section class="inq-hist" data-inq-history hidden aria-labelledby="inq-hist-title">
-        <h2 class="inq-hist__title" id="inq-hist-title" data-i18n="inqHistory">내 문의 내역</h2>
-        <div data-inq-list></div>
-      </section>
       </div>
     </section>
     <section class="ct__sec" data-ct-panel="b2b" aria-labelledby="ct-wholesale" hidden>
@@ -324,16 +328,16 @@
   <!-- 하단 · 검색 · 언어 창 (공통: assets/js/layout.js) -->
   <script>PM_LAYOUT.bottom()</script>
 
-  <script src="/assets/js/i18n.js?v=20261223srch1" defer></script>
-  <script src="/assets/js/main.js?v=20261223srch1" defer></script>
-  <script src="/assets/js/products.js?v=20261223srch1" defer></script>
-  <script src="/assets/js/shop.js?v=20261223srch1" defer></script>
-  <script src="/assets/js/cart.js?v=20261223srch1" defer></script>
-  <script src="/assets/js/form.js?v=20261223srch1" defer></script>
+  <script src="/assets/js/i18n.js?v=20261225inq1" defer></script>
+  <script src="/assets/js/main.js?v=20261225inq1" defer></script>
+  <script src="/assets/js/products.js?v=20261225inq1" defer></script>
+  <script src="/assets/js/shop.js?v=20261225inq1" defer></script>
+  <script src="/assets/js/cart.js?v=20261225inq1" defer></script>
+  <script src="/assets/js/form.js?v=20261225inq1" defer></script>
   <script src="/assets/vendor/supabase-2.118.0.js" defer></script>
-  <script src="/assets/js/auth.js?v=20261223srch1" defer></script>
-  <script src="/assets/js/contact.js?v=20261223srch1" defer></script>
-  <script src="/assets/js/inquiry.js?v=20261223srch1" defer></script>
-  <script src="/assets/js/help.js?v=20261223srch1" defer></script>
+  <script src="/assets/js/auth.js?v=20261225inq1" defer></script>
+  <script src="/assets/js/contact.js?v=20261225inq1" defer></script>
+  <script src="/assets/js/inquiry.js?v=20261225inq1" defer></script>
+  <script src="/assets/js/help.js?v=20261225inq1" defer></script>
 </body>
 </html>
