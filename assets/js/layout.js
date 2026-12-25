@@ -127,6 +127,7 @@ window.PM_TITLE_FOLLOW = function (headEl, barEl) {
   window.PM_MAIN_TALL = true;   // 상품 상세 첫 사진(대표) 틀 — PC: 모든 제품 세로 3:4 (사장님 지시 2026-12 · product.js)
   window.PM_FIXED_TITLE = false; // 목록 제목 = 고른 분류 이름 (ALL · Tropical Plant …) — PC · 모바일 모두 (모바일도 메뉴 이름으로 바꿨다가 되돌림 · plant.js · group.js · events.js)
   window.PM_CONTACT_TITLE = false; // CONTACT 제목 — PC: 고른 탭 이름 (Customer Support …) · 모바일은 true = 'CONTACT' 그대로 (contact.js)
+  window.PM_HC_LIST = false;     // CONTACT › Customer Support 첫 화면: PC = 왼쪽 주제 · 오른쪽 질문 (help.js) · 모바일은 true = 시안 A '주제 목록 → 질문' (사장님 지시 2026-12-25)
   window.PM_CRUMB_TOP = false;   // 상품 · 행사 화면 위치 표시 — PC: 맨 아래 · 모바일은 true = 이름 위 작은 한 줄 (product.js · events.js)
   window.PM_VENUE_LINK = false; // 행사 정보 '장소' — PC: 장소 옆에 '지도 보기' 링크 · 모바일은 true(장소 글자 자체가 링크) (events.js)
 
