@@ -2,7 +2,10 @@
    하단 고객서비스 '1:1 문의하기' · 마이페이지 고객센터 '1:1 문의' 에서 옴 (주소 끝 ?order=주문번호 면 주문번호를 채워 둠)
    ▸ 보내기: Edge Function 'wholesale-inquiry' (kind=support) — 내용 확인 · 1시간 5건 제한 · 표 support_inquiries 저장 · 운영자에게 메일
      로그인한 회원이면 로그인 토큰을 함께 보내 회원 문의로 저장 (이름 · 이메일은 회원 정보로 미리 채움)
-   ▸ 회원: 아래 '내 문의 내역'에 내 문의와 답변 (본인 것만 — RLS · supabase/web34) · 비회원: 답변은 이메일로
+   ▸ 회원: '내 문의 내역'에 내 문의와 답변 (본인 것만 — RLS · supabase/web34) · 비회원: 답변은 이메일로
+     시안 C (사장님 지시 2026-12-25): 고객센터 제목 옆 '도움말 · 내 문의 내역' 글자 탭으로 같은 자리에서 바꿔 봄 (탭은 help.js)
+     PC = 왼쪽 문의 목록(고른 줄 검정 + 점) · 오른쪽 그 문의의 내용과 답변 / 모바일 = 목록 → 누르면 내용 (‹ 목록으로)
+     답변 대기 수는 hist.dataset.wait 로 help.js 에 알림 (탭 옆 '답변 대기 N')
    ▸ 답변: 마이페이지 › 관리자 › 이용자 관리 › 1:1 문의 (admin-users.js) — 저장하면 고객에게 답변 메일
    PC(plantmatter-web)와 모바일(plantmatter-mobile) 저장소에 같은 파일이 있으니 둘 다 고쳐 주세요. */
 (() => {
@@ -23,6 +26,7 @@
   const guestNote = root.querySelector('[data-inq-guest]');
   const hist = root.querySelector('[data-inq-history]');
   const listEl = root.querySelector('[data-inq-list]');
+  const toHist = root.querySelector('[data-hc-to-hist]');
   const check = FORM.bind(form);
   const agree = FORM.bindAgree(form.querySelector('[data-agree-box]'));
   const FIELD_ERR = { topic: 'errRequired', title: 'errRequired', message: 'errRequired', name: 'errRequired', email: 'errEmail', phone: 'errPhone', orderId: 'errRequired' };
@@ -59,29 +63,66 @@
 
   /* ---------- 내 문의 내역 (회원) ---------- */
   const when = (iso) => { try { return new Date(iso).toLocaleDateString({ ko: 'ko-KR', en: 'en-US', ja: 'ja-JP' }[PM.getLang()] || 'ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }); } catch (e) { return ''; } };
+  const answered = (r) => r.status !== 'open' && Boolean(r.answer);
+  const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const BACK_SVG = '<svg viewBox="0 0 8 14" aria-hidden="true"><path d="M7 1L1 7l6 6"/></svg>';
+  let sel = null;       // 고른 문의 (id)
+  let detail = false;   // 모바일: 목록 대신 내용을 보는 중 (PC 는 늘 둘 다 보임)
+  const askRow = (key) => `<div class="hc__ask inqv__ask"><span class="hc__ask-q">${esc(t(key))}</span><button class="btn-buy" type="button" data-hc-ask-topic="">${esc(t('footInquiry'))}</button></div>`;
+  const detailHtml = (r) => {
+    const order = r.order_id ? ` · ${esc(t('inqOrder').replace(/\s*[(（].*[)）]$/, ''))} ${esc(r.order_id)}` : '';
+    return `<button class="inqv__back" type="button" data-inq-list-back>${BACK_SVG}<span>${esc(t('inqBackList'))}</span></button>
+      <h3 class="inqv__h">${esc(r.title)}</h3>
+      <p class="inqv__meta">${esc(t(`inqT_${r.topic}`))} · ${esc(when(r.created_at))}${order}</p>
+      <p class="inqv__label">${esc(t('inqAsked'))}</p>
+      <div class="inqv__text">${esc(r.message)}</div>
+      ${answered(r)
+        ? `<p class="inqv__label">${esc(t('inqAnswer'))} · ${esc(when(r.answered_at))}</p><div class="inqv__text is-answer">${esc(r.answer)}</div>`
+        : `<p class="inqv__wait">${esc(t('inqWaitNote'))}</p>`}`;
+  };
   const renderHist = () => {
-    if (!user) { hist.hidden = true; return; }
+    if (toHist) toHist.hidden = !user;
+    if (!user) { hist.hidden = true; delete hist.dataset.wait; return; }
     hist.hidden = false;
     if (failed) { listEl.innerHTML = `<p class="inq-hist__msg">${esc(t('inqLoadFail'))}</p>`; return; }
     if (!rows) { listEl.innerHTML = `<p class="inq-hist__msg">${esc(t('loading'))}</p>`; return; }
-    if (!rows.length) { listEl.innerHTML = `<p class="inq-hist__msg">${esc(t('inqEmpty'))}</p>`; return; }
-    listEl.innerHTML = `<ul class="inq-list">${rows.map((r) => {
-      const answered = r.status !== 'open' && r.answer;
-      return `<li><details class="inq-item"${answered ? '' : ''}>
-        <summary>
-          <span class="inq-item__st${answered ? ' is-done' : ''}">${esc(t(answered ? 'inqAnswered' : 'inqWaiting'))}</span>
-          <span class="inq-item__title">${esc(r.title)}</span>
-          <span class="inq-item__meta">${esc(t(`inqT_${r.topic}`))} · ${esc(when(r.created_at))}</span>
-        </summary>
-        <div class="inq-item__body">
-          ${r.order_id ? `<p class="inq-item__order">${esc(t('inqOrder').replace(/\s*\(.*\)$/, ''))} ${esc(r.order_id)}</p>` : ''}
-          <p class="inq-item__label">${esc(t('inqAsked'))}</p>
-          <div class="inq-item__text">${esc(r.message)}</div>
-          ${answered ? `<p class="inq-item__label">${esc(t('inqAnswer'))} <small>${esc(when(r.answered_at))}</small></p><div class="inq-item__text is-answer">${esc(r.answer)}</div>` : ''}
-        </div>
-      </details></li>`;
-    }).join('')}</ul>`;
+    hist.dataset.wait = String(rows.filter((r) => !answered(r)).length);
+    if (!rows.length) { listEl.innerHTML = `<div class="inqv is-empty">${askRow('inqEmpty')}</div>`; return; }
+    if (!rows.some((r) => r.id === sel)) { sel = rows[0].id; detail = false; }
+    const cur = rows.find((r) => r.id === sel);
+    listEl.innerHTML = `<div class="inqv${detail ? ' is-detail' : ''}">
+      <ul class="inqv__list">${rows.map((r) => {
+        const on = r.id === sel;
+        return `<li><button class="inqv__row${on ? ' is-on' : ''}" type="button" data-inq-pick="${esc(r.id)}"${on ? ' aria-current="true"' : ''}>
+          <span class="inqv__st${answered(r) ? ' is-done' : ''}">${esc(t(answered(r) ? 'inqAnswered' : 'inqWaiting'))}</span><span class="inqv__date">${esc(when(r.created_at))}</span>
+          <span class="inqv__title"><span>${esc(r.title)}</span></span>
+        </button></li>`;
+      }).join('')}</ul>
+      <div class="inqv__detail" aria-live="polite">${detailHtml(cur)}</div>
+      ${askRow('inqMoreQ')}
+    </div>`;
   };
+  /* 목록 줄을 누르면 그 문의 (PC: 오른쪽 내용만 바뀜 · 모바일: 목록 대신 내용) · ‹ 목록으로 */
+  listEl.addEventListener('click', (e) => {
+    const pickBtn = e.target.closest('[data-inq-pick]');
+    const back = e.target.closest('[data-inq-list-back]');
+    if (!pickBtn && !back) return;
+    if (pickBtn) { sel = pickBtn.dataset.inqPick; detail = true; } else detail = false;
+    renderHist();
+    const box = listEl.querySelector('.inqv');
+    if (!box) return;
+    const stacked = getComputedStyle(box).display !== 'grid';   // 모바일 = 목록과 내용이 번갈아 보임
+    if (stacked) {   // 칸 맨 위가 화면 밖이면 거기로
+      const gnb = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gnb-h')) || 0;
+      const top = hist.getBoundingClientRect().top - gnb - 16;
+      if (top < 0) window.scrollBy({ top, behavior: calm() ? 'auto' : 'smooth' });
+    }
+    const row = box.querySelector(`[data-inq-pick="${CSS.escape(sel)}"]`);
+    const focusEl = pickBtn && stacked ? box.querySelector('[data-inq-list-back]') : row;
+    if (focusEl) focusEl.focus({ preventScroll: true });
+    const shown = pickBtn ? box.querySelector('.inqv__detail') : box.querySelector('.inqv__list');
+    if (shown && shown.animate && !calm()) shown.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2, .7, .2, 1)' });
+  });
   const loadHist = async () => {
     if (!user || !A || !A.client || !A.client()) return;
     const { data, error } = await A.client().from('support_inquiries')
@@ -150,7 +191,7 @@
         done.hidden = false;
         done.focus({ preventScroll: true });
         done.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        if (user) loadHist();
+        if (user) { sel = null; loadHist(); }   // 새 문의(맨 위)를 고른 채로
         return;
       }
       if (data.error === 'invalid') {

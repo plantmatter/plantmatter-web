@@ -1,5 +1,6 @@
 /* PLANT MATTER — 고객센터 첫 화면 (사장님 지시 2026-12-23) · CONTACT › Customer Support
-   ▸ 시안 1 '도움말 먼저' → 다듬기 시안 C '왼쪽 주제 · 오른쪽 답': '무엇을 도와드릴까요?' + 오른쪽 '주문 조회'(회원은 '내 문의 내역'도)
+   ▸ 시안 1 '도움말 먼저' → 다듬기 시안 C '왼쪽 주제 · 오른쪽 답': '무엇을 도와드릴까요?' + 오른쪽 '주문 조회'
+     회원은 '주문 조회' 대신 글자 탭 [도움말 · 내 문의 내역 (답변 대기 N)] (시안 C · 사장님 지시 2026-12-25) — 같은 자리에서 도움말 ↔ 내 문의 내역 (내역은 inquiry.js)
      PC = 왼쪽 주제 여섯 줄(고른 주제 검정 + 점) · 오른쪽 그 주제의 질문 · 모바일 = 위 글자 탭(옆으로 밀기) · 아래 질문
      질문을 누르면 답 (+ / −) · 아래 '원하는 답이 없나요?' + [1:1 문의하기] (PC 는 '배송 1:1 문의하기') → 유형이 채워진 양식 · 그 아래 고객센터 전화 · 운영 시간 · 이메일 (layout.js BIZ)
      모바일은 두 줄로 나뉘는 곳 없이 모두 한 줄 (고객센터 줄의 이메일은 '이메일' 글씨를 누르면 메일 쓰기)
@@ -19,7 +20,9 @@
   const pane = hub.querySelector('[data-hc-pane]');
   const form = root.querySelector('[data-inq-form]');
   const hist = root.querySelector('[data-inq-history]');
-  const histBtn = hub.querySelector('[data-hc-hist]');
+  const views = hub.querySelector('[data-hc-views]');
+  const links = hub.querySelector('[data-hc-links]');
+  const waitEl = hub.querySelector('[data-hc-wait]');
   const TOPICS = ['order', 'shipping', 'return', 'product', 'member', 'etc'];
   const lang = () => (['en', 'ja'].includes(PM.getLang()) ? PM.getLang() : 'ko');
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -285,12 +288,49 @@
     const a = e.target.closest('[data-hc-ask-topic]');
     if (a) { openForm(a.dataset.hcAskTopic); return; }
     if (e.target.closest('[data-hc-back]')) { show(false); return; }
-    if (e.target.closest('[data-hc-hist]')) hist.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
+    if (e.target.closest('[data-hc-to-hist]')) show(false, () => setView('hist'));   // 문의를 보낸 뒤 [내 문의 내역 보기]
   });
 
-  /* '내 문의 내역' 바로가기 = 회원 문의 내역이 보일 때만 (inquiry.js 가 hist.hidden 을 정함) */
-  const syncHist = () => { histBtn.hidden = !hist || hist.hidden; };
-  if (hist) new MutationObserver(syncHist).observe(hist, { attributes: true, attributeFilter: ['hidden'] });
+  /* 회원 = [도움말 · 내 문의 내역] 글자 탭 (inquiry.js 가 회원이면 hist.hidden = false · 답변 대기 수 = hist.dataset.wait) */
+  let view = 'help';
+  const setView = (v, anim, focus) => {
+    if (v === 'hist' && (!hist || hist.hidden)) v = 'help';
+    const changed = v !== view;
+    view = v;
+    hub.classList.toggle('is-hist', v === 'hist');
+    if (views) views.querySelectorAll('[data-hc-view]').forEach((b) => {
+      const on = b.dataset.hcView === v;
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+      if (on && focus) b.focus({ preventScroll: true });
+    });
+    if (changed && anim) fadeIn(v === 'hist' ? hist : hub.querySelector('.hc__body'), 8);
+  };
+  if (views) {
+    views.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-hc-view]');
+      if (b) setView(b.dataset.hcView, true);
+    });
+    views.addEventListener('keydown', (e) => {
+      const to = { ArrowRight: 'hist', ArrowDown: 'hist', End: 'hist', ArrowLeft: 'help', ArrowUp: 'help', Home: 'help' }[e.key];
+      if (!to) return;
+      e.preventDefault();
+      setView(to, true, true);
+    });
+  }
+  const syncHist = () => {
+    const member = Boolean(hist && !hist.hidden);
+    if (views) views.hidden = !member;
+    if (links) links.hidden = member;
+    if (!member && view !== 'help') setView('help');
+    const n = Number(hist && hist.dataset.wait) || 0;
+    if (waitEl) {
+      waitEl.hidden = !member || !n;
+      waitEl.textContent = '';
+      waitEl.append(el('span', 'hc__wait-l', `${t('inqWaiting')} `), String(n));
+    }
+  };
+  if (hist) new MutationObserver(syncHist).observe(hist, { attributes: true, attributeFilter: ['hidden', 'data-wait'] });
   syncHist();
 
   /* 고객센터 줄 (layout.js 가 data-biz 칸을 채운 뒤): 전화번호는 누르면 전화 · 이메일은 누르면 메일 쓰기 */
@@ -312,5 +352,5 @@
 
   renderNav();
   renderPane();
-  PM.onLang(() => { renderNav(); renderPane(); });
+  PM.onLang(() => { renderNav(); renderPane(); syncHist(); });
 })();
