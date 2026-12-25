@@ -8,6 +8,10 @@
    ▸ 주소에 ?order= · ?topic= · ?product= 가 있으면(주문 · 상품 화면에서 옴) 처음부터 양식
    ▸ 답의 규정 글(발송 · 방문 수령 · 주문 취소 · 교환 · 반품 · 환불)은 i18n pol* 을 그대로 씀 → 규정을 바꾸면 상품 화면 · 안내 페이지와 함께 바뀜
      배송비 = shop.js config (shippingFee · freeShippingOver) · 적립률 1% = account.js · checkout.js POINT_RATE 와 같게 (적립률을 바꾸면 여기 글도)
+   ▸ 모바일 = 시안 A '주제 목록 → 질문' (사장님 지시 2026-12-25 '모바일에서 보면 조금 지저분해' → 시안 A · layout.js PM_HC_LIST — PC 는 위 그대로)
+     첫 화면 = 제목 · 회색 칸 한 줄(회원 '내 문의 내역 · 답변 대기 N ›' / 비회원 '비회원 주문 조회 ›') · 주제 여섯 줄(›) · [1:1 문의하기] · 고객센터 두 줄
+     주제를 누르면 그 주제 화면(‹ 도움말 · 주제 이름 · 질문 · '원하는 답이 없나요?' [주제 1:1 문의하기]) · 내 문의 내역도 같은 방식(‹ 도움말)
+     화면을 바꿀 때 = 마이페이지 칸 바꿀 때와 같은 움직임 · 휴대폰 '뒤로'를 누르면 첫 화면으로 (history.pushState)
    PC(plantmatter-web)와 모바일(plantmatter-mobile) 저장소에 같은 파일이 있으니 둘 다 고쳐 주세요. */
 (() => {
   const PM = window.PM;
@@ -24,6 +28,7 @@
   const links = hub.querySelector('[data-hc-links]');
   const waitEl = hub.querySelector('[data-hc-wait]');
   const TOPICS = ['order', 'shipping', 'return', 'product', 'member', 'etc'];
+  const LIST = window.PM_HC_LIST === true;   // 모바일 = 주제 목록 → 질문 (시안 A · 2026-12-25)
   const lang = () => (['en', 'ja'].includes(PM.getLang()) ? PM.getLang() : 'ko');
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 
@@ -152,8 +157,22 @@
   let current = TOPICS.includes(q0) ? q0 : TOPICS[0];
 
   /* 주제 목록 (PC 왼쪽 줄 · 모바일 위 글자 탭 — 같은 버튼, 모양만 CSS) */
+  const CHEV = '<svg class="hc__chev" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>';
+  const BACK = '<svg viewBox="0 0 8 14" aria-hidden="true"><path d="M7 1L1 7l6 6"/></svg>';
   const renderNav = () => {
     nav.textContent = '';
+    if (LIST) {   // 모바일: 주제 여섯 줄 (누르면 그 주제 화면)
+      nav.removeAttribute('role');
+      TOPICS.forEach((k) => {
+        const b = el('button', 'hc__tab');
+        b.type = 'button';
+        b.dataset.topic = k;
+        b.append(el('span', '', topicName(k)));
+        b.insertAdjacentHTML('beforeend', CHEV);
+        nav.append(b);
+      });
+      return;
+    }
     TOPICS.forEach((k) => {
       const b = el('button', 'hc__tab', topicName(k));
       b.type = 'button';
@@ -200,6 +219,18 @@
     go.dataset.hcAskTopic = current;
     go.append(el('span', 'hc__ask-long', D.ask(topicName(current))), el('span', 'hc__ask-short', t('footInquiry')));
     ask.append(el('span', 'hc__ask-q', D.noAnswer), go);
+    if (LIST) {   // 모바일 주제 화면: ‹ 도움말 · 주제 이름
+      const top = el('div', 'hc__top');
+      const back = el('button', 'hc__home');
+      back.type = 'button';
+      back.dataset.hcHome = '';
+      back.innerHTML = BACK;
+      back.append(el('span', '', t('hcHelp')));
+      const h = el('h3', 'hc__tt', topicName(current));
+      h.tabIndex = -1;
+      top.append(back, h);
+      pane.append(top);
+    }
     pane.append(list, ask);
   };
   const fadeIn = (node, dy) => {
@@ -219,6 +250,7 @@
   };
   const pick = (k, focus) => {
     if (!TOPICS.includes(k)) return;
+    if (LIST) { openTopic(k); return; }
     const same = k === current;
     current = k;
     nav.querySelectorAll('[data-topic]').forEach((b) => {
@@ -237,6 +269,7 @@
   });
   /* 탭 키보드: ← → ↑ ↓ · Home · End */
   nav.addEventListener('keydown', (e) => {
+    if (LIST) return;
     const i = TOPICS.indexOf(current);
     const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: TOPICS.length - 1 }[e.key];
     if (to == null) return;
@@ -288,8 +321,57 @@
     const a = e.target.closest('[data-hc-ask-topic]');
     if (a) { openForm(a.dataset.hcAskTopic); return; }
     if (e.target.closest('[data-hc-back]')) { show(false); return; }
-    if (e.target.closest('[data-hc-to-hist]')) show(false, () => setView('hist'));   // 문의를 보낸 뒤 [내 문의 내역 보기]
+    if (e.target.closest('[data-hc-to-hist]')) { show(false, () => setView('hist')); return; }   // 문의를 보낸 뒤 [내 문의 내역 보기]
+    if (e.target.closest('[data-hc-home]')) { if (pushed) history.back(); else goHome(true); return; }   // 모바일 ‹ 도움말
+    if (e.target.closest('[data-hc-me]')) enter(() => setView('hist'), '.hc__top--hist .hc__tt');   // 모바일 회색 칸 '내 문의 내역'
   });
+
+  /* 모바일 (시안 A): 첫 화면 ↔ 주제 화면 · 내 문의 내역 — 마이페이지 칸 바꿀 때와 같은 움직임 · 휴대폰 '뒤로' = 첫 화면 */
+  let pushed = false;
+  let slides = [];
+  const keepTop = () => {   // 화면을 바꾼 뒤 칸 맨 위가 화면 위로 올라가 있으면 맨 위로
+    const gnb = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gnb-h')) || 0;
+    const y = hub.getBoundingClientRect().top + window.scrollY - gnb - 16;
+    if (window.scrollY > y) window.scrollTo(0, Math.max(0, y));
+  };
+  const slide = (apply, d, focusSel) => {
+    slides.forEach((a) => a.cancel());
+    slides = [];
+    const done = () => {
+      apply();
+      keepTop();
+      const f = focusSel && hub.querySelector(focusSel);
+      if (f) f.focus({ preventScroll: true });
+    };
+    if (calm() || !hub.animate) { done(); return; }
+    const out = hub.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${-d * 28}px)` }],
+      { duration: 200, easing: 'ease-in', fill: 'forwards' });
+    slides = [out];
+    out.finished.then(() => {
+      done();
+      out.cancel();
+      slides = [hub.animate([{ opacity: 0, transform: `translateX(${d * 28}px)` }, { opacity: 1, transform: 'none' }], { duration: 480, easing: EASE })];
+    }, () => { /* 중간에 다시 눌러 취소됨 */ });
+  };
+  const enter = (apply, focusSel) => {
+    slide(apply, 1, focusSel);
+    if (!pushed) { try { history.pushState({ hcSub: 1 }, ''); pushed = true; } catch (e) { /* 그대로 */ } }
+  };
+  const goHome = (anim) => {
+    const apply = () => { hub.classList.remove('is-topic'); setView('help'); };
+    if (anim) slide(apply, -1, '.hc__tab[data-topic="' + current + '"]'); else apply();
+  };
+  function openTopic(k) {
+    enter(() => { current = k; renderPane(); hub.classList.add('is-topic'); }, '.hc__tt');
+  }
+  if (LIST) {
+    window.addEventListener('popstate', () => {
+      if (!pushed) return;
+      pushed = false;
+      if (root.classList.contains('is-form')) show(false, () => goHome(false));
+      else goHome(true);
+    });
+  }
 
   /* 회원 = [도움말 · 내 문의 내역] 글자 탭 (inquiry.js 가 회원이면 hist.hidden = false · 답변 대기 수 = hist.dataset.wait) */
   let view = 'help';
@@ -329,7 +411,57 @@
       waitEl.textContent = '';
       waitEl.append(el('span', 'hc__wait-l', `${t('inqWaiting')} `), String(n));
     }
+    if (LIST) {   // 모바일 회색 칸: 회원 = 내 문의 내역 (답변 대기 N) · 비회원 = 비회원 주문 조회
+      meBtn.hidden = !member;
+      meLink.hidden = member;
+      meBtn.querySelector('.hc__me-l').textContent = t('inqHistory');
+      const w = meBtn.querySelector('.hc__me-wait');
+      w.hidden = !n;
+      w.textContent = `${t('inqWaiting')} ${n}`;
+      meLink.querySelector('.hc__me-l').textContent = t('olkGuestLink');
+      histTitle.textContent = t('inqHistory');
+      histBack.querySelector('span').textContent = t('hcHelp');
+      askAll.textContent = t('footInquiry');
+    }
   };
+  let meBtn, meLink, histTitle, histBack, askAll;
+  if (LIST) {
+    hub.classList.add('is-list');
+    const me = el('div', 'hc__me');
+    meBtn = el('button', 'hc__me-row');
+    meBtn.type = 'button';
+    meBtn.dataset.hcMe = '';
+    meBtn.append(el('span', 'hc__me-l'), el('span', 'hc__me-wait'));
+    meBtn.insertAdjacentHTML('beforeend', CHEV);
+    meLink = el('a', 'hc__me-row');
+    meLink.href = '/order/';
+    meLink.append(el('span', 'hc__me-l'));
+    meLink.insertAdjacentHTML('beforeend', CHEV);
+    me.append(meBtn, meLink);
+    hub.querySelector('.hc__head').after(me);
+    const all = el('div', 'hc__askall');
+    askAll = el('button', 'btn-buy');
+    askAll.type = 'button';
+    askAll.dataset.hcAskTopic = '';
+    all.append(askAll);
+    nav.after(all);
+    if (hist) {   // 내 문의 내역 화면 맨 위: ‹ 도움말 · 내 문의 내역 (문의 하나를 열면 숨김 — 그 안의 ‹ 목록으로)
+      const top = el('div', 'hc__top hc__top--hist');
+      histBack = el('button', 'hc__home');
+      histBack.type = 'button';
+      histBack.dataset.hcHome = '';
+      histBack.innerHTML = BACK;
+      histBack.append(el('span'));
+      histTitle = el('h3', 'hc__tt');
+      histTitle.tabIndex = -1;
+      top.append(histBack, histTitle);
+      hist.prepend(top);
+    } else {
+      histBack = el('button');
+      histBack.append(el('span'));
+      histTitle = el('span');
+    }
+  }
   if (hist) new MutationObserver(syncHist).observe(hist, { attributes: true, attributeFilter: ['hidden', 'data-wait'] });
   syncHist();
 
