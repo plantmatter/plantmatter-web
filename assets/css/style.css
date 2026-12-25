@@ -1867,7 +1867,7 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 .hc__nav { display: flex; flex-direction: column; align-items: flex-start; }
 .hc__tab { padding: 9px 0; border: 0; background: none; font: inherit; font-size: 15px; color: var(--muted); text-align: left; cursor: pointer; transition: color .2s var(--ease); }
 .hc__tab:hover, .hc__tab[aria-selected="true"] { color: var(--text); }
-.hc__tab[aria-selected="true"]::after { content: ''; display: inline-block; position: relative; top: calc(2.5px - .38em); width: 5px; height: 5px; margin-left: 10px; border-radius: 50%; background: currentColor; }
+.hc__tab[aria-selected="true"]::after { content: ''; display: inline-block; position: relative; top: calc(2.5px - .38em); width: 5px; height: 5px; margin-left: 10px; border-radius: 50%; background: #88a479; }   /* 점 = 장바구니 숫자와 같은 초록 (사장님 지시 2026-12-25) */
 :root:lang(en) .hc__tab[aria-selected="true"]::after { top: calc(2.5px - .32em); }
 .hc-q { border-bottom: 1px solid #e8e8e8; }
 .hc-q__q { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; width: 100%; padding: 17px 0; border: 0; background: none; font: inherit; font-size: 14px; color: var(--text); text-align: left; cursor: pointer; }
@@ -1908,7 +1908,7 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 .inqv__title { display: flex; align-items: baseline; margin-top: 4px; font-size: 14px; color: var(--muted); transition: color .2s var(--ease); }
 .inqv__title > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .inqv__row:hover .inqv__title, .inqv__row.is-on .inqv__title { color: var(--text); }
-.inqv__row.is-on .inqv__title::after { content: ''; flex: none; position: relative; top: calc(2.5px - .38em); width: 5px; height: 5px; margin-left: 10px; border-radius: 50%; background: currentColor; }
+.inqv__row.is-on .inqv__title::after { content: ''; flex: none; position: relative; top: calc(2.5px - .38em); width: 5px; height: 5px; margin-left: 10px; border-radius: 50%; background: #88a479; }   /* 점 = 장바구니 숫자와 같은 초록 (사장님 지시 2026-12-25) */
 :root:lang(en) .inqv__row.is-on .inqv__title::after { top: calc(2.5px - .32em); }
 .inqv__detail { grid-column: 2; min-width: 0; }
 .inqv__back { display: none; }
