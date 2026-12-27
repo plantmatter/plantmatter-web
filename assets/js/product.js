@@ -39,7 +39,7 @@
      재배 정보 줄은 스마트스토어 'PLANT MATTER SPECIMEN INFO.' 와 같은 내용 ----------
      Supabase specimen = { place{ko,en,ja}, method, form, rooted, size{min,max} cm } (supabase/web14_plant_specimen.sql)
      없는 칸은 줄이 안 보임 · 문구는 i18n.js 의 sp… */
-  const SP = { method: ['division', 'cutting', 'division_cutting', 'seed', 'tissue'], form: ['pot', 'bareroot', 'cutting'], rooted: ['rooted', 'rooting', 'unrooted'] };
+  const SP = { method: ['division', 'cutting', 'leaf_cutting', 'division_cutting', 'seed', 'tissue'], form: ['pot', 'bareroot', 'cutting'], rooted: ['rooted', 'rooting', 'unrooted'] };
   const cm = (n) => (Number.isFinite(Number(n)) && n !== '' && n != null ? String(Number(n)) : '');
   const row = (label, value, extra = '') => (value ? `<dt>${esc(t(label))}</dt><dd>${esc(value)}${extra}</dd>` : '');
   /* 자생지 기후 (Supabase climate · supabase/web17_plant_climate.sql) — 숫자만 저장, 표기는 언어마다 i18n.js
@@ -93,7 +93,7 @@
   const speciesOf = (x) => (x.sci || []).join(' ').trim().toLowerCase();
   /* '피커스 푼타타' → ['피커스', '푼타타'] · 'フィカス・プンクタタ' → ['フィカス', 'プンクタタ'] (나눌 수 없으면 [이름, '']) */
   const splitName = (x, lang) => {
-    const n = S.nameOf(x, lang);
+    const n = S.bareName(x, lang);
     const m = n.match(/^(\S+?)[\s・·]+(.+)$/u);
     return m ? [m[1], m[2]] : [n, ''];
   };
@@ -102,8 +102,8 @@
     const list = genus ? (window.PM_PRODUCTS || []).filter((y) => y.status !== 'hidden' && genusOf(y) === genus) : [];
     return list.length < 2 ? [] : list;
   };
-  const tagOf = (x, lang) => { const m = S.nameOf(x, lang).match(/\s*(#\S+)$/); return m ? m[1] : ''; };
-  const speciesName = (x, lang) => { const rest = splitName(x, lang)[1] || S.nameOf(x, lang); return rest.replace(/\s*#\S+$/, '') || rest; };
+  const tagOf = (x, lang) => { const m = S.bareName(x, lang).match(/\s*(#\S+)$/); return m ? m[1] : ''; };
+  const speciesName = (x, lang) => { const rest = splitName(x, lang)[1] || S.bareName(x, lang); return rest.replace(/\s*#\S+$/, '') || rest; };
   const groupsOf = (list) => {
     const by = new Map();
     list.forEach((x) => { const k = speciesOf(x); if (!by.has(k)) by.set(k, []); by.get(k).push(x); });

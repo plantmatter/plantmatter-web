@@ -40,6 +40,7 @@ const SEA = ['Myanmar', 'Thailand', 'Laos', 'Cambodia', 'Vietnam', 'Malaysia', '
 const SEA_W = () => SEA.flatMap((n) => (n === 'Indonesia' ? take(n, { lon: [90, 131] }) : take(n)));
 const SHAPES = {
   borneo: () => landPolys.filter((p) => { const [x, y] = centroid(p[0]); return x > 108 && x < 120 && y > -5 && y < 8; }).sort((a, b) => area(b[0]) - area(a[0])).slice(0, 1),
+  sumatra: () => landPolys.filter((p) => { const [x, y] = centroid(p[0]); return x > 94 && x < 107 && y > -7 && y < 6; }).sort((a, b) => area(b[0]) - area(a[0])).slice(0, 1),   // 수마트라섬 (라비시아 sp. ‘핑크’ · 2026-12-27)
   'malay-peninsula': () => take('Malaysia', { lon: [99, 105] }),
   malaysia: () => take('Malaysia'),
   thailand: () => take('Thailand'),

@@ -83,10 +83,15 @@
     if (!en || v('qualifier') !== 'sp.' || v('epithet') || v('ident')) return n;
     return n.replace(/\bsp\.(\s*#\S+)?\s*$/, (m, tag) => `sp. (from ${en})${tag || ''}`);
   };
-  const nameOf = (p, lang) => {
+  /* 계통 번호의 앞 영어를 이름 앞에 [ ] 로 (사장님 지시 2026-12-27 · 예: code 'LA0515-05' → [LA] 피커스 sp. ‘무룽 라야’) — 코드가 없으면 그대로
+     화면의 이름 · 장바구니 · 결제 · 주문 · 메일(shop-payment codeTag) · 공유 미리보기(tools/make_share_pages.py) 모두 같게 · 저장된 이름 글자는 그대로 */
+  const codeTag = (p) => { const m = p && p.code ? String(p.code).trim().match(/^[A-Za-z]+/) : null; return m ? m[0].toUpperCase() : ''; };
+  /* 이름 (계통 표시 없이) — 같은 속 식물 줄 · 추천 검색어처럼 이름 첫 낱말을 쓰는 곳 */
+  const bareName = (p, lang) => {
     const n = (p.name && (p.name[lang] || p.name.ko)) || p.id;
     return p.taxon && !p.sub ? regionName(n, p.taxon, p.origin) : n;
   };
+  const nameOf = (p, lang) => { const n = bareName(p, lang); const c = codeTag(p); return c ? `[${c}] ${n}` : n; };
   const category = (id) => (window.PM_CATEGORIES || []).find((c) => c.id === id) || null;
   const maxQty = (p) => Math.max(1, Math.min(config.maxQty, p && Number.isFinite(p.stock) ? p.stock : config.maxQty));
   /* 배송비: 방문 수령(pickup)이면 0원 */
@@ -215,7 +220,7 @@
      글자는 그대로라 복사 · 화면 낭독은 한 줄처럼 · style.css .nm-from */
   const FROM_RE = /\s*(\((?:from|From) [^()]*\))\s*$/;
   const fromBreak = (html) => html.replace(FROM_RE, ' <span class="nm-from">$1</span>');
-  const nameHtml = (name) => fromBreak(esc(name));
+  const nameHtml = (name) => fromBreak(esc(name)).replace(/^(\[[A-Z]+\]) /, '$1&nbsp;');   // [LA] 와 이름 첫 낱말은 한 덩어리
   const sciHtml = (p) => {
     if (p.sub) return esc(p.sub);
     if (hasTaxon(p)) return taxonHtml(taxonOf(p));   // 유통명: 명명자 없이
@@ -473,5 +478,5 @@
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
   window.PM_SHOP = { config, esc, nameHtml, won, fx, money, moneySum, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest, payClosed, payNotice,
-    isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, taxonText, taxonHtml, normTaxon, withRegion, regionName, codeHtml, textOf, cardHtml, HEART, wish, loadAuth, rsBadge, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
+    isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, bareName, codeTag, taxonText, taxonHtml, normTaxon, withRegion, regionName, codeHtml, textOf, cardHtml, HEART, wish, loadAuth, rsBadge, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
 })();
