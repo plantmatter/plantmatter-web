@@ -107,6 +107,10 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
   저장 안 한 값은 다른 줄을 저장하거나 탭을 오가도 남아 있고, 저장 안 한 채 페이지를 떠나면 확인 창
 - **식물(PLANT)은 최근 올린 순** (shop_products.created_at · 같은 때 올린 것은 sort 순) — products.js `plantsNewestFirst` · 관리자 PLANT 탭도 같은 순서로 보이고 순서 ↑↓ 없음 (admin.js `fixed`)
 - 제품(PRODUCT) · 협업 제품(COLLAB)은 지금처럼 관리자에서 정한 순서(sort · ↑↓)
+- **관리자 PLANT 탭 = 카테고리별 묶음 + 목차 + 식물 찾기** (사장님 지시 2026-12-27 · 시안 B): 목록을 카테고리 제목(Tropical Plant · Orchid … · 없는 카테고리는 '기타') 아래 묶어 보여 줌 (묶음 안은 최근 올린 순 그대로)
+  PC = 왼쪽에 화면에 붙는 찾기 칸 + 목차(전체 · 카테고리 · 개수 — 누르면 그 묶음으로 · 지금 보는 묶음 진하게) · 모바일 = 위에 붙는 찾기 칸 + 둥근 카테고리 버튼(식물 없는 카테고리는 숨김)
+  찾기 = 이름(한 · 영 · 일) · 학명 · ID · 치는 대로 바로 · 띄어 쓴 낱말은 모두 들어간 것만 · '‘…’ 찾은 식물 N개 · 지우기' · 걸러서 안 보이는 줄의 저장 안 한 값도 그대로 ([모두 저장]에 포함)
+  admin.js `renderFind` · `syncToc` · `.adm-findwrap` (두 저장소 같은 파일) · style.css '관리자 PLANT = 카테고리별 묶음' 묶음 · PRODUCT · COLLAB 탭은 예전처럼 한 목록 + ↑↓
 - **NEW 표시** (사장님 지시 2026-12-14 · 시안 B): 새로 올린 식물은 올린 때(created_at)부터 3일(72시간) 동안 목록 카드 이름 위에 작은 초록 'NEW' — shop.js `isNew` · `NEW_HOURS` · i18n `newTag` · style.css `.card__tag--new`
   **SOLD OUT 도 사진 위 라벨이 아니라 같은 자리**(이름 위 작은 글씨 · `.card__tag--sold`) · 품절이면 NEW 대신 SOLD OUT 만 · 제품 · 협업은 NEW 없음
   **SOLD OUT 표시는 빨간색** (사장님 지시 2026-12-17 · style.css `--sold`): 목록 카드는 빨간 글씨 · 상품 화면 [SOLD OUT](프리오더 마감 포함) 버튼은 빨간색 말고 원래대로 회색 (`.btn-buy:disabled` · 사장님 지시 2026-12-17 변경)

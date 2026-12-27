@@ -1941,3 +1941,23 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 
 /* 좁은 화면 상품 버튼 (사장님 지시 2026-12-23 · 시안 B) — 짧은 이름(product.js fitCta)으로도 두 줄이 되면 글자 사이 · 옆 여백만 줄여 한 줄 (1세대 폴드 280px 의 SOLD OUT 등) */
 .pd__cta .is-tight { padding-left: 8px; padding-right: 8px; letter-spacing: 0; }
+
+/* ---------- 관리자 PLANT = 카테고리별 묶음 + 목차 + 식물 찾기 (사장님 지시 2026-12-27 · 시안 B · admin.js renderFind) ---------- */
+.adm-find[hidden] { display: none; }
+.adm-find__n { margin-left: 6px; font-size: 12px; color: #9a9a9a; }
+.adm-find__res { margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+.adm-find__res b { font-weight: 500; color: var(--text); }
+.adm-find__clear { margin-left: 10px; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.adm-find input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.adm-toc { display: flex; flex-direction: column; border-top: 1px solid var(--text); }
+.adm-toc button { display: flex; align-items: baseline; justify-content: space-between; padding: 13px 0; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; font-size: 14px; color: var(--muted); text-align: left; cursor: pointer; }
+.adm-toc button:hover, .adm-toc button.is-active { color: var(--text); }
+.adm-toc button.is-empty { color: #c9c9c9; cursor: default; }
+.adm-grp + .adm-grp { margin-top: 48px; }
+.adm-grp__h { display: flex; align-items: baseline; gap: 8px; margin: 0 0 12px; font-size: 16px; font-weight: 400; letter-spacing: .01em; }
+.adm-grp__h span { font-size: 12px; color: #9a9a9a; }
+/* PC = 왼쪽 찾기 칸 + 목차 (화면에 붙음) · 오른쪽 목록 */
+.adm-findwrap.is-on { display: grid; grid-template-columns: 200px minmax(0, 1fr); column-gap: 56px; align-items: start; }
+.adm-findwrap.is-on > .adm-find { position: sticky; top: calc(var(--gnb-h) + 12px); }
+.adm-find__q { margin: 0 0 22px; }
+.adm-find__res { margin: -10px 0 18px; font-size: 12px; }

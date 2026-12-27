@@ -154,16 +154,90 @@
   const tabOf = (p) => (p.category ? 'plant' : p.collab ? 'collab' : 'product');   // 예전에 MATTER 로 둔 상품이 있으면 PRODUCT 에 보임
   const groupOf = (p) => products.filter((x) => tabOf(x) === tabOf(p));
   const NOUN = { plant: '식물', product: '제품', collab: '협업 제품' };
+  /* ---------- PLANT = 카테고리별 묶음 + 목차 + 식물 찾기 (사장님 지시 2026-12-27 · 시안 B) ----------
+     PC = 왼쪽(화면에 붙음) 찾기 칸 + 목차 — 누르면 그 묶음으로 · 지금 보는 묶음 진하게 · 오른쪽 목록은 카테고리 제목 아래 묶음
+     모바일 = 위에 붙는 찾기 칸 + 둥근 카테고리 버튼 (식물이 없는 카테고리는 숨김)
+     찾기 = 이름(한 · 영 · 일) · 학명 · ID · 띄어 쓴 낱말은 모두 들어간 식물만 · 걸러서 안 보이는 줄의 저장 안 한 값(pending)은 그대로 */
+  let fQuery = '';
+  const findWrap = document.createElement('div');
+  findWrap.className = 'adm-findwrap';
+  listEl.before(findWrap);
+  const findEl = document.createElement('div');
+  findEl.className = 'adm-find';
+  findWrap.append(findEl, listEl);
+  const MAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>';
+  const norm = (s) => String(s ?? '').toLowerCase().normalize('NFKC');
+  const hay = (p) => norm([p.id, p.code, p.sub, p.name && p.name.ko, p.name && p.name.en, p.name && p.name.ja, ...[].concat(p.sci || []), ...Object.values(p.taxon || {}).filter((v) => typeof v === 'string')].filter(Boolean).join(' '));
+  const hit = (p, q) => { if (!q) return true; const h = hay(p); const hs = h.replace(/\s+/g, ''); return q.split(/\s+/).filter(Boolean).every((w) => h.includes(w) || hs.includes(w)); };
+  const catKey = (p) => (cats().some((c) => c.id === p.category) ? p.category : 'etc');
+  const groupsOf = (all) => [...cats().map((c) => ({ id: c.id, name: c.name })), ...(all.some((p) => catKey(p) === 'etc') ? [{ id: 'etc', name: '기타' }] : [])];
+  let findBuilt = '';
+  const renderFind = (all, shown) => {
+    const q = norm(fQuery).trim();
+    const groups = groupsOf(all);
+    const cnt = (id) => shown.filter((p) => id === 'all' || catKey(p) === id).length;
+    const key = groups.map((g) => `${g.id}:${g.name}`).join('|');
+    if (findBuilt !== key) {
+      findBuilt = key;
+      findEl.innerHTML = `<form class="ado-search adm-find__q" role="search"><input name="q" type="search" maxlength="60" autocomplete="off" placeholder="이름 · 학명 · ID 로 찾기" aria-label="식물 찾기 (이름 · 학명 · ID)" value="${esc(fQuery)}"><button type="submit" aria-label="찾기">${MAG}</button></form>`
+        + `<p class="adm-find__res" data-f-res hidden></p>`
+        + `<nav class="adm-toc" aria-label="카테고리 목차">${[{ id: 'all', name: '전체' }, ...groups].map((g) => `<button type="button" data-f-jump="${esc(g.id)}"><span class="adm-toc__l">${esc(g.name)}</span><span class="adm-find__n"></span></button>`).join('')}</nav>`;
+    }
+    findEl.querySelectorAll('[data-f-jump]').forEach((b) => {
+      const n = cnt(b.dataset.fJump);
+      b.querySelector('.adm-find__n').textContent = n;
+      b.classList.toggle('is-empty', !n);
+    });
+    const res = findEl.querySelector('[data-f-res]');
+    res.hidden = !q;
+    res.innerHTML = q ? `‘${esc(fQuery.trim())}’ 찾은 식물 <b>${shown.length}</b>개 <button type="button" class="adm-find__clear" data-f-clear>지우기</button>` : '';
+  };
+  findEl.addEventListener('input', (e) => { if (e.target.name === 'q') { fQuery = e.target.value; renderProducts(); } });
+  findEl.addEventListener('submit', (e) => { e.preventDefault(); });
+  findEl.addEventListener('click', (e) => {
+    if (e.target.closest('[data-f-clear]')) { fQuery = ''; findEl.querySelector('[name=q]').value = ''; renderProducts(); return; }
+    const j = e.target.closest('[data-f-jump]');
+    if (!j) return;
+    const to = j.dataset.fJump === 'all' ? listEl : listEl.querySelector(`[data-grp="${CSS.escape(j.dataset.fJump)}"]`);
+    if (!to) return;
+    /* 위 메뉴 높이 + (모바일처럼 찾기 칸이 목록 위에 붙어 있으면) 그 높이만큼 덜 내려감 */
+    const side = findEl.getBoundingClientRect().right <= listEl.getBoundingClientRect().left + 1;
+    const off = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gnb-h')) || 64) + (side ? 0 : findEl.offsetHeight) + 12;
+    window.scrollTo({ top: to.getBoundingClientRect().top + window.scrollY - off, behavior: 'smooth' });
+  });
+  /* 지금 보는 묶음 = 화면 위쪽 35% 선을 넘은 마지막 묶음 ('전체'는 진하게 하지 않음) */
+  const syncToc = () => {
+    if (tab !== 'plant' || findEl.hidden) return;
+    const line = window.innerHeight * 0.35;
+    const grps = [...listEl.querySelectorAll('[data-grp]')];
+    let cur = grps.length ? grps[0].dataset.grp : '';
+    grps.forEach((g) => { if (g.getBoundingClientRect().top < line) cur = g.dataset.grp; });
+    findEl.querySelectorAll('[data-f-jump]').forEach((b) => b.classList.toggle('is-active', b.dataset.fJump === cur));
+  };
+  window.addEventListener('scroll', syncToc, { passive: true });
   const renderProducts = () => {
     if (!PRODUCT_TABS.includes(tab)) return;
     /* 식물은 사이트와 같이 최근 올린 순 (products.js · 사장님 지시 2026-12-14) — 순서 ↑↓ 없음 · 제품 · 협업 제품은 정한 순서(sort) + ↑↓ */
     const fixed = tab === 'plant';
-    const list = products.filter((p) => tabOf(p) === tab);
-    if (fixed) list.sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0) || (a.sort || 0) - (b.sort || 0) || String(a.id).localeCompare(String(b.id)));
-    const selling = list.filter((p) => p.status === 'available' && p.stock !== 0).length;
-    $('[data-adm-count]').textContent = `${NOUN[tab]} ${list.length}개 · 판매 중 ${selling}${fixed ? ' · 최근 올린 순 (사이트와 같음)' : ''}`;
+    const all = products.filter((p) => tabOf(p) === tab);
+    if (fixed) all.sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0) || (a.sort || 0) - (b.sort || 0) || String(a.id).localeCompare(String(b.id)));
+    const selling = all.filter((p) => p.status === 'available' && p.stock !== 0).length;
+    $('[data-adm-count]').textContent = `${NOUN[tab]} ${all.length}개 · 판매 중 ${selling}${fixed ? ' · 최근 올린 순 (사이트와 같음)' : ''}`;
     $('[data-adm-new]').textContent = `+ 새 ${NOUN[tab]}`;
-    listEl.innerHTML = list.length ? `<ul class="adm-list">${list.map((p, i) => rowHtml(p, i, list.length, fixed)).join('')}</ul>` : `<p class="adm__empty">등록된 ${NOUN[tab]}이 없습니다.</p>`;
+    /* PLANT 만 카테고리별 묶음 + 찾기 · PRODUCT · COLLAB 은 예전처럼 한 목록 (순서 ↑↓) */
+    const finding = tab === 'plant';
+    findEl.hidden = !finding;
+    findWrap.classList.toggle('is-on', finding);
+    const q = norm(fQuery).trim();
+    const list = finding ? all.filter((p) => hit(p, q)) : all;
+    const empty = finding && q ? `<p class="adm__empty">‘${esc(fQuery.trim())}’에 맞는 ${NOUN[tab]}이 없습니다.</p>` : `<p class="adm__empty">등록된 ${NOUN[tab]}이 없습니다.</p>`;
+    if (finding) {
+      const html = groupsOf(all).map((g) => {
+        const items = list.filter((p) => catKey(p) === g.id);
+        return items.length ? `<section class="adm-grp" data-grp="${esc(g.id)}"><h3 class="adm-grp__h">${esc(g.name)}<span>${items.length}</span></h3><ul class="adm-list">${items.map((p, i) => rowHtml(p, i, items.length, fixed)).join('')}</ul></section>` : '';
+      }).join('');
+      listEl.innerHTML = html || empty;
+    } else listEl.innerHTML = list.length ? `<ul class="adm-list">${list.map((p, i) => rowHtml(p, i, list.length, fixed)).join('')}</ul>` : empty;
     /* 저장하지 않은 값은 다시 그려도 그대로 (다른 줄을 저장하거나 탭을 오가도 사라지지 않게) */
     listEl.querySelectorAll('.adm-row').forEach((li) => {
       const v = pending.get(li.dataset.id);
@@ -172,6 +246,7 @@
       li.classList.add('is-dirty');
       li.querySelector('[data-save]').hidden = false;
     });
+    if (finding) { renderFind(all, list); syncToc(); }
     updateBulk();
   };
   /* ---------- 여러 줄 한꺼번에 저장 (사장님 지시 2026-12-14) ----------
