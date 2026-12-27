@@ -24,6 +24,10 @@ if n > 1:
     big = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
     pts = cv2.findNonZero((lab == big).astype(np.uint8))
     cv2.fillConvexPoly(hull, cv2.convexHull(pts), 1)
+# 흙 자체(검은 흙 덩어리 + 그 안의 돌 · 구멍) = 손대지 않음 · 볼록 껍질에서 흙을 뺀 테두리(화분 입구 안쪽 벽)는 화분으로 보고 무채색 (호마로메나 sp. (from South Sumatra) · 2026-12-27 '화분에 주황끼')
+soil_fill = (lab == big).astype(np.uint8) if n > 1 else np.zeros_like(soil)
+pad_s = np.pad(soil_fill, 1); cv2.floodFill(pad_s, np.zeros((pad_s.shape[0] + 2, pad_s.shape[1] + 2), np.uint8), (0, 0), 2); soil_fill[pad_s[1:-1, 1:-1] == 0] = 1
+ring = (hull > 0) & (soil_fill == 0)
 # 연한 잎(분홍 새잎 · 황갈색 잎 등 초록이 아닌 잎)도 보호: 색이 있는 큰 덩어리(평균 색 기운 18 이상)는 잎으로 보고 구멍(은빛 반사 등)까지 메움
 #   화분(색 기운 2~8) · 그림자(대개 3~10)는 평균이 낮아 빠짐 (라비시아 푸밀라 ‘실버 크롬’ 2026-12-27)
 cblur = cv2.GaussianBlur(ch, (0, 0), 3)
@@ -39,7 +43,9 @@ for i in range(1, n):
     if st[i, cv2.CC_STAT_AREA] > 3000 and ch[m].mean() > 18: plant[m] = 1
 pad = np.pad(plant, 1); cv2.floodFill(pad, np.zeros((pad.shape[0] + 2, pad.shape[1] + 2), np.uint8), (0, 0), 2); plant[pad[1:-1, 1:-1] == 0] = 1   # 구멍 메우기 (사진 가장자리 전체에서 바깥을 채움)
 leaf = np.maximum(leaf, cv2.dilate(plant, np.ones((7, 7), np.uint8)))
-w = np.clip((26 - ch) / 6, 0, 1) * (1 - leaf) * (1 - hull)   # 색 기운 20 까지 모두 · 26 까지 서서히 (그림자에 비친 잎 색까지 — 잎은 위 plant 로 보호)
+w = np.clip((26 - ch) / 6, 0, 1) * (1 - leaf) * (1 - hull)   # 색 기운 20 까지 모두 · 26 까지 서서히 (그림자에 비친 잎 색까지 — 잎은 위 plant 로 보호) · 흙 볼록 껍질 안은 손대지 않음
+rim = ring & (Y > 150) & (Cr > -2)   # 껍질 안이지만 흙이 아닌 밝고 따뜻한(또는 무채) 곳 = 화분 입구 안쪽 벽 · 청록 돌(Cr<0) · 어두운 갈색 돌 · 흙은 그대로
+w = np.where(rim, np.clip((32 - ch) / 6, 0, 1) * (1 - leaf), w)   # 입구 벽에 비친 주황 빛까지 무채색
 if soil_bottom is not None:   # 흙 윗면 아래(화분 · 화분 밑 · 그림자)는 잎이 아니면 색 기운을 모두 뺌
     below = (np.arange(w.shape[0])[:, None] > soil_bottom) & (leaf == 0)
     w = np.where(below, 1 - hull, w)
