@@ -43,7 +43,7 @@ TAGLINE = 'Different Plants and Matter'
 
 
 def fetch_products():
-    q = 'select=id,name,sci,status,image,category&order=id'
+    q = 'select=id,name,code,sci,status,image,category&order=id'
     req = urllib.request.Request(f'{SB_URL}/rest/v1/shop_products?{q}', headers={'apikey': SB_KEY, 'Authorization': f'Bearer {SB_KEY}'})
     with urllib.request.urlopen(req, timeout=30) as r:
         rows = json.load(r)
@@ -154,6 +154,9 @@ def sci_text(p):
 def page_html(p, img_url):
     pid = p['id']
     name = ((p.get('name') or {}).get('ko') or (p.get('name') or {}).get('en') or pid).strip()
+    tag = re.match(r'[A-Za-z]+', str(p.get('code') or '').strip())   # 계통 번호의 앞 영어 → [LA] 이름 (사이트 shop.js codeTag 와 같게)
+    if tag:
+        name = f'[{tag.group(0).upper()}] {name}'
     sci = sci_text(p)
     title = f'{name} — PLANT MATTER'
     desc = sci if sci and sci != name else TAGLINE

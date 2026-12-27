@@ -93,7 +93,7 @@
   const speciesOf = (x) => (x.sci || []).join(' ').trim().toLowerCase();
   /* '피커스 푼타타' → ['피커스', '푼타타'] · 'フィカス・プンクタタ' → ['フィカス', 'プンクタタ'] (나눌 수 없으면 [이름, '']) */
   const splitName = (x, lang) => {
-    const n = S.nameOf(x, lang);
+    const n = S.bareName(x, lang);
     const m = n.match(/^(\S+?)[\s・·]+(.+)$/u);
     return m ? [m[1], m[2]] : [n, ''];
   };
@@ -102,8 +102,8 @@
     const list = genus ? (window.PM_PRODUCTS || []).filter((y) => y.status !== 'hidden' && genusOf(y) === genus) : [];
     return list.length < 2 ? [] : list;
   };
-  const tagOf = (x, lang) => { const m = S.nameOf(x, lang).match(/\s*(#\S+)$/); return m ? m[1] : ''; };
-  const speciesName = (x, lang) => { const rest = splitName(x, lang)[1] || S.nameOf(x, lang); return rest.replace(/\s*#\S+$/, '') || rest; };
+  const tagOf = (x, lang) => { const m = S.bareName(x, lang).match(/\s*(#\S+)$/); return m ? m[1] : ''; };
+  const speciesName = (x, lang) => { const rest = splitName(x, lang)[1] || S.bareName(x, lang); return rest.replace(/\s*#\S+$/, '') || rest; };
   const groupsOf = (list) => {
     const by = new Map();
     list.forEach((x) => { const k = speciesOf(x); if (!by.has(k)) by.set(k, []); by.get(k).push(x); });

@@ -246,7 +246,7 @@
     (window.PM_PRODUCTS || []).filter((p) => p.category && !/^pm-test/.test(p.id)).forEach((p) => {
       const genus = String((p.sci || [])[0] || '').trim().split(/\s+/)[0];
       if (!genus) return;
-      const nm = S ? S.nameOf(p, lang) : (p.name && (p.name[lang] || p.name.ko)) || '';
+      const nm = S ? S.bareName(p, lang) : (p.name && (p.name[lang] || p.name.ko)) || '';
       const word = String(nm).split(/[\s・·]/)[0] || genus;
       const g = by.get(genus) || { word, n: 0, sale: 0 };
       g.n += 1; if (!S || S.onSale(p)) g.sale += 1;
@@ -288,12 +288,13 @@
     const list = findPlants(query);
     msg.textContent = !list.length ? t('searchNone', { q: query }) : lastRelatedOnly ? t('searchRelated', { q: query, n: list.length }) : t('searchCount', { n: list.length });   // 연관어로만 찾았으면 '‘난초’ 관련 식물 3'
     resultsEl.innerHTML = list.map((p) => {
-      const name = (p.name && (p.name[lang] || p.name.ko)) || p.id;
+      const S = window.PM_SHOP;
+      const name = S ? S.nameOf(p, lang) : (p.name && (p.name[lang] || p.name.ko)) || p.id;   // [LA] 계통 표시 · (from …) 도 다른 화면과 같게
       const [italic = '', rest = ''] = p.sci || [];
       const price = p.price == null ? t('priceAsk') : `₩ ${Number(p.price).toLocaleString('ko-KR')}`;
       return `<li><a class="hit" href="/product/?id=${encodeURIComponent(p.id)}">
         <span class="hit__img${p.plain ? ' is-plain' : ''}"><img src="${escHtml(p.image)}" alt="" width="750" height="1000" loading="lazy"></span>
-        <span class="hit__text"><span class="hit__name">${escHtml(name)}</span><span class="hit__sci">${p.sub ? escHtml(p.sub) : `<i>${escHtml(italic)}</i> ${escHtml(rest)}`}</span></span>
+        <span class="hit__text"><span class="hit__name">${S ? S.nameHtml(name) : escHtml(name)}</span><span class="hit__sci">${p.sub ? escHtml(p.sub) : `<i>${escHtml(italic)}</i> ${escHtml(rest)}`}</span></span>
         <span class="hit__price">${escHtml(price)}</span>
       </a></li>`;
     }).join('');

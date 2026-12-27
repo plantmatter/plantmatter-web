@@ -227,7 +227,7 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
 
   // DB 의 지금 가격 · 재고로 다시 계산
   const ids = [...want.keys()];
-  const pr = await api(`/rest/v1/shop_products?select=id,name,price,status,stock,preorder_ship,preorder_until,tax_free,category&id=in.(${ids.map(encodeURIComponent).join(',')})`);
+  const pr = await api(`/rest/v1/shop_products?select=id,name,code,price,status,stock,preorder_ship,preorder_until,tax_free,category&id=in.(${ids.map(encodeURIComponent).join(',')})`);
   if (!pr.ok) return json(req, 500, { error: 'server' });
   const prods = new Map<string, Record<string, unknown>>((await pr.json()).map((p: Record<string, unknown>) => [p.id as string, p]));
   const items: { id: string; name: string; price: number; qty: number; tax_free: boolean }[] = [];
@@ -244,7 +244,7 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
     }
     if (pre) { preCount += 1; if (pre > shipFrom) shipFrom = pre; }
     const nm = (p.name ?? {}) as Record<string, string>;
-    items.push({ id, name: String(nm.ko || nm.en || id).slice(0, 80), price, qty, tax_free: taxFreeOf(p) });
+    items.push({ id, name: (codeTag(p) + String(nm.ko || nm.en || id)).slice(0, 80), price, qty, tax_free: taxFreeOf(p) });
   }
   // 프리오더 상품은 일반 상품과 따로 주문 · 발송 예정일에 동의해야 함 (전자상거래법 제15조 ① 공급 시기 약정)
   if (preCount && preCount !== items.length) return json(req, 400, { error: 'preorder_mix' });
@@ -521,8 +521,8 @@ const itemNames = async (o: Record<string, any>, lang: Lang) => {
   const out = new Map<string, string>();
   if (lang === 'ko' || !ids.length) return out;
   try {
-    const r = await api(`/rest/v1/shop_products?select=id,name&id=in.(${ids.map(encodeURIComponent).join(',')})`);
-    if (r.ok) for (const p of await r.json()) { const n = p?.name?.[lang]; if (n) out.set(p.id, String(n)); }
+    const r = await api(`/rest/v1/shop_products?select=id,name,code&id=in.(${ids.map(encodeURIComponent).join(',')})`);
+    if (r.ok) for (const p of await r.json()) { const n = p?.name?.[lang]; if (n) out.set(p.id, codeTag(p) + String(n)); }
   } catch { /* 한국어 그대로 */ }
   return out;
 };
@@ -532,7 +532,7 @@ const itemLabels = async (o: Record<string, any>, lang: Lang) => {
   const out = new Map<string, { name: string; sub: string }>();
   if (!ids.length) return out;
   try {
-    const r = await api(`/rest/v1/shop_products?select=id,name,sub,taxon,origin&id=in.(${ids.map(encodeURIComponent).join(',')})`);
+    const r = await api(`/rest/v1/shop_products?select=id,name,code,sub,taxon,origin&id=in.(${ids.map(encodeURIComponent).join(',')})`);
     if (r.ok) for (const p of await r.json()) out.set(p.id, { name: rsName(p, lang), sub: String(p.sub ?? '') });
   } catch { /* 저장된 이름 그대로 */ }
   return out;
@@ -1125,7 +1125,10 @@ const RS: Record<Lang, Record<string, string>> = {
     noteRepeat: 'このメールは再入荷のお知らせにお申し込みいただいた方にお送りしています。再び品切れになって入荷したときも、またお知らせします。', off: '再入荷のお知らせを停止',
     price: '価格', product: '商品' },
 };
-const rsName = (p: Record<string, any>, lang: Lang) => {
+/* 계통 번호의 앞 영어 → 이름 앞 [LA] (사장님 지시 2026-12-27 · 사이트 shop.js codeTag 와 같게) */
+const codeTag = (p: Record<string, any>) => { const m = String(p?.code ?? '').trim().match(/^[A-Za-z]+/); return m ? `[${m[0].toUpperCase()}] ` : ''; };
+const rsName = (p: Record<string, any>, lang: Lang) => codeTag(p) + rsBare(p, lang);
+const rsBare = (p: Record<string, any>, lang: Lang) => {
   const n = String(p?.name?.[lang] || p?.name?.ko || p?.id || '');
   const t = p?.taxon ?? {};
   const v = (k: string) => String(t[k] ?? '').trim();
@@ -1143,7 +1146,7 @@ const maskEmail = (e: string) => {
   return `${u.slice(0, Math.min(2, Math.max(1, u.length - 1)))}${'*'.repeat(Math.max(2, Math.min(6, u.length - 2)))}@${d}`;
 };
 const getProduct = async (id: string) => {
-  const r = await api(`/rest/v1/shop_products?id=eq.${encodeURIComponent(id)}&select=id,name,price,status,stock,image,preorder_ship,preorder_until,taxon,origin,sub`);
+  const r = await api(`/rest/v1/shop_products?id=eq.${encodeURIComponent(id)}&select=id,name,code,price,status,stock,image,preorder_ship,preorder_until,taxon,origin,sub`);
   return r.ok ? ((await r.json())[0] ?? null) : null;
 };
 
