@@ -107,6 +107,7 @@ window.PM_I18N = {
     spMethod: '증식 방식',
     spMethod_division: '분주',
     spMethod_cutting: '삽목',
+    spMethod_leaf_cutting: '엽삽',   // 잎꽂이 = 엽삽(葉揷 · leaf cutting) — 삽목의 한 종류 (원예 논문 용어 · 2026-12-27)
     spMethod_division_cutting: '분주 및 삽목',
     spMethod_seed: '실생',
     spMethod_tissue: '조직 배양',
@@ -781,6 +782,7 @@ window.PM_I18N = {
     spMethod: 'Propagation',
     spMethod_division: 'Division',
     spMethod_cutting: 'Cuttings',
+    spMethod_leaf_cutting: 'Leaf cuttings',
     spMethod_division_cutting: 'Division and cuttings',
     spMethod_seed: 'Grown from seed',
     spMethod_tissue: 'Tissue culture',
@@ -1455,6 +1457,7 @@ window.PM_I18N = {
     spMethod: '増殖方法',
     spMethod_division: '株分け',
     spMethod_cutting: '挿し木',
+    spMethod_leaf_cutting: '葉挿し',
     spMethod_division_cutting: '株分け・挿し木',
     spMethod_seed: '実生',
     spMethod_tissue: '組織培養',
