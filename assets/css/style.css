@@ -251,7 +251,7 @@ button, input, select { font: inherit; color: inherit; }
 .pd-vdot { position: relative; width: 24px; height: 18px; padding: 0; border: 0; background: none; cursor: pointer; }
 .pd-vdot::before { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(23, 23, 23, .25); transform: scale(.67); transition: background .3s, transform .3s; }
 .pd-vdot.is-active::before { background: #171717; transform: none; }   /* 둘째 장부터: 첫 장 그라데이션이 끝나는 회색 톤 그대로 (흰 배경 → 같은 회색) */
-/* 사진 옆으로 넘기기 (product.js GALLERY = 'slide') — 같은 3:4 틀 · 3초마다 저절로 · 사진 위 점 (.pd-dot) */
+/* 사진 옆으로 넘기기 (product.js GALLERY = 'slide') — 같은 3:4 틀 · 6초마다 저절로 · 사진 위 점 (.pd-dot) */
 .pd__media.is-slide { display: block; }
 .pd-gal { position: relative; width: min(100%, calc(100vh - var(--gnb-h) - 48px)); margin: 0 auto; }
 .pd-gal__track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; outline: none; }
@@ -267,8 +267,8 @@ button, input, select { font: inherit; color: inherit; }
 .pd-dot { position: relative; width: 18px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
 .pd-dot::before { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255, 255, 255, .35); transform: scale(.67); transition: background .3s, transform .3s; }   /* 회색 점: 약 4px */
 .pd-dot.is-active::before { background: #fff; transform: none; }   /* 지금 사진: 검은 점 6px */
-.pd-dot__timer { position: absolute; width: 0; height: 0; overflow: hidden; }   /* 보이지 않는 3초 타이머 → 끝나면 다음 사진 (product.js) */
-.pd-dot.is-active .pd-dot__timer { animation: pd-dot-timer var(--interval, 3s) linear forwards; }
+.pd-dot__timer { position: absolute; width: 0; height: 0; overflow: hidden; }   /* 보이지 않는 6초 타이머 → 끝나면 다음 사진 (product.js) */
+.pd-dot.is-active .pd-dot__timer { animation: pd-dot-timer var(--interval, 6s) linear forwards; }
 @keyframes pd-dot-timer { to { width: 1px; } }
 .pd__media.is-paused .pd-dot.is-active .pd-dot__timer { animation-play-state: paused; }   /* 손가락으로 옆으로 미는 동안 · 다른 탭 */
 .pd__info { padding: 24px var(--side) 80px clamp(40px, 6vw, 120px); }

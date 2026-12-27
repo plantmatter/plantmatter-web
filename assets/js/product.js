@@ -217,12 +217,12 @@
     });
   };
   const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  /* 자동 넘김: 메인 화면 슬라이드처럼 3초마다 다음 사진 · 마지막 다음은 다시 첫 장 (되감지 않고 계속 앞으로)
+  /* 자동 넘김: 메인 화면 슬라이드처럼 6초마다 다음 사진 · 마지막 다음은 다시 첫 장 (되감지 않고 계속 앞으로)
      넘어가는 움직임도 메인과 같게 (1.1초 · 천천히 출발 → 천천히 멈춤)
      화면을 위아래로 스크롤하거나 마우스를 올려도 계속 넘어감 (메인과 같게)
      잠깐 멈추는 때는 손가락으로 사진을 옆으로 미는 동안 · 다른 탭을 볼 때 · '동작 줄이기' 설정뿐
      직접 넘기면 (점 · 키보드 · 밀기) 그때부터 다시 3초 */
-  const GAL_INTERVAL = 3000;
+  const GAL_INTERVAL = 6000;   // 한 장이 머무는 시간 6초 (사장님 지시 2026-12-27 · 예전 3초) — 넘어가는 움직임은 GAL_SPEED
   const GAL_SPEED = 1100;
   const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);   // = cubic-bezier(.65, 0, .35, 1) (메인 슬라이드와 같은 곡선)
   let galStop = () => {};
@@ -270,7 +270,7 @@
     const track = gal.querySelector('[data-gal-track]');
     const n = track.children.length;
     const bars = [...gal.querySelectorAll('[data-gal-bar]')];
-    gal.style.setProperty('--interval', `${GAL_INTERVAL}ms`);   // 점마다 보이지 않는 3초 타이머 (style.css .pd-dot__timer)
+    gal.style.setProperty('--interval', `${GAL_INTERVAL}ms`);   // 점마다 보이지 않는 6초 타이머 (style.css .pd-dot__timer)
     /* 마지막 → 첫 장으로 이어지게 첫 장 복사본을 맨 뒤에 (도착하면 진짜 첫 장으로 조용히 바꿈) */
     const clone = track.children[0].cloneNode(true);
     clone.setAttribute('aria-hidden', 'true');
@@ -280,7 +280,7 @@
     const w = () => Math.max(1, track.clientWidth);
     const idx = () => Math.round(track.scrollLeft / w());
     let active = 0;
-    const activate = (k) => {   // 점 k 를 진하게 + 3초 타이머 처음부터
+    const activate = (k) => {   // 점 k 를 진하게 + 6초 타이머 처음부터
       active = k;
       bars.forEach((b) => { b.classList.remove('is-active'); b.setAttribute('aria-current', 'false'); });
       void bars[k].offsetWidth;
