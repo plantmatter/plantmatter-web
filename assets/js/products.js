@@ -231,26 +231,6 @@ window.PM_PRODUCTS = [
     }
     return p;
   };
-  /* 같은 종의 번호 개체(이름 끝 #1 · #2 …)는 늘 번호 순으로 나란히 — 그 종에서 가장 최근 올린 개체 자리에
-     (사장님 지시 2026-12-27 '순서는 항상 123순' · 라비시아 푸밀라 ‘실버 크롬’ #2 를 나중에 올려 #1 앞에 서던 것) · admin.js 같은 규칙 */
-  var specimenNo = function (r) { var m = String((r.name && r.name.ko) || '').match(/#(\d+)\s*$/); return m ? Number(m[1]) : null; };
-  var speciesKey = function (r) {
-    return (r.sci || []).join(' ').trim().toLowerCase() || String((r.name && r.name.ko) || '').replace(/\s*#\d+\s*$/, '').trim();
-  };
-  var groupNumbered = function (xs, rowOf) {
-    var groups = {};
-    xs.forEach(function (x) { var r = rowOf(x); if (specimenNo(r) !== null) (groups[speciesKey(r)] = groups[speciesKey(r)] || []).push(x); });
-    Object.keys(groups).forEach(function (k) { groups[k].sort(function (a, b) { return specimenNo(rowOf(a)) - specimenNo(rowOf(b)); }); });
-    var out = [];
-    var seen = {};
-    xs.forEach(function (x) {
-      var r = rowOf(x);
-      if (specimenNo(r) === null) { out.push(x); return; }
-      var k = speciesKey(r);
-      if (!seen[k]) { seen[k] = true; out.push.apply(out, groups[k]); }
-    });
-    return out;
-  };
   /* 순서: 식물(PLANT · category)은 올린 순서 — 최근 올린 식물이 맨 앞 (created_at · 사장님 지시 2026-12-14 · 같은 때 올린 것은 sort 순)
      제품(PRODUCT · COLLAB)은 관리자에서 정한 순서(sort) 그대로 */
   var plantsNewestFirst = function (rows) {
@@ -259,7 +239,7 @@ window.PM_PRODUCTS = [
       return (Date.parse(b.r.created_at) || 0) - (Date.parse(a.r.created_at) || 0) || a.i - b.i;
     });
     var rest = all.filter(function (x) { return !x.r.category; });
-    return groupNumbered(plants, function (x) { return x.r; }).concat(rest).map(function (x) { return x.r; });
+    return plants.concat(rest).map(function (x) { return x.r; });
   };
   var get = function (url) {
     return window.fetch

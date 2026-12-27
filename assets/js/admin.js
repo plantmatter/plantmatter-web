@@ -227,17 +227,6 @@
     const fixed = tab === 'plant';
     const all = products.filter((p) => tabOf(p) === tab);
     if (fixed) all.sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0) || (a.sort || 0) - (b.sort || 0) || String(a.id).localeCompare(String(b.id)));
-    if (fixed) {   // 같은 종의 번호 개체(#1 · #2 …)는 사이트처럼 번호 순으로 나란히 (products.js groupNumbered · 사장님 지시 2026-12-27)
-      const no = (r) => { const m = String((r.name && r.name.ko) || '').match(/#(\d+)\s*$/); return m ? Number(m[1]) : null; };
-      const key = (r) => (r.sci || []).join(' ').trim().toLowerCase() || String((r.name && r.name.ko) || '').replace(/\s*#\d+\s*$/, '').trim();
-      const groups = new Map();
-      all.forEach((r) => { if (no(r) !== null) { if (!groups.has(key(r))) groups.set(key(r), []); groups.get(key(r)).push(r); } });
-      groups.forEach((g) => g.sort((a, b) => no(a) - no(b)));
-      const seen = new Set();
-      const out = [];
-      all.forEach((r) => { if (no(r) === null) out.push(r); else if (!seen.has(key(r))) { seen.add(key(r)); out.push(...groups.get(key(r))); } });
-      all.splice(0, all.length, ...out);
-    }
     const selling = all.filter((p) => p.status === 'available' && p.stock !== 0).length;
     $('[data-adm-count]').textContent = `${NOUN[tab]} ${all.length}개 · 판매 중 ${selling}${fixed ? ' · 최근 올린 순 (사이트와 같음)' : ''}`;
     $('[data-adm-new]').textContent = `+ 새 ${NOUN[tab]}`;
