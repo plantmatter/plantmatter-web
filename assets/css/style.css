@@ -1962,3 +1962,29 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 .adm-findwrap.is-on > .adm-find { position: sticky; top: calc(var(--gnb-h) + 12px); }
 .adm-find__q { margin: 0 0 22px; }
 .adm-find__res { margin: -10px 0 18px; font-size: 12px; }
+
+/* ---------- 주문 완료 화면 = 시안 B '요약 카드형' (사장님 지시 2026-12-28 · 지금 · A 정돈형 · B · C 상품 사진형 중 B) ----------
+   체크 표시(입금 대기는 시계) · 주문번호 둥근 칸 + [복사] · 회색 둥근 칸에 요약(결제 수단 아래 영수증 보기) · 결제 금액은 칸 맨 아래 크게 · 버튼은 세로로 같은 너비 — assets/js/result.js */
+.res { max-width: 560px; }
+.res__icon { display: inline-flex; width: 48px; height: 48px; color: var(--text); }
+.res__icon svg { width: 100%; height: 100%; }
+.res__icon + .res__title { margin-top: 18px; }
+.res .res__title { font-size: 26px; }
+.res .res__text { margin-top: 10px; font-size: 14px; color: var(--mid); }
+.res__no { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 10px; margin: 28px auto 0; padding: 10px 18px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; }
+.res__no span { color: var(--muted); }
+.res__no b { font-weight: 500; letter-spacing: .03em; overflow-wrap: anywhere; }
+.res__copy { border: 0; background: none; padding: 0; font: inherit; font-size: 12px; color: var(--mid); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; cursor: pointer; }
+.res__card { margin: 22px 0 0; padding: 8px 24px; border-radius: 16px; background: #f6f6f4; text-align: left; }
+.res__card dl { margin: 0; }
+.res__card dl > div { display: grid; grid-template-columns: 92px 1fr; gap: 14px; padding: 16px 0; border-bottom: 1px solid #e6e6e2; font-size: 14px; }
+.res__card dl > div:last-child { border-bottom: 0; }
+.res__card dt { color: var(--muted); }
+.res__card dd { margin: 0; overflow-wrap: anywhere; }
+.res__card small { display: block; margin-top: 6px; font-size: 12px; line-height: 1.6; color: var(--muted); }
+.res__card .res__receipt { display: block; width: fit-content; margin-top: 4px; font-size: 12px; color: var(--mid); }
+.res__total dt { align-self: center; }
+.res__total dd { text-align: right; font-size: 18px; font-weight: 500; }
+.res .res__actions { display: grid; grid-template-columns: 1fr; gap: 10px; width: 100%; max-width: 400px; margin: 32px auto 0; }
+.res .res__actions > a { width: 100%; height: 52px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 999px; font-size: 14px; letter-spacing: .04em; box-sizing: border-box; }
+.res .res__lookup { max-width: 440px; margin: 16px auto 0; }

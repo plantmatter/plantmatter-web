@@ -24,59 +24,80 @@
   let server = mine && mine.server ? mine.server : null;   // 서버가 돌려준 주문 요약
 
   const kdate = (iso) => { try { return new Date(iso).toLocaleString(PM.getLang() === 'ko' ? 'ko-KR' : PM.getLang() === 'ja' ? 'ja-JP' : 'en-US', { timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return iso; } };
-  const info = () => {
+  /* 주문 완료 화면 = 시안 B '요약 카드형' (사장님 지시 2026-12-28) — 체크 표시 · 주문번호(복사) · 회색 둥근 칸에 요약 · 결제 금액은 칸 맨 아래 크게 · 버튼은 세로로 같은 너비 */
+  const ICON = {
+    check: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M15 24.5l6 6 12-13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    clock: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M24 13v12l7 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  };
+  const ok = () => state === 'done' || state === 'test' || state === 'waiting';
+  const card = () => {
     const rows = [];
-    if (orderId) rows.push([t('orderNo'), esc(orderId)]);
+    let total = '';
     const o = server || mine;
+    if (!ok() && orderId) rows.push([t('orderNo'), esc(orderId)]);   // 실패 화면은 주문번호 칸이 따로 없어 칸 안에
     if (o) {
       rows.push([t('orderItems'), esc(o.orderName)]);
-      rows.push([t('paidAmount'), esc(won(o.amount))]);
       const used = (server && server.pointsUsed) || (mine && mine.points) || 0;   // 적립금 사용 (supabase/web30)
       if (used) rows.push([t('coPtsUsed'), esc(won(used))]);
-      if (server && server.method) rows.push([t('payMethod'), esc(server.method)]);
+      if (server && server.method) {
+        const receipt = server.receiptUrl && /^https:\/\//.test(server.receiptUrl) ? `<a class="res__receipt" href="${esc(server.receiptUrl)}" target="_blank" rel="noopener">${esc(t('receiptView'))}</a>` : '';
+        rows.push([t('payMethod'), `${esc(server.method)}${receipt}`]);
+      }
       const va = server && server.virtualAccount;
       if (state === 'waiting' && va) {
         rows.push([t('vaAccount'), `${esc(va.bank)} ${esc(va.accountNumber)}${va.holder ? `<br>${esc(va.holder)}` : ''}`]);
         if (va.dueDate) rows.push([t('vaDue'), esc(kdate(va.dueDate))]);
       }
-      const s = (server && server.ship) || (mine && mine.ship) || {};
+      const sh = (server && server.ship) || (mine && mine.ship) || {};
       const dlv = (server && server.delivery) || (mine && mine.delivery) || 'ship';   // 수령 방법 (supabase/web35)
       const preFrom = (server && server.preorder && server.shipFrom) || (mine && mine.preorder && mine.shipFrom) || '';
-      if (state !== 'fail' && state !== 'error' && preFrom) rows.push([t('preTag'), esc(t('preShip', { date: S.dateText(preFrom, PM.getLang()) }))]);
-      if (state !== 'fail' && state !== 'error' && dlv === 'pickup') {
-        rows.push([t('dlvTitle'), `${esc(t('viaPickup'))}${s.name ? ` · ${esc(s.name)} · ${esc(s.phone)}` : ''}<br>${esc(S.config.pickup[PM.getLang()] || S.config.pickup.ko)}<br><small>${esc(t('pickupNote'))}</small>`]);
+      if (ok() && preFrom) rows.push([t('preTag'), esc(t('preShip', { date: S.dateText(preFrom, PM.getLang()) }))]);
+      if (ok() && dlv === 'pickup') {
+        rows.push([t('dlvTitle'), `${esc(t('viaPickup'))}${sh.name ? ` · ${esc(sh.name)} · ${esc(sh.phone)}` : ''}<br>${esc(S.config.pickup[PM.getLang()] || S.config.pickup.ko)}<small>${esc(t('pickupNote'))}</small>`]);
       }
-      if (state !== 'fail' && state !== 'error' && dlv !== 'pickup' && s.addr) rows.push([t('shipTo'), `${esc(s.name)} · ${esc(s.phone)}<br>(${esc(s.zip)}) ${esc(s.addr)} ${esc(s.addr2 || '')}`]);
-      if (server && server.receiptUrl && /^https:\/\//.test(server.receiptUrl)) rows.push(['', `<a class="res__receipt" href="${esc(server.receiptUrl)}" target="_blank" rel="noopener">${esc(t('receiptView'))}</a>`]);
+      if (ok() && dlv !== 'pickup' && sh.addr) rows.push([t('shipTo'), `${esc(sh.name)} · ${esc(sh.phone)}<br>(${esc(sh.zip)}) ${esc(sh.addr)} ${esc(sh.addr2 || '')}`]);
+      total = esc(won(o.amount));
     } else if (q.get('amount')) {
-      rows.push([t('paidAmount'), esc(won(Number(q.get('amount'))))]);
+      total = esc(won(Number(q.get('amount'))));
     }
-    return rows.length ? `<dl class="res__info">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join('')}</dl>` : '';
+    if (!rows.length && !total) return '';
+    return `<div class="res__card"><dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join('')}${total ? `<div class="res__total"><dt>${esc(t('paidAmount'))}</dt><dd>${total}</dd></div>` : ''}</dl></div>`;
   };
 
   const render = () => {
     const title = { confirming: t('confirming'), done: t('doneTitle'), waiting: t('waitingTitle'), test: t('testDoneTitle'), error: t('failTitle'), fail: t('failTitle') }[state];
     document.title = `${title} — PLANT MATTER`;
     let text = '';
+    if (state === 'done' && !(server && server.test)) text = t('resMailNote');
     if (state === 'test' || ((state === 'done' || state === 'waiting') && server && server.test)) text = t('testDoneText');
-    if (state === 'waiting') text = [t('waitingText'), text].filter(Boolean).join(' ');
+    if (state === 'waiting') text = [t('waitingText'), server && server.test ? t('testDoneText') : ''].filter(Boolean).join(' ');
     if (state === 'error' || state === 'fail') text = detail;
     const retry = !mine ? '' : mine.fromCart ? `/checkout/?from=cart${mine.buyNow ? `&add=${encodeURIComponent(mine.buyNow.id)}&qty=${mine.buyNow.qty}` : ''}`
       : mine.items && mine.items[0] ? `/checkout/?id=${encodeURIComponent(mine.items[0].id)}&qty=${mine.items[0].qty}` : '';
     const actions = state === 'confirming' ? '' : `<div class="res__actions">
-        ${(state === 'fail' || state === 'error') && retry ? `<a class="btn-buy" href="${retry}">${esc(t('retry'))}</a>` : ''}
-        ${(state === 'done' || state === 'test' || state === 'waiting') && orderId ? `<a class="btn-line" href="/order/?id=${encodeURIComponent(orderId)}">${esc(t('resLookup'))}</a>` : ''}
+        ${!ok() && retry ? `<a class="btn-buy" href="${retry}">${esc(t('retry'))}</a>` : ''}
+        ${ok() && orderId ? `<a class="btn-buy" href="/order/?id=${encodeURIComponent(orderId)}">${esc(t('resLookup'))}</a>` : ''}
         <a class="btn-line" href="/plant/">${esc(t('continueShopping'))}</a>
       </div>
-      ${(state === 'done' || state === 'test' || state === 'waiting') && orderId ? `<p class="res__lookup">${esc(t('resLookupNote'))}</p>` : ''}`;
+      ${ok() && orderId ? `<p class="res__lookup">${esc(t('resLookupNote'))}</p>` : ''}`;
+    const icon = state === 'waiting' ? ICON.clock : ok() ? ICON.check : '';
     root.innerHTML = `
-      <p class="res__eyebrow">${state === 'done' || state === 'test' || state === 'waiting' ? 'THANK YOU' : 'ORDER'}</p>
+      ${icon ? `<span class="res__icon">${icon}</span>` : `<p class="res__eyebrow">ORDER</p>`}
       <h1 class="res__title">${esc(title)}</h1>
       ${text ? `<p class="res__text">${esc(text)}</p>` : ''}
       ${S.isTest() && state !== 'test' ? `<p class="co__test">${esc(t('testMode'))}</p>` : ''}
-      ${state === 'confirming' ? '' : info()}
+      ${ok() && orderId ? `<p class="res__no"><span>${esc(t('orderNo'))}</span><b>${esc(orderId)}</b><button type="button" class="res__copy" data-res-copy>${esc(t('resCopy'))}</button></p>` : ''}
+      ${state === 'confirming' ? '' : card()}
       ${actions}`;
   };
+  /* 주문번호 복사 */
+  root.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-res-copy]');
+    if (!btn) return;
+    const done = () => { btn.textContent = t('resCopied'); setTimeout(() => { btn.textContent = t('resCopy'); }, 1800); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(orderId).then(done, () => {});
+    else { const ta = document.createElement('textarea'); ta.value = orderId; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (err) {} ta.remove(); }
+  });
   PM.onLang(render);
 
   const setState = (next, msg = '') => { state = next; detail = msg; render(); };
