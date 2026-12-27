@@ -28,7 +28,7 @@
   /* 상세 페이지 사진 보기 방식: 'slide' = 옆으로 넘기기 · 'stack' = 세로로 길게 이어 붙이기
      사이트마다 assets/js/layout.js 의 window.PM_GALLERY 한 줄로 정함 (지금: PC stack · 모바일 slide) */
   const GALLERY = window.PM_GALLERY === 'stack' ? 'stack' : 'slide';   // 사이트마다 layout.js 의 PM_GALLERY (PC: stack · 모바일: slide)
-  /* 첫 사진(대표) 틀: PC 는 모든 제품 세로 3:4 · 모바일은 1:1 (사장님 지시 2026-12) — 사이트마다 layout.js 의 window.PM_MAIN_TALL */
+  /* 첫 사진(대표) 틀: 세로 3:4 — 사이트마다 layout.js 의 window.PM_MAIN_TALL (PC true · 모바일도 true = 넘기는 사진 모두 3:4 틀 · 사장님 지시 2026-12-28 시안 A · 예전 모바일은 1:1) */
   const MAIN_TALL = window.PM_MAIN_TALL === true;
   const CHEV = '<svg class="acc__chev" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>';
   const MINUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"/></svg>';
@@ -157,19 +157,22 @@
      · PC (stack, 세로로 이어 붙임): 모두 같은 회색 톤 — 사진끼리 경계 없이 이어지게
      · 모바일 (slide, 한 장씩): 기본은 회색 톤 · 주소 끝 #white = 흰 배경 그대로 · #grad = 첫 장처럼 흰 배경 + 아래 그라데이션
        (예: …/staurogyne-subglabra-3.jpg?v=5#white · …/ficus-murung-raya-2.jpg?v=2#grad)
-     첫 장 (대표 3:4 사진): 모바일 1:1 틀에서는 가운데를 잘라 보임 · 주소 끝 #y84 처럼 쓰면 위에서 84% 지점을 기준으로 자름
-       (0 = 맨 위 · 50 = 가운데 · 100 = 맨 아래 — 피사체가 가운데가 아닌 사진용. PC 3:4 틀에서는 사진 전체가 보여 영향 없음) */
+     틀과 비율이 다른 사진은 가운데를 잘라 보임 — 주소 끝 #y84 = 위에서 84% 지점 기준으로 위아래를 자름 · #x20 = 왼쪽에서 20% 지점 기준으로 양옆을 자름
+       (0 = 맨 위 / 맨 왼쪽 · 50 = 가운데 · 100 = 맨 아래 / 맨 오른쪽 — 피사체가 가운데가 아닌 사진용)
+       #x 는 모바일 3:4 틀에 정사각 사진을 채울 때 (사장님 지시 2026-12-28 · 시안 A — 모바일 상세 사진은 모두 3:4 · 정사각 사진은 양옆을 잘라 채움) · PC 1:1 틀에서는 영향 없음 */
   /* 주소 끝 표시는 여러 개 붙일 수 있음 (예: …-2.jpg?v=1#tall#grad)
      #tall = 이 사진은 세로 3:4 틀 (PC · 사장님 지시 2026-12-14 — 이번 부케팔란드라처럼 모든 사진을 3:4 로 올릴 때)
              모바일(옆으로 넘김)은 모든 사진이 #tall 일 때만 3:4 틀 (넘길 때 높이가 안 바뀌게) */
-  const MARKS_RE = /(#(?:white|grad|tall|y\d{1,3}))+$/;
+  const MARKS_RE = /(#(?:white|grad|tall|[xy]\d{1,3}))+$/;
   const marksOf = (raw) => ((String(raw).match(MARKS_RE) || [''])[0]).split('#').filter(Boolean);
   const isTall = (raw) => marksOf(raw).includes('tall');
   const figureHtml = (raw, i, name, lazy, solo) => {
     const marks = marksOf(raw);
-    const mark = marks.find((m) => m !== 'tall') || '';
+    const mark = marks.find((m) => m === 'white' || m === 'grad') || '';   // 배경 처리 표시
     const src = String(raw).replace(MARKS_RE, '');
-    const posY = /^y\d+$/.test(mark) ? Math.min(100, Number(mark.slice(1))) : null;   // #y84 → 1:1 틀에서 자르는 높이
+    const at = (axis) => { const m = marks.find((x) => x[0] === axis && /^\d+$/.test(x.slice(1))); return m ? Math.min(100, Number(m.slice(1))) : null; };
+    const posX = at('x');   // #x20 → 양옆을 자를 때 기준 (모바일 3:4 틀 · 정사각 사진)
+    const posY = at('y');   // #y84 → 위아래를 자를 때 기준
     let cls = '';
     if (p.plain) cls = ' is-plain';
     else if (!i) cls = '';
@@ -178,7 +181,7 @@
     else if (mark === 'grad') cls = '';
     else cls = ' is-tone';
     if ((!i && MAIN_TALL) || ((GALLERY === 'stack' || solo) && marks.includes('tall'))) cls += ' is-main';   // 3:4 틀 (style.css .pd__img.is-main) — PC: 대표 사진 + #tall 사진 · 모바일은 아래 is-tall · 사진이 한 장(solo)이면 모바일도 #tall 이면 3:4 (소네릴라 에렉타 · 2026-12-15)
-    return `<figure class="pd__img${cls}"><img src="${esc(src)}" alt="${i ? '' : esc(name)}" width="750" height="1000"${posY === null ? '' : ` style="object-position: 50% ${posY}%"`}${i && lazy ? ' loading="lazy"' : ''}></figure>`;
+    return `<figure class="pd__img${cls}"><img src="${esc(src)}" alt="${i ? '' : esc(name)}" width="750" height="1000"${posX === null && posY === null ? '' : ` style="object-position: ${posX === null ? 50 : posX}% ${posY === null ? 50 : posY}%"`}${i && lazy ? ' loading="lazy"' : ''}></figure>`;
   };
   const mediaHtml = (images, name) => {
     if (GALLERY !== 'slide' || images.length < 2) {
