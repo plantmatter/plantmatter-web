@@ -107,7 +107,9 @@
   const groupsOf = (list) => {
     const by = new Map();
     list.forEach((x) => { const k = speciesOf(x); if (!by.has(k)) by.set(k, []); by.get(k).push(x); });
-    return [...by.values()];
+    // 한 종 안의 개체는 번호 순(#1 · #2 · #3) — 목록은 최근 올린 순이라 나중에 올린 #2 가 앞에 오던 것 바로잡음 (라비시아 푸밀라 ‘실버 크롬’ 2026-12-27)
+    const tagNo = (x) => { const m = tagOf(x, 'ko').match(/^#(\d+)/); return m ? Number(m[1]) : Infinity; };
+    return [...by.values()].map((g) => g.slice().sort((a, b) => (tagNo(a) - tagNo(b)) || 0));
   };
   const leadOf = (g) => g.find((x) => x.status !== 'soldout') || g[0];   // 줄 사진 · 누르면 갈 개체: 판매 중인 첫 개체
   const siblingsHtml = (lang) => {
