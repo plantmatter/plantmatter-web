@@ -42,6 +42,9 @@ const SHAPES = {
   borneo: () => landPolys.filter((p) => { const [x, y] = centroid(p[0]); return x > 108 && x < 120 && y > -5 && y < 8; }).sort((a, b) => area(b[0]) - area(a[0])).slice(0, 1),
   sumatra: () => landPolys.filter((p) => { const [x, y] = centroid(p[0]); return x > 94 && x < 107 && y > -7 && y < 6; }).sort((a, b) => area(b[0]) - area(a[0])).slice(0, 1),   // 수마트라섬 (라비시아 sp. ‘핑크’ · 2026-12-27)
   'malay-peninsula': () => take('Malaysia', { lon: [99, 105] }),
+  // 인도네시아 리아우 제도(Kepulauan Riau 주) — 바탐 · 빈탄 · 카리문 · 쿤두르 · 링가 · 싱켑 + 아남바스 · 나투나 (호마로메나 sp. ‘Young Platina’ · 2026-12-27)
+  //   수마트라 앞 리아우주 섬(루팟 · 븡칼리스 · 메란티 · 인드라기리 하구)과 카리마타(서칼리만탄)는 뺌
+  'riau-islands': () => take('Indonesia').filter((p) => { const [x, y] = centroid(p[0]); return (x >= 103.35 && x <= 105 && y >= -0.6 && y <= 1.3 && !(x < 104 && y < 0)) || (x >= 105.5 && x <= 109 && y >= 2.5 && y <= 4.5); }),
   malaysia: () => take('Malaysia'),
   thailand: () => take('Thailand'),
   ecuador: () => take('Ecuador', { lon: [-82, -74] }),

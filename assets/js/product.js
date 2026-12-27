@@ -107,7 +107,9 @@
   const groupsOf = (list) => {
     const by = new Map();
     list.forEach((x) => { const k = speciesOf(x); if (!by.has(k)) by.set(k, []); by.get(k).push(x); });
-    return [...by.values()];
+    // 한 종 안의 개체는 번호 순(#1 · #2 · #3) — 목록은 최근 올린 순이라 나중에 올린 #2 가 앞에 오던 것 바로잡음 (라비시아 푸밀라 ‘실버 크롬’ 2026-12-27)
+    const tagNo = (x) => { const m = tagOf(x, 'ko').match(/^#(\d+)/); return m ? Number(m[1]) : Infinity; };
+    return [...by.values()].map((g) => g.slice().sort((a, b) => (tagNo(a) - tagNo(b)) || 0));
   };
   const leadOf = (g) => g.find((x) => x.status !== 'soldout') || g[0];   // 줄 사진 · 누르면 갈 개체: 판매 중인 첫 개체
   const siblingsHtml = (lang) => {
@@ -147,7 +149,7 @@
   };
 
   /* ---------- 사진 (첫 장 = 목록 썸네일 · 아래 그라데이션) ----------
-     slide: 옆으로 넘기기 — 3초마다 저절로 (메인 화면처럼) · 사진 위 점: 지금 사진은 진하게 · 점을 누르면 그 사진 · 모바일은 밀어서 · 키보드 ← → · 트랙패드
+     slide: 옆으로 넘기기 — 6초마다 저절로 (메인 화면처럼) · 사진 위 점: 지금 사진은 진하게 · 점을 누르면 그 사진 · 모바일은 밀어서 · 키보드 ← → · 트랙패드
             모든 사진이 같은 틀 (모바일: 1:1 · 대표 사진이 3:4 인 사이트(MAIN_TALL)면 3:4 — 1:1 · 가로 사진은 잘리지 않게 가로 가득 놓고
             위아래는 흰 배경 (사진 배경도 흰색이라 이어져 보임)) · 넘길 때 높이가 안 바뀜
      stack: 세로로 이어 붙이기 (가로 사진은 제 비율) */
@@ -215,12 +217,12 @@
     });
   };
   const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  /* 자동 넘김: 메인 화면 슬라이드처럼 3초마다 다음 사진 · 마지막 다음은 다시 첫 장 (되감지 않고 계속 앞으로)
+  /* 자동 넘김: 메인 화면 슬라이드처럼 6초마다 다음 사진 · 마지막 다음은 다시 첫 장 (되감지 않고 계속 앞으로)
      넘어가는 움직임도 메인과 같게 (1.1초 · 천천히 출발 → 천천히 멈춤)
      화면을 위아래로 스크롤하거나 마우스를 올려도 계속 넘어감 (메인과 같게)
      잠깐 멈추는 때는 손가락으로 사진을 옆으로 미는 동안 · 다른 탭을 볼 때 · '동작 줄이기' 설정뿐
-     직접 넘기면 (점 · 키보드 · 밀기) 그때부터 다시 3초 */
-  const GAL_INTERVAL = 3000;
+     직접 넘기면 (점 · 키보드 · 밀기) 그때부터 다시 6초 */
+  const GAL_INTERVAL = 6000;   // 한 장이 머무는 시간 6초 (사장님 지시 2026-12-27 · 예전 3초) — 넘어가는 움직임은 GAL_SPEED
   const GAL_SPEED = 1100;
   const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);   // = cubic-bezier(.65, 0, .35, 1) (메인 슬라이드와 같은 곡선)
   let galStop = () => {};
@@ -268,7 +270,7 @@
     const track = gal.querySelector('[data-gal-track]');
     const n = track.children.length;
     const bars = [...gal.querySelectorAll('[data-gal-bar]')];
-    gal.style.setProperty('--interval', `${GAL_INTERVAL}ms`);   // 점마다 보이지 않는 3초 타이머 (style.css .pd-dot__timer)
+    gal.style.setProperty('--interval', `${GAL_INTERVAL}ms`);   // 점마다 보이지 않는 6초 타이머 (style.css .pd-dot__timer)
     /* 마지막 → 첫 장으로 이어지게 첫 장 복사본을 맨 뒤에 (도착하면 진짜 첫 장으로 조용히 바꿈) */
     const clone = track.children[0].cloneNode(true);
     clone.setAttribute('aria-hidden', 'true');
@@ -278,7 +280,7 @@
     const w = () => Math.max(1, track.clientWidth);
     const idx = () => Math.round(track.scrollLeft / w());
     let active = 0;
-    const activate = (k) => {   // 점 k 를 진하게 + 3초 타이머 처음부터
+    const activate = (k) => {   // 점 k 를 진하게 + 6초 타이머 처음부터
       active = k;
       bars.forEach((b) => { b.classList.remove('is-active'); b.setAttribute('aria-current', 'false'); });
       void bars[k].offsetWidth;
@@ -332,7 +334,7 @@
         activate(k);
       });
     });
-    /* 손가락으로 옆으로 밀기 (화면이 손을 따라오는 기본 스크롤) → 멈추면 그 사진의 점부터 다시 3초
+    /* 손가락으로 옆으로 밀기 (화면이 손을 따라오는 기본 스크롤) → 멈추면 그 사진의 점부터 다시 6초
        사진 위에서 위아래로 스크롤하는 것은 사진 넘김에 영향 없음 */
     let endTimer = 0;
     track.addEventListener('scroll', () => {

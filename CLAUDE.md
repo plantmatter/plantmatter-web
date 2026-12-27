@@ -65,7 +65,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
   **모바일** 은 첫 장도 1:1 — 모든 틀이 1:1. 사이트마다 layout.js 의 `window.PM_MAIN_TALL` (PC true · 모바일 false) 로 정함.
   틀과 비율이 다른 사진은 가운데(또는 `#y` 지정 높이) 기준으로 잘려 보임.
 - PC: 세로로 이어 붙임 (`window.PM_GALLERY = 'stack'`, 사진 왼쪽 옆에 세로 점 = 지금 보는 사진 · 누르면 이동) — 1번째 사진은 아래 그라데이션, 2번째부터는 모두 같은 회색 톤(242)으로 경계 없이 이어짐.
-- 모바일: 옆으로 넘김 (`'slide'`, 3초 자동 · 점은 사진 바로 아래) — 2번째부터 기본 회색 톤, 주소 끝 `#white` = 흰 배경 그대로, `#grad` = 흰 배경 + 아래 그라데이션.
+- 모바일: 옆으로 넘김 (`'slide'`, **한 장에 6초 머무름** (사장님 지시 2026-12-27 · 예전 3초 · product.js `GAL_INTERVAL`) · 넘어가는 움직임 1.1초 (`GAL_SPEED`) · 점은 사진 바로 아래) — 2번째부터 기본 회색 톤, 주소 끝 `#white` = 흰 배경 그대로, `#grad` = 흰 배경 + 아래 그라데이션.
 - 그래서 사진 파일에는 그라데이션을 넣지 않는다 (흰 배경 파일 + 화면이 톤/그라데이션을 입힘).
 - 사진 파일을 바꾸면 주소의 `?v=` 숫자를 올리고, 파일을 먼저 배포한 뒤 Supabase `shop_products.image / images` 를 바꾼다. 목록 썸네일(image)을 바꿨으면 이어서 PC 저장소 `tools/make_share_pages.py` 로 공유 미리보기도 맞춤 (아래 '상품 공유 미리보기')
 
@@ -92,7 +92,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - 상품 화면 이름 · 학명 · 가격 줄 **오른쪽에 원산지 모양(섬 · 나라 · 지역)만 녹색으로** — 위치 점 · 지명은 넣지 않음 ("두 개는 필요 없어")
   **PC 에만 보임 — 모바일은 지도 없음** (사장님 지시 2026-12-18 · layout.js `PM_ORIGIN_MAP` PC true · 모바일 false) · PC 92px · 모바일 67px 칸 안에 맞춤 (처음 132 · 96px 의 70% · 사장님 지시 2026-12-17) · PC 는 이름 줄 오른쪽(끝에서 40px 안쪽) · **모바일은 가격 아래 왼쪽** (사장님 지시 2026-12-17) (세로로 긴 태국 등은 좁게) · product.js `mapHtml` · `fillMap` · style.css `.pd-map` (같은 색 얇은 테두리로 나라 경계 틈을 메움)
 - 상품마다 `shop_products.origin_map` = `{ "shape": "<모양>" }` (supabase/web40 · web40b) · 비어 있으면 지도 없음 (원산지를 모르는 sp. 등)
-- 모양 = `assets/maps/<shape>.json` (Natural Earth 50m · tools/make_origin_maps.js 로 만듦) — borneo · malay-peninsula · malaysia · thailand · ecuador · peru · madagascar · gabon-eq-guinea · se-asia · se-asia-taiwan · se-asia-pacific · s-se-asia(인도 + 중국 남부 + 동남아) · latin-america(멕시코 남부 + 중남미)
+- 모양 = `assets/maps/<shape>.json` (Natural Earth 50m · tools/make_origin_maps.js 로 만듦) — borneo · malay-peninsula · malaysia · thailand · ecuador · peru · madagascar · gabon-eq-guinea · se-asia · se-asia-taiwan · se-asia-pacific · s-se-asia(인도 + 중국 남부 + 동남아) · latin-america(멕시코 남부 + 중남미) · sumatra(수마트라섬) · riau-islands(인도네시아 리아우 제도 — 바탐 · 빈탄 · 카리문 · 링가 · 아남바스 · 나투나 · 작은 섬들이라 흩어져 보임 · 사장님 확인 2026-12-27)
   새 원산지가 생기면 tools/make_origin_maps.js 의 SHAPES 에 나라 이름(Natural Earth 영어 이름)을 더해 만들고 두 저장소에 복사 → origin_map 지정
   **동남아시아 지도(se-asia · se-asia-taiwan · s-se-asia)는 뉴기니섬을 뺌** (사장님 지시 2026-12-21 '트리코카르파 지도 잘린다' — 인도네시아 파푸아만 넣으면 섬이 국경에서 세로로 잘려 보였음 · GBIF 기록도 이 식물들은 뉴기니섬에 없음 · make_origin_maps.js `SEA_W`) · 뉴기니섬이 들어가는 곳은 se-asia-pacific (섬 전체) · 지도 파일을 바꾸면 product.js `loadMap` 의 `?v=` 를 올릴 것
 
@@ -111,6 +111,11 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
   저장 안 한 값은 다른 줄을 저장하거나 탭을 오가도 남아 있고, 저장 안 한 채 페이지를 떠나면 확인 창
 - **식물(PLANT)은 최근 올린 순** (shop_products.created_at · 같은 때 올린 것은 sort 순) — products.js `plantsNewestFirst` · 관리자 PLANT 탭도 같은 순서로 보이고 순서 ↑↓ 없음 (admin.js `fixed`)
 - 제품(PRODUCT) · 협업 제품(COLLAB)은 지금처럼 관리자에서 정한 순서(sort · ↑↓)
+- **같은 종의 번호 개체(#1 · #2 · #3) — 상품 화면 개체 단추만 번호 순** (사장님 지시 2026-12-27 '순서는 항상 123순' → '이전 화면에서는 등록순 유지'): PLANT 목록 · 관리자 PLANT 탭은 위 규칙대로 최근 올린 순 그대로(#2 를 나중에 올리면 #2 가 앞) · 상품 화면 '개체' 단추와 같은 속 줄 사진(판매 중인 가장 낮은 번호)은 #1 · #2 · #3 (product.js `groupsOf`)
+  번호 개체 = 같은 학명(sci) · 이름 끝에 ' #2' (한 · 영 · 일 모두) · 처음 올린 개체에 번호가 없으면 ' #1' 을 붙임 · 주소(id)는 앞 개체의 사진 파일과 겹치지 않게 (예: `labisia-pumila-silver-chrome` 의 #2 = `labisia-pumila-silver-chrome-02` — '-2' 면 #1 의 `-2.jpg` 와 겹침)
+- **동일 개체(exact) 상품은 늘 이름 끝에 '#번호'** (사장님 지시 2026-12-27 '동일 개체는 항상 #을 붙여. 뒤에 숫자는 1번부터 순서대로'): 같은 학명(종)마다 올린 순서대로 #1 · #2 · #3 … (한 개뿐이어도 #1) · 한 · 영 · 일 이름 모두 · 새로 올릴 때 그 종의 다음 번호 · sp. 이름은 '(from …)'가 번호 앞에 자동으로 붙음 (shop.js `regionName`: 'sp. #1' → 'sp. (from X) #1')
+  주소(id) = 학명 · 식별명을 따라 '속-종-번호' (정식 학명이면 sp 없이 · 예 `homalomena-hasei-1` · sp. 는 식별명 `homalomena-sp-yau-1`) · 이름이 바뀌어 주소가 맞지 않으면 관심 상품 · 재입고 알림 · 주문이 없을 때만 바꿈 (사진을 새 주소로 먼저 배포 → DB id · 사진 주소 → 공유 미리보기 → 예전 사진 지움 · 2026-12-27 하세이 · 야우)
+  2026-12-27 적용: 비오피툼 덴드로이디스 · 딥테리스 콘유가타 · 히포에스테스 sp. · 호마로메나 sp. ‘영 플라티나’ 에 #1 (이미 번호 있던 것: 비오피툼 에스키노메니폴리아 #1~3 · 스페클리니아 그로비 #1 · #2 · 라비시아 푸밀라 ‘실버 크롬’ #1 · #2 · 호마로메나 하세이 #1 · #2)
 - **관리자 PLANT 탭 = 카테고리별 묶음 + 목차 + 식물 찾기** (사장님 지시 2026-12-27 · 시안 B): 목록을 카테고리 제목(Tropical Plant · Orchid … · 없는 카테고리는 '기타') 아래 묶어 보여 줌 (묶음 안은 최근 올린 순 그대로)
   PC = 왼쪽에 화면에 붙는 찾기 칸 + 목차(전체 · 카테고리 · 개수 — 누르면 그 묶음으로 · 지금 보는 묶음 진하게) · 모바일 = 위에 붙는 찾기 칸 + 둥근 카테고리 버튼(식물 없는 카테고리는 숨김)
   찾기 = 이름(한 · 영 · 일) · 학명 · ID · 치는 대로 바로 · 띄어 쓴 낱말은 모두 들어간 것만 · '‘…’ 찾은 식물 N개 · 지우기' · 걸러서 안 보이는 줄의 저장 안 한 값도 그대로 ([모두 저장]에 포함)
@@ -305,7 +310,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - 현금(실시간 계좌이체 · 무통장입금)을 받으므로 전자상거래법상 구매안전서비스 가입 사실을 화면에 표시 — 이니시스 에스크로 가입됨(가맹점관리자 첫 화면 왼쪽 목록 '에스크로' 초록 불)
 - **하단 사업자 정보 아래 한 줄** = 이니시스 인증마크(에스크로 60x60 gray · `image.inicis.com/mkt/certmark/escrow/escrow_60x60_gray.png`) + '구매안전서비스 …를 이용하실 수 있습니다.' + [가입 사실 확인] (`mark.inicis.com/mark/escrow_popup_v3.php?mid=plantmat46`)
   layout.js `BIZ.escrowMid` (비우면 줄이 사라짐) · `ESCROW` · 누르면 PC 는 이니시스 코드처럼 작은 창(565×683), 모바일은 새 탭 · **모바일은 사업자 정보를 접어도 이 줄은 늘 보임** · 마크 그림이 안 열리면 그림만 숨김 · i18n `footEscrow*` · style.css `.foot__escrow`
-- **지금은 숨겨 둠 (2026-12-23)**: 배포 뒤 이니시스 확인 창(escrow_popup_v3)이 '서비스 중지 및 해지로 에스크로 서비스가 유효하지 않습니다 · 인증상태 중지 또는 해지'로 나와서 `BIZ.escrowMid` 를 비움 (상점 서비스 개시 전이라 그런 것으로 보임) → 이니시스가 개시 · 에스크로를 켜 주면 확인 창이 정상인지 보고 'plantmat46' 다시 넣기
+- **다시 켬 (2026-12-28)**: 2026-12-23 배포 뒤 확인 창(escrow_popup_v3)이 '서비스 중지 및 해지 · 인증상태 중지 또는 해지'로 나와 `BIZ.escrowMid` 를 비워 숨겼다가, 2026-12-28 확인 창이 **'인증 (2026-12-23 ~ 2027-12-22) · 에스크로 결제수단 신용카드, 계좌이체, 가상계좌'** 로 정상이 되어 'plantmat46' 다시 넣음 · 인증 기간이 끝나기 전(2027-12)에 이니시스에서 갱신되는지 볼 것
 - **아직 안 한 것**: 결제창에서 에스크로를 고르게 하는 것 (계좌이체 · 가상계좌) — 켜면 발송 후 이니시스에 배송 등록 · 손님 구매 확정 뒤 정산으로 흐름이 바뀜 → 사장님 결정 후
 
 ## 상품 공유 미리보기 (사장님 지시 2026-12-23 '앞으로 상품 썸네일 교체 시 맞춰서 교체')
