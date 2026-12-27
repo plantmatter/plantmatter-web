@@ -16,18 +16,7 @@ leaf = ((leafness > 0) & (Y < 235) & (ch > 10)).astype(np.uint8)
 leaf = cv2.morphologyEx(leaf, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
 leaf = cv2.morphologyEx(leaf, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
 leaf = cv2.dilate(leaf, np.ones((7, 7), np.uint8))
-# 연한 잎(분홍 새잎 · 황갈색 잎 등 초록이 아닌 잎)도 보호: 색이 있는 큰 덩어리(평균 색 기운 18 이상)는 잎으로 보고 구멍(은빛 반사 등)까지 메움
-#   화분(색 기운 2~8) · 그림자(대개 3~10)는 평균이 낮아 빠짐 (라비시아 푸밀라 ‘실버 크롬’ 2026-12-27)
-cblur = cv2.GaussianBlur(ch, (0, 0), 3)
-col = cv2.morphologyEx((cblur > 13).astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
-col = cv2.morphologyEx(col, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
-n, lab, st, _ = cv2.connectedComponentsWithStats(col, 8)
-plant = np.zeros_like(col)
-for i in range(1, n):
-    m = lab == i
-    if st[i, cv2.CC_STAT_AREA] > 3000 and ch[m].mean() > 18: plant[m] = 1
-h, w_ = plant.shape; ff = plant.copy(); cv2.floodFill(ff, np.zeros((h + 2, w_ + 2), np.uint8), (0, 0), 1); plant[ff == 0] = 1
-leaf = np.maximum(leaf, cv2.dilate(plant, np.ones((7, 7), np.uint8)))
+# 흙 윗면 = 가장 큰 검은 덩어리의 볼록 껍질 (흙 · 흙 위 돌은 손대지 않음)
 soil = cv2.morphologyEx((Y < 70).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((31, 31), np.uint8))
 n, lab, st, _ = cv2.connectedComponentsWithStats(soil, 8)
 hull = np.zeros_like(soil)
@@ -35,7 +24,25 @@ if n > 1:
     big = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
     pts = cv2.findNonZero((lab == big).astype(np.uint8))
     cv2.fillConvexPoly(hull, cv2.convexHull(pts), 1)
+# 연한 잎(분홍 새잎 · 황갈색 잎 등 초록이 아닌 잎)도 보호: 색이 있는 큰 덩어리(평균 색 기운 18 이상)는 잎으로 보고 구멍(은빛 반사 등)까지 메움
+#   화분(색 기운 2~8) · 그림자(대개 3~10)는 평균이 낮아 빠짐 (라비시아 푸밀라 ‘실버 크롬’ 2026-12-27)
+cblur = cv2.GaussianBlur(ch, (0, 0), 3)
+col = cv2.morphologyEx((cblur > 13).astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+col = cv2.morphologyEx(col, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
+n, lab, st, _ = cv2.connectedComponentsWithStats(col, 8)
+plant = np.zeros_like(col)
+#   흙 윗면(검은 흙 덩어리)보다 아래에서 시작하는 덩어리는 잎이 아님 — 화분 아래 누런 그림자 · 화분 밑 빛 (아르디시아 베카리아나 2026-12-27)
+soil_bottom = int(np.where(hull.any(1))[0].max()) if hull.any() else None
+for i in range(1, n):
+    m = lab == i
+    if soil_bottom is not None and st[i, cv2.CC_STAT_TOP] > soil_bottom: continue
+    if st[i, cv2.CC_STAT_AREA] > 3000 and ch[m].mean() > 18: plant[m] = 1
+pad = np.pad(plant, 1); cv2.floodFill(pad, np.zeros((pad.shape[0] + 2, pad.shape[1] + 2), np.uint8), (0, 0), 2); plant[pad[1:-1, 1:-1] == 0] = 1   # 구멍 메우기 (사진 가장자리 전체에서 바깥을 채움)
+leaf = np.maximum(leaf, cv2.dilate(plant, np.ones((7, 7), np.uint8)))
 w = np.clip((26 - ch) / 6, 0, 1) * (1 - leaf) * (1 - hull)   # 색 기운 20 까지 모두 · 26 까지 서서히 (그림자에 비친 잎 색까지 — 잎은 위 plant 로 보호)
+if soil_bottom is not None:   # 흙 윗면 아래(화분 · 화분 밑 · 그림자)는 잎이 아니면 색 기운을 모두 뺌
+    below = (np.arange(w.shape[0])[:, None] > soil_bottom) & (leaf == 0)
+    w = np.where(below, 1 - hull, w)
 w = cv2.GaussianBlur(w.astype(np.float32), (0, 0), 1.5)
 Yf = rgb @ np.array([0.299, 0.587, 0.114], np.float32)          # 밝기 그대로
 out = np.clip(np.round(rgb + w[..., None] * (Yf[..., None] - rgb)), 0, 255).astype(np.uint8)   # 색 기운만 w 만큼 뺌 (w=0 이면 원래 값 그대로)
