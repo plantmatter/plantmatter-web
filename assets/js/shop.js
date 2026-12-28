@@ -221,11 +221,13 @@
   };
   const taxonOf = (p) => withRegion(p.taxon, p.origin);
   /* 학명 (식물 상세 › 개체 정보 · 명명자 포함): taxon → 없으면 sciName [이탤릭, 나머지] → 없으면 유통명(sci) */
+  /* 학명 줄 뒷부분: 교배식 '× 속명 종소명' 의 속명 · 종소명도 이탤릭 (2026-12-28 · Ludochilus Dominyi × Anoectochilus roxburghii) — 교배종 이름(Dominyi 등 대문자 grex)은 그대로 */
+  const restHtml = (rest) => esc(rest).replace(/(×\s+)([A-Z][a-z]+(?:\s+[a-z][a-z-]+)?)/g, '$1<i>$2</i>');
   const sciNameHtml = (p) => {
     if (hasTaxon(p)) return taxonHtml(taxonOf(p), true);
     if (p.sub || !(p.sciName && (p.sciName[0] || p.sciName[1]))) return sciHtml(p);
     const [italic = '', rest = ''] = p.sciName;
-    return `<i>${esc(italic)}</i>${rest ? ' ' + esc(rest) : ''}`;
+    return `<i>${esc(italic)}</i>${rest ? ' ' + restHtml(rest) : ''}`;
   };
   const codeHtml = (p) => (p && p.code ? `<span class="sci-code">${esc(p.code)}</span>` : '');
   /* 이름 끝의 '(from 산지)' 는 다음 줄로 (사장님 지시 2026-12-17) — 화면의 이름 줄만 (목록 카드 · 상품 화면 · 장바구니 · 결제) · 아래 학명 줄은 한 줄 그대로 ("밑에 영어는 줄 내리지 말고")
@@ -237,7 +239,7 @@
     if (p.sub) return esc(p.sub);
     if (hasTaxon(p)) return taxonHtml(taxonOf(p));   // 유통명: 명명자 없이
     const [italic = '', rest = ''] = p.sci || [];
-    return `<i>${esc(italic)}</i>${rest ? ' ' + esc(rest) : ''}`;
+    return `<i>${esc(italic)}</i>${rest ? ' ' + restHtml(rest) : ''}`;
   };
   /* 언어별 글 { ko, en, ja } → 지금 언어 (없으면 한국어) */
   const textOf = (v, lang) => (v && typeof v === 'object' ? v[lang] || v.ko || '' : v || '');

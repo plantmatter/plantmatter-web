@@ -39,6 +39,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 ## 식물 이름 표기 (shop.js `taxonParts` · `withRegion`)
 
 - Genus [sp. · aff. · cf.] 종소명 [subsp. · var. · f. 종하소명] [명명자] [‘식별명’] — 속명 · 종소명 · 종하소명만 이탤릭
+- **교배종(교배식) 이름** (2026-12-28 · *Ludochilus* Dominyi × *Anoectochilus roxburghii*): 학명 칸 sci = ['Ludochilus', 'Dominyi × Anoectochilus roxburghii'] — 첫 칸 이탤릭 · 뒤 칸의 '× 속명 종소명' 도 이탤릭(shop.js `restHtml`) · 대문자 교배종 이름(grex · Dominyi)은 이탤릭 아님 · taxon 은 비워 둠
 - **계통 번호의 앞 영어를 이름 앞에 [ ] 로** (사장님 지시 2026-12-27 · 예: 계통 번호 `LA0515-05` → **[LA] 피커스 sp. ‘무룽 라야’** · `GL0326-01a` → [GL] 피커스 푼타타) — 계통 번호(`shop_products.code`)가 없으면 그대로
   화면에서 붙임 (저장된 이름 글자는 그대로): shop.js `codeTag` · `nameOf`(= [LA] + `bareName`) · `nameHtml`(‘[LA]’와 이름 첫 낱말은 줄이 안 갈리게) → 목록 카드 · 상품 화면 · 장바구니 · 결제 · 검색 · 마이페이지 · 주문 조회 등 모든 이름 · 한국어 · 영어 · 일본어 모두 · 아래 학명 줄에는 붙이지 않음
   같은 속 식물 줄 · 개체 단추 · PC 추천 검색어처럼 이름 첫 낱말을 쓰는 곳은 `bareName`(표시 없이) · 결제 서버 shop-payment `codeTag`(주문 상품 이름 · 메일 · 구매 영수증 · 재입고 알림) · 공유 미리보기 제목(tools/make_share_pages.py) 도 같게 — 계통 번호를 바꾸면 공유 미리보기 도구를 다시 돌릴 것
