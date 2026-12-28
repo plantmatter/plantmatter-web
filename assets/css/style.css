@@ -1998,3 +1998,11 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 .res .res__actions { display: grid; grid-template-columns: 1fr; gap: 10px; width: 100%; max-width: 400px; margin: 32px auto 0; }
 .res .res__actions > a { width: 100%; height: 52px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 999px; font-size: 14px; letter-spacing: .04em; box-sizing: border-box; }
 .res .res__lookup { max-width: 440px; margin: 16px auto 0; }
+
+/* 관리자 교배종 = 시안 A '교배식 칸형' (사장님 지시 2026-12-28) — 모본(속명 · 종소명) | × | 부본(속명 · 종소명) · 모본 · 부본은 등록 화면에만 (손님 화면은 × 로만) */
+.adm-hyb { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 0 14px; align-items: start; }
+.adm-hyb[hidden], [data-tx-normal][hidden] { display: none; }
+.adm-hyb__role { margin: 4px 0 10px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.adm-hyb__role b { display: block; font-size: 13px; font-weight: 500; color: var(--text); }
+.adm-hyb__role span { display: block; }
+.adm-hyb__x { align-self: center; padding-top: 14px; font-size: 20px; color: var(--mid); }

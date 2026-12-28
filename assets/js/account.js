@@ -862,7 +862,7 @@
         const rows = data.rows.filter((r) => f === 'all' || (f === 'plus' ? r.amount > 0 : r.amount < 0));
         listEl.innerHTML = !data.rows.length ? note(t('ptsEmpty')) : !rows.length ? note(t('ptsNone')) : rows.map((r) => `<tr>
             <td class="pts__date">${esc(ymd(r.created_at))}</td>
-            <td class="pts__what">${esc(t({ earn: 'ptsEarn', revoke: 'ptsRevoke', use: 'ptsUse', refund: 'ptsRefund' }[r.kind] || 'ptsAdjust'))}${r.order_id ? `<small>${esc(r.order_id)}</small>` : r.note ? `<small>${esc(r.note)}</small>` : ''}</td>
+            <td class="pts__what">${esc(t({ earn: 'ptsEarn', revoke: 'ptsRevoke', use: 'ptsUse', refund: 'ptsRefund', bonus: 'ptsBonus' }[r.kind] || 'ptsAdjust'))}${r.order_id ? `<small>${esc(r.order_id)}</small>` : r.note ? `<small>${esc(r.note)}</small>` : ''}</td>
             <td class="pts__amt${r.amount < 0 ? ' is-minus' : ''}">${r.amount > 0 ? '+' : '−'}${esc(pt(Math.abs(r.amount)))}</td>
           </tr>`).join('');
       };
