@@ -761,9 +761,10 @@
     try { trPending = (await autoTranslate(plant)) === 'pending'; } catch (err) { trWarn = errText(err); }
     btn.textContent = '저장하는 중…';
     const [kind, place] = F.where.value.split(':');
-    const nm = { ko: F.name_ko.value.trim() };
-    if (F.name_en.value.trim()) nm.en = F.name_en.value.trim();
-    if (F.name_ja.value.trim()) nm.ja = F.name_ja.value.trim();
+    const qf = window.PM_SHOP.quoteFix;   // 따옴표는 유통명에만 · '(from 산지)' 는 따옴표 밖 (사장님 지시 2026-12-28)
+    const nm = { ko: qf(F.name_ko.value.trim()) };
+    if (F.name_en.value.trim()) nm.en = qf(F.name_en.value.trim());
+    if (F.name_ja.value.trim()) nm.ja = qf(F.name_ja.value.trim());
     if (plant) Object.keys(nm).forEach((l) => { nm[l] = window.PM_SHOP.regionName(nm[l], taxonFromForm(), regionOf()); });   // '… sp.' → '… sp. (from Malaysia)' (원산지 영어 · 사장님 지시 2026-12-12)
     const desc = {};
     ['ko', 'en', 'ja'].forEach((l) => { if (F[`desc_${l}`].value.trim()) desc[l] = F[`desc_${l}`].value.trim(); });
