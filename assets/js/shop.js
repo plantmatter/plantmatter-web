@@ -223,7 +223,18 @@
   /* 학명 (식물 상세 › 개체 정보 · 명명자 포함): taxon → 없으면 sciName [이탤릭, 나머지] → 없으면 유통명(sci) */
   /* 학명 줄 뒷부분: 교배식 '× 속명 종소명' 의 속명 · 종소명도 이탤릭 (2026-12-28 · Ludochilus Dominyi × Anoectochilus roxburghii) — 교배종 이름(Dominyi 등 대문자 grex)은 그대로 */
   const restHtml = (rest) => esc(rest).replace(/(×\s+)([A-Z][a-z]+(?:\s+[a-z][a-z-]+)?)/g, '$1<i>$2</i>');
+  /* 교배종 (사장님 지시 2026-12-28 · 시안 A '교배식 칸형'): hybrid = { seed: 모본 { genus, epithet }, pollen: 부본 { genus, epithet } } (supabase/web47)
+     모본 · 부본은 관리자 등록 화면에만 — 손님 화면은 '모본 × 부본' 교배식으로만 · 속명 이탤릭 · 종소명(소문자)도 이탤릭 · 대문자 교배종 이름(grex · Dominyi)은 그대로 */
+  const hybridOf = (p) => (p && !p.sub && p.hybrid && p.hybrid.seed && p.hybrid.pollen && String(p.hybrid.seed.genus || '').trim() ? p.hybrid : null);
+  const hybridPart = (x, html) => {
+    const g = String((x && x.genus) || '').trim(); const e = String((x && x.epithet) || '').trim();
+    if (!html) return [g, e].filter(Boolean).join(' ');
+    return !e ? `<i>${esc(g)}</i>` : /^[a-z]/.test(e) ? `<i>${esc(g)} ${esc(e)}</i>` : `<i>${esc(g)}</i> ${esc(e)}`;
+  };
+  const hybridText = (h) => (h ? `${hybridPart(h.seed)} × ${hybridPart(h.pollen)}` : '');
+  const hybridHtml = (h) => (h ? `${hybridPart(h.seed, true)} × ${hybridPart(h.pollen, true)}` : '');
   const sciNameHtml = (p) => {
+    if (hybridOf(p)) return hybridHtml(hybridOf(p));
     if (hasTaxon(p)) return taxonHtml(taxonOf(p), true);
     if (p.sub || !(p.sciName && (p.sciName[0] || p.sciName[1]))) return sciHtml(p);
     const [italic = '', rest = ''] = p.sciName;
@@ -237,6 +248,7 @@
   const nameHtml = (name) => fromBreak(esc(name)).replace(/^(\[[A-Z]+\]) /, '$1&nbsp;');   // [LA] 와 이름 첫 낱말은 한 덩어리
   const sciHtml = (p) => {
     if (p.sub) return esc(p.sub);
+    if (hybridOf(p)) return hybridHtml(hybridOf(p));   // 교배종: 모본 × 부본
     if (hasTaxon(p)) return taxonHtml(taxonOf(p));   // 유통명: 명명자 없이
     const [italic = '', rest = ''] = p.sci || [];
     return `<i>${esc(italic)}</i>${rest ? ' ' + restHtml(rest) : ''}`;
@@ -492,5 +504,5 @@
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
   window.PM_SHOP = { config, esc, nameHtml, won, fx, money, moneySum, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest, payClosed, payNotice,
-    isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, bareName, codeTag, taxonText, taxonHtml, normTaxon, withRegion, regionName, quoteFix, codeHtml, textOf, cardHtml, HEART, wish, loadAuth, rsBadge, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
+    isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, hybridHtml, hybridText, bareName, codeTag, taxonText, taxonHtml, normTaxon, withRegion, regionName, quoteFix, codeHtml, textOf, cardHtml, HEART, wish, loadAuth, rsBadge, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
 })();

@@ -49,6 +49,7 @@
   const secondLine = (p) => {
     if (p.sub) return esc(p.sub);
     const code = p.code ? ' ' + esc(p.code) : '';
+    if (p.hybrid && p.hybrid.seed && window.PM_SHOP) return window.PM_SHOP.hybridHtml(p.hybrid) + code;   // 교배종: 모본 × 부본 (web47)
     if (p.taxon && p.taxon.genus && window.PM_SHOP) return window.PM_SHOP.taxonHtml(window.PM_SHOP.withRegion(p.taxon, p.origin), true) + code;   // sp. + 식별명 없음 → (원산지 영어)
     return p.sci ? `<i>${esc(p.sci[0] || '')}</i>${p.sci[1] ? ' ' + esc(p.sci[1]) : ''}${code}` : '';
   };
@@ -425,6 +426,10 @@
       F.where.value = p.category ? `category:${p.category}` : p.collab ? `collab:${p.collab}` : p.line ? `line:${p.line}` : p.matter ? `matter:${p.matter}` : F.where.options[0].value;
       const tx = window.PM_SHOP.normTaxon((p.taxon && p.taxon.genus) ? p.taxon : taxonFromLegacy(p));
       TX_FIELDS.forEach(([k, n]) => { F[n].value = tx[k] || ''; });
+      const hy = p.hybrid && p.hybrid.seed ? p.hybrid : null;   // 교배종 (web47)
+      F.tx_kind.value = hy ? 'hybrid' : 'species';
+      [['hy_s_genus', hy && hy.seed.genus], ['hy_s_epithet', hy && hy.seed.epithet], ['hy_p_genus', hy && hy.pollen && hy.pollen.genus], ['hy_p_epithet', hy && hy.pollen && hy.pollen.epithet]].forEach(([n, v]) => { F[n].value = v || ''; });
+      if (hy) TX_FIELDS.forEach(([, n]) => { F[n].value = ''; });
       F.sub.value = p.sub || '';
       F.code.value = p.code || '';
       F.price.value = p.price ?? '';
@@ -462,6 +467,7 @@
     showPreview(p && p.image);
     F.id.dataset.touched = p ? '1' : '';
     applyKind();
+    applyTxKind();
     showTaxon();
     setEditor(true);
   };
@@ -498,6 +504,31 @@
     return Number.isFinite(n) ? Math.round(n * 10) / 10 : NaN;
   };
   const TX_FIELDS = [['genus', 'tx_genus'], ['qualifier', 'tx_qual'], ['epithet', 'tx_epithet'], ['rank', 'tx_rank'], ['infra', 'tx_infra'], ['author', 'tx_author'], ['ident', 'tx_ident']];
+  /* 교배종 (사장님 지시 2026-12-28 · 시안 A '교배식 칸형'): 학명 형태 = 교배종 → 모본(속명 · 종소명) × 부본(속명 · 종소명)
+     모본 · 부본은 이 등록 화면에만 · 손님 화면은 '모본 × 부본' 교배식으로만 (shop.js hybridHtml) · 저장 = shop_products.hybrid { seed, pollen } (supabase/web47) */
+  const HY_FIELDS = ['hy_s_genus', 'hy_s_epithet', 'hy_p_genus', 'hy_p_epithet'];
+  const isHybrid = () => F.tx_kind.value === 'hybrid';
+  const hybridFromForm = () => {
+    const v = (n) => F[n].value.trim().replace(/\s+/g, ' ');
+    return { seed: { genus: v('hy_s_genus'), epithet: v('hy_s_epithet') }, pollen: { genus: v('hy_p_genus'), epithet: v('hy_p_epithet') } };
+  };
+  const applyTxKind = () => {
+    const h = isHybrid();
+    form.querySelector('[data-tx-hybrid]').hidden = !h;
+    form.querySelector('[data-tx-normal]').hidden = h;
+  };
+  const hybridProblem = (h) => {
+    const G = /^[A-Z][a-z-]+$/;
+    const E = /^[A-Za-z][A-Za-z-]*(?: [A-Za-z][A-Za-z-]*)*$/;
+    for (const [x, role, g, e, eg, ee] of [[h.seed, '모본', 'hy_s_genus', 'hy_s_epithet', 'Ludochilus', 'Dominyi'], [h.pollen, '부본', 'hy_p_genus', 'hy_p_epithet', 'Anoectochilus', 'roxburghii']]) {
+      if (!x.genus) return [`${role}의 속명을 써 주세요. (예: ${eg})`, g];
+      if (!G.test(x.genus)) return [`${role}의 속명은 영문으로, 첫 글자만 대문자로 써 주세요. (예: ${eg})`, g];
+      if (!x.epithet) return [`${role}의 종소명 또는 교배종 이름을 써 주세요. (예: ${ee})`, e];
+      if (!E.test(x.epithet)) return [`${role}의 종소명 · 교배종 이름은 영문으로 써 주세요. (종소명은 소문자 · 교배종 이름은 첫 글자 대문자)`, e];
+    }
+    return null;
+  };
+  const hybridColumns = (h) => ({ taxon: null, sci: [h.seed.genus, `${h.seed.epithet} × ${h.pollen.genus} ${h.pollen.epithet}`.trim()], sci_name: null });   // 예전 칸(sci)에도 교배식 (검색 · 공유 미리보기)
   const taxonFromForm = () => {
     const t = {};
     TX_FIELDS.map(([k, n]) => [k, F[n]]).forEach(([k, el]) => {
@@ -524,8 +555,16 @@
   const numTag = () => (F.name_ko.value.trim().match(/\s*(#\S+)$/) || [])[1] || '';
   const regionOf = () => ({ en: F.origin_en.value.trim() });   // sp. + 식별명 없음 → 원산지(영어)를 괄호로 (shop.js withRegion)
   const englishName = (t) => { const base = window.PM_SHOP.taxonText(window.PM_SHOP.withRegion(t, regionOf())); return base ? `${base}${numTag() ? ` ${numTag()}` : ''}` : ''; };
+  const hybridEnglish = () => { const base = window.PM_SHOP.hybridText(hybridFromForm()); return base ? `${base}${numTag() ? ` ${numTag()}` : ''}` : ''; };
   const taxonEl = $('[data-adm-taxon]');
   const showTaxon = () => {
+    if (isPlantKind() && isHybrid()) {
+      const h = hybridFromForm();
+      if (!h.seed.genus && !h.pollen.genus) { taxonEl.innerHTML = ''; return; }
+      taxonEl.innerHTML = `<span>이름 아래</span> ${window.PM_SHOP.hybridHtml(h)}<br><span>English</span> ${esc(hybridEnglish())}<br><span>손님 화면</span> × 로만 (모본 · 부본 표시 없음)`;
+      suggestId(hybridEnglish().replace(/\s+×\s+/g, ' x '));   // 주소(id)는 '모본-x-부본' (예: ludochilus-dominyi-x-anoectochilus-roxburghii)
+      return;
+    }
     const t = taxonFromForm();
     if (!t.genus) { taxonEl.innerHTML = ''; return; }
     const S = window.PM_SHOP;
@@ -535,6 +574,8 @@
   };
   [...TX_FIELDS.map(([, n]) => n), 'name_ko', 'origin_en'].forEach((k) => F[k].addEventListener('input', showTaxon));   // 원산지(영어)를 바꾸면 sp. 뒤 (산지) 표기도 바로
   ['tx_qual', 'tx_rank'].forEach((k) => F[k].addEventListener('change', showTaxon));
+  HY_FIELDS.forEach((k) => F[k].addEventListener('input', showTaxon));
+  F.tx_kind.addEventListener('change', () => { applyTxKind(); showTaxon(); });
   /* 맞지 않는 조합은 저장 전에 알려 줌 → [메시지, 고칠 칸] */
   const taxonProblem = (t) => {
     const word = /^[a-z][a-z-]*$/;
@@ -637,13 +678,14 @@
     let plantReq = null;
     let setJaName = false;
     if (plant) {
-      const t = taxonFromForm();
+      const hy = isHybrid();
+      const t = hy ? hybridFromForm() : taxonFromForm();
       const wn = was.name || {};
-      const nameChanged = F.name_ko.value.trim() !== (wn.ko || '') || JSON.stringify(t) !== wasTaxon;
-      const en = englishName(t);
+      const nameChanged = F.name_ko.value.trim() !== (wn.ko || '') || JSON.stringify(t) !== (hy ? JSON.stringify(was.hybrid || {}) : wasTaxon);
+      const en = hy ? hybridEnglish() : englishName(t);
       if (en && (!F.name_en.value.trim() || (nameChanged && F.name_en.value.trim() === (wn.en || '')))) F.name_en.value = en;
       setJaName = Boolean(en) && (!F.name_ja.value.trim() || (nameChanged && F.name_ja.value.trim() === (wn.ja || '')));
-      if (setJaName) plantReq = { ko_name: F.name_ko.value.trim(), latin: window.PM_SHOP.taxonText(t), tag: numTag() };
+      if (setJaName) plantReq = { ko_name: F.name_ko.value.trim(), latin: hy ? window.PM_SHOP.hybridText(t) : window.PM_SHOP.taxonText(t), tag: numTag() };
     }
     /* 제품 정보 표: 한국어 줄이 바뀌었거나 영어 · 일본어 칸이 비면 줄마다 번역 ('항목 | 내용 | 작은 글씨' 그대로) */
     let specPlan = null;
@@ -748,10 +790,13 @@
     if (code && !/^[A-Za-z0-9][A-Za-z0-9 ._#+/_-]{0,39}$/.test(code)) { showFormErr('계통 코드는 영문 · 숫자 · - _ . # / 로 40자까지 써 주세요. (예: LA0515-05, LA0022-05z)'); F.code.focus(); return; }
     if (!editing && !pendingImage) { showFormErr('제품 사진을 골라 주세요. (맨 위 [사진 고르기])'); imgPreview.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
     const plant = isPlantKind();
-    const tx = plant ? taxonFromForm() : null;
-    if (plant && !tx.genus) { showFormErr('속명을 써 주세요. (예: Ficus)'); F.tx_genus.focus(); return; }
-    if (plant && !/^[A-Z][a-z-]+$/.test(tx.genus.replace(/^×\s*/, ''))) { showFormErr('속명은 영문으로, 첫 글자만 대문자로 써 주세요. (예: Ficus)'); F.tx_genus.focus(); return; }
-    const txBad = plant ? taxonProblem(tx) : null;
+    const hy = plant && isHybrid() ? hybridFromForm() : null;   // 교배종 (web47)
+    const hyBad = hy ? hybridProblem(hy) : null;
+    if (hyBad) { showFormErr(hyBad[0]); F[hyBad[1]].focus(); return; }
+    const tx = plant && !hy ? taxonFromForm() : null;
+    if (tx && !tx.genus) { showFormErr('속명을 써 주세요. (예: Ficus)'); F.tx_genus.focus(); return; }
+    if (tx && !/^[A-Z][a-z-]+$/.test(tx.genus.replace(/^×\s*/, ''))) { showFormErr('속명은 영문으로, 첫 글자만 대문자로 써 주세요. (예: Ficus)'); F.tx_genus.focus(); return; }
+    const txBad = tx ? taxonProblem(tx) : null;
     if (txBad) { showFormErr(txBad[0]); F[txBad[1]].focus(); return; }
     const btn = form.querySelector('[type=submit]');
     btn.disabled = true;
@@ -765,7 +810,7 @@
     const nm = { ko: qf(F.name_ko.value.trim()) };
     if (F.name_en.value.trim()) nm.en = qf(F.name_en.value.trim());
     if (F.name_ja.value.trim()) nm.ja = qf(F.name_ja.value.trim());
-    if (plant) Object.keys(nm).forEach((l) => { nm[l] = window.PM_SHOP.regionName(nm[l], taxonFromForm(), regionOf()); });   // '… sp.' → '… sp. (from Malaysia)' (원산지 영어 · 사장님 지시 2026-12-12)
+    if (tx) Object.keys(nm).forEach((l) => { nm[l] = window.PM_SHOP.regionName(nm[l], taxonFromForm(), regionOf()); });   // '… sp.' → '… sp. (from Malaysia)' (원산지 영어 · 사장님 지시 2026-12-12)
     const desc = {};
     ['ko', 'en', 'ja'].forEach((l) => { if (F[`desc_${l}`].value.trim()) desc[l] = F[`desc_${l}`].value.trim(); });
     /* 원산지 · 자생지 { ko, en, ja } (비운 언어는 빼고 · 모두 비면 null) */
@@ -803,7 +848,8 @@
       line: kind === 'line' ? place : null,
       matter: kind === 'matter' ? place : null,
       name: nm,
-      ...taxonColumns(tx),   // taxon · sci(유통명) · sci_name(학명) — 제품이면 모두 비움
+      ...(hy ? hybridColumns(hy) : taxonColumns(tx)),   // taxon · sci(유통명) · sci_name(학명) — 제품이면 모두 비움
+      hybrid: hy,   // 교배종 { seed: 모본, pollen: 부본 } — 아니면 비움 (web47)
       sub: plant ? null : (F.sub.value.trim() || null),
       code: plant ? (code || null) : null,
       price: numOrNull(F.price.value),
