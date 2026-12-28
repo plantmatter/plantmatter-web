@@ -85,11 +85,15 @@
   };
   /* 계통 번호의 앞 영어를 이름 앞에 [ ] 로 (사장님 지시 2026-12-27 · 예: code 'LA0515-05' → [LA] 피커스 sp. ‘무룽 라야’) — 코드가 없으면 그대로
      화면의 이름 · 장바구니 · 결제 · 주문 · 메일(shop-payment codeTag) · 공유 미리보기(tools/make_share_pages.py) 모두 같게 · 저장된 이름 글자는 그대로 */
+  /* 따옴표는 유통명에만 · '(from 산지)' 는 따옴표 밖 (사장님 지시 2026-12-28) — ‘狐尾 (from Aceh, Sumatra)’ → ‘狐尾’ (from Aceh, Sumatra) · 「…」 · '…' 도 같게
+     화면의 이름(bareName)과 관리자 저장(admin.js) 모두 이것을 거침 */
+  const quoteFix = (name) => String(name || '')
+    .replace(/([‘'"“「])([^’'"”」]*?)\s*(\((?:from|From) [^()]*\))\s*([’'"”」])/g, (m, a, b, r, z) => `${a}${b.trim()}${z} ${r}`);
   const codeTag = (p) => { const m = p && p.code ? String(p.code).trim().match(/^[A-Za-z]+/) : null; return m ? m[0].toUpperCase() : ''; };
   /* 이름 (계통 표시 없이) — 같은 속 식물 줄 · 추천 검색어처럼 이름 첫 낱말을 쓰는 곳 */
   const bareName = (p, lang) => {
     const n = (p.name && (p.name[lang] || p.name.ko)) || p.id;
-    return p.taxon && !p.sub ? regionName(n, p.taxon, p.origin) : n;
+    return quoteFix(p.taxon && !p.sub ? regionName(n, p.taxon, p.origin) : n);
   };
   const nameOf = (p, lang) => { const n = bareName(p, lang); const c = codeTag(p); return c ? `[${c}] ${n}` : n; };
   const category = (id) => (window.PM_CATEGORIES || []).find((c) => c.id === id) || null;
@@ -188,7 +192,15 @@
     if (v('rank') && v('infra')) out.push([v('rank'), false], [v('infra'), true]);
     if (withAuthor && v('author')) out.push([v('author'), false]);
     const ident = String(t.ident || '').trim().replace(/^['‘’"“”]+|['‘’"“”]+$/g, '').trim();
-    if (ident) out.push([/^\(.+\)$/.test(ident) ? ident : `‘${ident}’`, false]);   // (Malaysia) 처럼 괄호로 쓴 산지 표기는 따옴표 없이 그대로 (사장님 지시 2026-12-12 · Piper sp. (Malaysia))
+    if (ident) {
+      if (/^\(.+\)$/.test(ident)) out.push([ident, false]);   // (Malaysia) 처럼 괄호로 쓴 산지 표기는 따옴표 없이 그대로 (사장님 지시 2026-12-12 · Piper sp. (Malaysia))
+      else {
+        /* 따옴표는 유통명에만 · 끝의 '(from 산지)' 는 따옴표 밖 (사장님 지시 2026-12-28 · 하세이 ‘狐尾’ (from Aceh, Sumatra)) */
+        const m = ident.match(/^(.*?)\s*(\([^()]*\))$/);
+        const trade = (m ? m[1] : ident).replace(/^['‘’"“”]+|['‘’"“”]+$/g, '').trim();
+        out.push([m && trade ? `‘${trade}’ ${m[2]}` : `‘${ident}’`, false]);
+      }
+    }
     return out;
   };
   const taxonText = (t, withAuthor = false) => taxonParts(t, withAuthor).map(([s]) => s).join(' ');
@@ -478,5 +490,5 @@
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
   window.PM_SHOP = { config, esc, nameHtml, won, fx, money, moneySum, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest, payClosed, payNotice,
-    isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, bareName, codeTag, taxonText, taxonHtml, normTaxon, withRegion, regionName, codeHtml, textOf, cardHtml, HEART, wish, loadAuth, rsBadge, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
+    isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, bareName, codeTag, taxonText, taxonHtml, normTaxon, withRegion, regionName, quoteFix, codeHtml, textOf, cardHtml, HEART, wish, loadAuth, rsBadge, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
 })();
