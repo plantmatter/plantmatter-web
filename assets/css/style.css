@@ -234,7 +234,7 @@ button, input, select { font: inherit; color: inherit; }
 
 /* ---------- 제품 상세 (/product/) — 왼쪽 큰 사진, 오른쪽 정보 ---------- */
 .pd { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-top: var(--gnb-h); }
-.pd__media { position: relative; display: grid; gap: 0; padding: 24px 0 24px var(--side); }   /* 사진끼리 딱 붙여 첫 장 그라데이션에서 이어지게 */
+.pd__media { position: relative; display: grid; gap: 0; align-self: start; align-content: start; padding: 24px 0 24px var(--side); }   /* 사진끼리 딱 붙여 첫 장 그라데이션에서 이어지게 · 오른쪽 글 칸이 더 길어져도(상세 정보를 펼침) 사진 칸은 사진 높이만큼만 — 안 그러면 사진 사이가 벌어짐 (2026-12-29) */
 .pd__img {
   position: relative; margin: 0 auto; overflow: hidden; background: #f4f4f2;
   width: min(100%, calc(100vh - var(--gnb-h) - 48px)); aspect-ratio: 1 / 1;   /* 상세 사진은 1:1 (목록 썸네일은 3:4) · 사장님 지시 2026-12 */
