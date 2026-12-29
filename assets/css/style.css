@@ -308,6 +308,21 @@ button, input, select { font: inherit; color: inherit; }
 /* 개체 고르기 단추 (#1 · #2 · #3 — 탬버린즈 사이즈 단추처럼) */
 .pd-pick { margin-top: 28px; }
 .pd-sib + .pd-pick { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
+/* 상품 화면 같은 속 줄 = 시안 B '한 줄 + 화살표' (사장님 지시 2026-12-29 · product.js setupSib) — 행사 회차 줄(.ev-sib)은 그대로 */
+.pd-sib__head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 12px; }
+.pd-sib__head .pd-sib__label { margin: 0; }
+.pd-sib__n { margin-left: 8px; font-size: 12px; color: var(--muted); }
+.pd-sib--row .pd-sib__list { scroll-snap-type: x mandatory; scroll-padding-left: 2px; overscroll-behavior-x: contain; }
+.pd-sib--row .pd-sib__list li { scroll-snap-align: start; }
+.pd-sib--row .pd-sib__item { width: auto; }
+.pd-sib--row .pd-sib__name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; text-overflow: clip; }   /* 이름은 두 줄까지 */
+.pd-sib--row .pd-sib__list li { flex: 0 0 calc((100% - (var(--n, 5) - 1) * 8px) / var(--n, 5)); }   /* 칸이 반쯤 잘리지 않게 딱 맞춤 */
+.pd-sib__arr { display: flex; gap: 6px; margin: -5px 0; }
+.pd-sib__arr[hidden], .pd-sib__bar { display: none; }
+.pd-sib__arr button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid #dcdcdc; border-radius: 50%; background: none; color: var(--text); cursor: pointer; transition: border-color .2s, color .2s; }
+.pd-sib__arr button:hover { border-color: #b5b5b5; }
+.pd-sib__arr button:disabled { border-color: #ececec; color: #cfcfcf; cursor: default; }
+.pd-sib__arr svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.4; }
 .pd-pick__label { margin: 0 0 12px; font-size: 13px; color: var(--mid); }
 .pd-pick__list { display: flex; flex-wrap: wrap; gap: 8px; }
 .pd-pick__opt { display: inline-flex; align-items: center; justify-content: center; min-width: 96px; height: 42px; padding: 0 20px; border: 1px solid #dcdcdc; border-radius: 999px; font-size: 13px; letter-spacing: .02em; color: var(--mid); transition: border-color .2s, color .2s; }

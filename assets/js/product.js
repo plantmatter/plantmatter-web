@@ -104,6 +104,12 @@
   };
   const tagOf = (x, lang) => { const m = S.bareName(x, lang).match(/\s*(#\S+)$/); return m ? m[1] : ''; };
   const speciesName = (x, lang) => { const rest = splitName(x, lang)[1] || S.bareName(x, lang); return rest.replace(/\s*#\S+$/, '') || rest; };
+  /* 줄 아래 작은 이름: '(from …)' 산지는 뺌 (상품 이름 · 마우스를 올리면 나오는 글에는 그대로) — 산지를 빼면 'sp.' 만 남거나 같은 이름이 둘이 되는 식물은 그대로 둠 */
+  const shortNames = (groups, lang) => {
+    const full = groups.map((g) => speciesName(leadOf(g), lang));
+    const cut = full.map((n) => { const c = n.replace(/\s*\((?:from|From) [^()]*\)\s*$/, '').trim(); return !c || /^sp\.?$/i.test(c) ? n : c; });
+    return cut.map((c, i) => (cut.filter((x) => x === c).length > 1 ? full[i] : c));
+  };
   const groupsOf = (list) => {
     const by = new Map();
     list.forEach((x) => { const k = speciesOf(x); if (!by.has(k)) by.set(k, []); by.get(k).push(x); });
@@ -123,16 +129,21 @@
       const local = splitName(p, lang)[0];
       const label = lang === 'en' || local.toLowerCase() === genus.toLowerCase()
         ? `<i>${esc(genus)}</i>` : `${esc(local)} <i>${esc(genus)}</i>`;
-      html += `<nav class="pd-sib" aria-label="${esc(t('sameGenus', { genus: lang === 'en' ? genus : local }))}">
-          <p class="pd-sib__label">${label}</p>
-          <ul class="pd-sib__list">${groups.map((g) => {
+      const names = shortNames(groups, lang);
+      html += `<nav class="pd-sib pd-sib--row" aria-label="${esc(t('sameGenus', { genus: lang === 'en' ? genus : local }))}">
+          <div class="pd-sib__head">
+            <p class="pd-sib__label">${label}<span class="pd-sib__n">${esc(t('sibCount', { n: groups.length }))}</span></p>
+            <div class="pd-sib__arr" hidden><button type="button" data-sib="-1" aria-label="${esc(t('sibPrev'))}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M7 1L3 5l4 4"/></svg></button><button type="button" data-sib="1" aria-label="${esc(t('sibNext'))}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1l4 4-4 4"/></svg></button></div>
+          </div>
+          <ul class="pd-sib__list">${groups.map((g, i) => {
             const here = g === mine;
             const lead = leadOf(g);
             return `<li><a class="pd-sib__item${here ? ' is-here' : ''}${g.every((x) => x.status === 'soldout') ? ' is-sold' : ''}" href="/product/?id=${encodeURIComponent(lead.id)}" data-species="${esc(speciesOf(lead))}"${here ? ' aria-current="true"' : ''} title="${esc(speciesName(lead, lang))}">
               <span class="pd-sib__img">${lead.image ? `<img src="${esc(lead.image)}" alt="" loading="lazy">` : ''}</span>
-              <span class="pd-sib__name">${esc(speciesName(lead, lang))}</span>
+              <span class="pd-sib__name">${esc(names[i])}</span>
             </a></li>`;
           }).join('')}</ul>
+          <div class="pd-sib__bar" aria-hidden="true" hidden><i></i></div>
         </nav>`;
     }
     if (mine.length > 1) {
@@ -146,6 +157,69 @@
         </div>`;
     }
     return html;
+  };
+
+  /* 줄이 칸보다 길 때 (사장님 지시 2026-12-29 '가지수가 많아지면 짤리는데' · 시안 B '한 줄 + 화살표')
+     PC: 칸이 반쯤 잘리지 않게 딱 맞는 개수(--n)만 보이고 ‹ › 로 한 화면씩 · 모바일: 밀기 + 아래 위치 선 (어느 쪽이 보일지는 사이트마다 style.css)
+     지금 식물이 안 보이면 보이는 곳으로 — 이 줄에서 다른 식물을 눌러 넘어가도 보던 자리 그대로 */
+  const sibParts = (nav) => {
+    const list = nav.querySelector('.pd-sib__list');
+    const items = [...list.children];
+    const step = items.length > 1 ? items[1].offsetLeft - items[0].offsetLeft : 1;
+    return { list, items, step, max: list.scrollWidth - list.clientWidth };
+  };
+  const sibSync = (nav) => {
+    const { list, max } = sibParts(nav);
+    const over = max > 4;
+    nav.classList.toggle('is-over', over);
+    nav.querySelector('.pd-sib__arr').hidden = !over;
+    nav.querySelector('.pd-sib__bar').hidden = !over;
+    if (!over) return;
+    const [prev, next] = nav.querySelectorAll('[data-sib]');
+    prev.disabled = list.scrollLeft < 4;
+    next.disabled = list.scrollLeft > max - 4;
+    const bar = nav.querySelector('.pd-sib__bar i');
+    bar.style.width = `${(list.clientWidth / list.scrollWidth) * 100}%`;
+    bar.style.left = `${(list.scrollLeft / list.scrollWidth) * 100}%`;
+  };
+  const sibTo = (nav, first, smooth) => {
+    const { list, items, max } = sibParts(nav);
+    const el = items[Math.max(0, Math.min(items.length - 1, first))];
+    const left = Math.max(0, Math.min(max, el.offsetLeft - items[0].offsetLeft));
+    list.scrollTo({ left, behavior: smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant' });
+  };
+  const sibReveal = (nav, smooth) => {
+    const { list, items, step, max } = sibParts(nav);
+    const i = items.findIndex((li) => li.querySelector('.is-here'));
+    if (i < 0 || max <= 4) return;
+    const x = items[i].offsetLeft - items[0].offsetLeft;
+    const room = list.clientWidth - parseFloat(getComputedStyle(list).paddingRight);
+    if (x >= list.scrollLeft - 4 && x + items[i].offsetWidth <= list.scrollLeft + room + 4) return;   // 이미 다 보임
+    sibTo(nav, i - Math.floor((Math.round(room / step) - 1) / 2), smooth);
+  };
+  const setupSib = () => {
+    const nav = main.querySelector('.pd-sib--row');
+    if (!nav) return;
+    const { list } = sibParts(nav);
+    let w = 0;
+    const fit = () => {
+      if (!list.clientWidth || list.clientWidth === w) return;
+      const first = !w;
+      w = list.clientWidth;
+      nav.style.setProperty('--n', String(Math.max(3, Math.floor((nav.clientWidth + 8) / 98))));   // 칸 최소 90px + 사이 8px
+      if (first) sibReveal(nav, false); else sibTo(nav, Math.round(list.scrollLeft / sibParts(nav).step), false);
+      sibSync(nav);
+    };
+    fit();
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(list);
+    list.addEventListener('scroll', () => sibSync(nav), { passive: true });
+    nav.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-sib]');
+      if (!b) return;
+      const { step } = sibParts(nav);
+      const page = Math.max(1, Math.round((list.clientWidth + 4) / step));
+      sibTo(nav, Math.round(list.scrollLeft / step) + Number(b.dataset.sib) * page, true);
+    });
   };
 
   /* ---------- 사진 (첫 장 = 목록 썸네일 · 아래 그라데이션) ----------
@@ -753,10 +827,7 @@
       const fit = () => { if (img.naturalWidth) img.parentElement.classList.toggle('is-wide', img.naturalWidth > img.naturalHeight * 1.05); };
       if (img.complete) fit(); else img.addEventListener('load', fit, { once: true });
     });
-    /* 같은 속 줄이 길면 지금 식물이 보이게 옆으로 */
-    const sibList = main.querySelector('.pd-sib__list');
-    const sibHere = sibList && sibList.querySelector('.is-here');
-    if (sibHere && sibList.scrollWidth > sibList.clientWidth) sibList.scrollLeft = Math.max(0, sibHere.parentElement.offsetLeft - 24);
+    setupSib();   // 같은 속 줄: 칸 수 맞추기 · 화살표 · 지금 식물이 보이게
   };
 
   main.addEventListener('click', (e) => {
@@ -816,6 +887,7 @@
     const oldRow = main.querySelector('.pd-sib');
     const anchor = oldRow || main.querySelector('.pd-pick');   // 이 줄이 화면에서 같은 자리에 머물게
     const rowTop = anchor ? anchor.getBoundingClientRect().top : null;
+    const rowLeft = oldRow ? oldRow.querySelector('.pd-sib__list').scrollLeft : 0;   // 다시 끼우면 맨 앞으로 돌아가므로 보던 자리를 기억 (지금 식물이 가려지던 것)
     main.style.setProperty('--pd-dir', String(dir));
     if (animate) {
       main.classList.add('is-leaving');
@@ -839,6 +911,9 @@
         a.classList.toggle('is-here', here);
         if (here) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
       });
+      oldRow.querySelector('.pd-sib__list').scrollTo({ left: rowLeft, behavior: 'instant' });
+      sibReveal(oldRow, true);
+      sibSync(oldRow);
     }
     const row = main.querySelector(oldRow ? '.pd-sib' : '.pd-pick');
     if (row && rowTop != null) window.scrollBy(0, row.getBoundingClientRect().top - rowTop);
@@ -864,5 +939,8 @@
   PM.onLang(render);
   render();
   /* 같은 속 식물 사진을 미리 받아 둠 (넘어갈 때 빈 화면 없이) */
-  if (p) setTimeout(() => siblingsOf(p).forEach((x) => { if (x.id !== p.id) preload(firstImage(x)); }), 1200);
+  if (p) setTimeout(() => {
+    main.querySelectorAll('.pd-sib--row img').forEach((i) => { i.loading = 'eager'; });   // 화살표로 넘길 때 빈 칸 없이
+    siblingsOf(p).forEach((x) => { if (x.id !== p.id) preload(firstImage(x)); });
+  }, 1200);
 });
