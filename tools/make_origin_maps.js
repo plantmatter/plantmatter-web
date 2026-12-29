@@ -50,6 +50,7 @@ const SHAPES = {
   ecuador: () => take('Ecuador', { lon: [-82, -74] }),
   peru: () => take('Peru'),
   madagascar: () => take('Madagascar'),
+  australia: () => take('Australia', { lon: [112, 155], lat: [-45, -9] }),   // 본토 + 태즈메이니아 (먼 남쪽 섬은 뺌 · 불보필룸 맥퍼소니 · 2026-12-29)
   'gabon-eq-guinea': () => [...take('Gabon'), ...take('Eq. Guinea')],
   'se-asia': () => SEA_W(),
   'se-asia-taiwan': () => [...SEA_W(), ...take('Taiwan')],
