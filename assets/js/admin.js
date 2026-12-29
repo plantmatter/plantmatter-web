@@ -584,7 +584,7 @@
     const fam = /aceae$/.test(t.genus || '');   // 과 이름 (속을 모를 때만)
     if (t.qualifier === 'gen.' && !fam) return ['gen. 은 속을 모를 때 과 이름 뒤에 붙입니다. 속명 칸에 과 이름을 써 주세요. (예: Acanthaceae)', 'tx_genus'];
     if (t.qualifier === 'gen.' && t.epithet) return ['gen. 은 속이 정해지지 않았다는 뜻이라 종소명과 함께 쓸 수 없습니다.', 'tx_epithet'];
-    if (fam && t.qualifier !== 'gen.') return ['과 이름(…aceae)만 아는 식물은 동정 한정어를 gen. 으로 골라 주세요.', 'tx_qual'];
+    if (fam && !['sp.', 'gen.'].includes(t.qualifier)) return ['과 이름(…aceae)만 아는 식물은 동정 한정어를 sp. 또는 gen. 으로 골라 주세요.', 'tx_qual'];
     if (t.qualifier === 'sp.' && t.epithet) return ['sp. 는 종소명이 정해지지 않았다는 뜻이라 종소명과 함께 쓸 수 없습니다. 종소명을 비우거나 동정 한정어를 바꿔 주세요.', 'tx_epithet'];
     if ((t.qualifier === 'aff.' || t.qualifier === 'cf.') && !t.epithet) return [`${t.qualifier} 뒤에 올 종소명을 써 주세요. (예: Ficus ${t.qualifier} punctata)`, 'tx_epithet'];
     if (t.rank && !t.epithet) return ['종하 분류 계급(subsp. · var. · f.)은 종소명 뒤에 붙습니다. 종소명을 써 주세요.', 'tx_epithet'];
