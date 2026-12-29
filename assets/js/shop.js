@@ -80,8 +80,8 @@
     const t = taxon || {};
     const v = (k) => String(t[k] || '').trim();
     const en = origin && String(origin.en || '').trim();
-    if (!en || v('qualifier') !== 'sp.' || v('epithet') || v('ident')) return n;
-    return n.replace(/\bsp\.(\s*#\S+)?\s*$/, (m, tag) => `sp. (from ${en})${tag || ''}`);
+    if (!en || !['sp.', 'gen.'].includes(v('qualifier')) || v('epithet') || v('ident')) return n;
+    return n.replace(/\b(sp|gen)\.(\s*#\S+)?\s*$/, (m, q, tag) => `${q}. (from ${en})${tag || ''}`);
   };
   /* 계통 번호의 앞 영어를 이름 앞에 [ ] 로 (사장님 지시 2026-12-27 · 예: code 'LA0515-05' → [LA] 피커스 sp. ‘무룽 라야’) — 코드가 없으면 그대로
      화면의 이름 · 장바구니 · 결제 · 주문 · 메일(shop-payment codeTag) · 공유 미리보기(tools/make_share_pages.py) 모두 같게 · 저장된 이름 글자는 그대로 */
@@ -186,7 +186,7 @@
     const t = normTaxon(raw);
     const v = (k) => String(t[k] || '').trim();
     if (!v('genus')) return out;
-    out.push([v('genus'), true]);
+    out.push([v('genus'), !/aceae$/.test(v('genus'))]);   // 속을 몰라 과 이름으로 적는 식물(Acanthaceae gen.)은 과 이름을 바른 글씨로 (2026-12-29)
     if (v('qualifier')) out.push([v('qualifier'), false]);
     if (v('epithet')) out.push([v('epithet'), true]);
     if (v('rank') && v('infra')) out.push([v('rank'), false], [v('infra'), true]);
@@ -216,7 +216,7 @@
     const n = normTaxon(t);
     const v = (k) => String(n[k] || '').trim();
     const en = origin && String(origin.en || '').trim();
-    if (v('qualifier') === 'sp.' && !v('epithet') && !v('ident') && en) n.ident = `(from ${en})`;
+    if (['sp.', 'gen.'].includes(v('qualifier')) && !v('epithet') && !v('ident') && en) n.ident = `(from ${en})`;
     return n;
   };
   const taxonOf = (p) => withRegion(p.taxon, p.origin);

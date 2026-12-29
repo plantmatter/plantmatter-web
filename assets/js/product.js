@@ -107,7 +107,7 @@
   /* 줄 아래 작은 이름: '(from …)' 산지는 뺌 (상품 이름 · 마우스를 올리면 나오는 글에는 그대로) — 산지를 빼면 'sp.' 만 남거나 같은 이름이 둘이 되는 식물은 그대로 둠 */
   const shortNames = (groups, lang) => {
     const full = groups.map((g) => speciesName(leadOf(g), lang));
-    const cut = full.map((n) => { const c = n.replace(/\s*\((?:from|From) [^()]*\)\s*$/, '').trim(); return !c || /^sp\.?$/i.test(c) ? n : c; });
+    const cut = full.map((n) => { const c = n.replace(/\s*\((?:from|From) [^()]*\)\s*$/, '').trim(); return !c || /(^|\s)(sp|gen)\.?$/i.test(c) ? n : c; });
     return cut.map((c, i) => (cut.filter((x) => x === c).length > 1 ? full[i] : c));
   };
   const groupsOf = (list) => {

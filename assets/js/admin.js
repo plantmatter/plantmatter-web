@@ -543,7 +543,7 @@
     const w = String(it).trim().split(/\s+/).filter(Boolean);
     const t = { genus: w[0] || '', epithet: w.slice(1).join(' ') };
     let r = String(rest).trim();
-    const m = r.match(/^(sp\.|aff\.|cf\.|var\.|subsp\.|f\.)\s*(.*)$/);
+    const m = r.match(/^(sp\.|gen\.|aff\.|cf\.|var\.|subsp\.|f\.)\s*(.*)$/);
     if (m) { t[['var.', 'subsp.', 'f.'].includes(m[1]) ? 'rank' : 'qualifier'] = m[1]; r = m[2]; }
     if (t.rank) { const w2 = r.split(/\s+/); if (w2[0] && !/^['‘’"“”]/.test(w2[0])) { t.infra = w2.shift(); r = w2.join(' '); } }
     const q = r.match(/['‘’"“”]([^'‘’"“”]+)['‘’"“”]/);
@@ -581,6 +581,10 @@
     const word = /^[a-z][a-z-]*$/;
     if (t.epithet && !word.test(t.epithet)) return ['종소명은 영문 소문자 한 단어로 써 주세요. (예: punctata)', 'tx_epithet'];
     if (t.infra && !word.test(t.infra)) return ['종하소명은 영문 소문자 한 단어로 써 주세요. (예: borneensis)', 'tx_infra'];
+    const fam = /aceae$/.test(t.genus || '');   // 과 이름 (속을 모를 때만)
+    if (t.qualifier === 'gen.' && !fam) return ['gen. 은 속을 모를 때 과 이름 뒤에 붙입니다. 속명 칸에 과 이름을 써 주세요. (예: Acanthaceae)', 'tx_genus'];
+    if (t.qualifier === 'gen.' && t.epithet) return ['gen. 은 속이 정해지지 않았다는 뜻이라 종소명과 함께 쓸 수 없습니다.', 'tx_epithet'];
+    if (fam && t.qualifier !== 'gen.') return ['과 이름(…aceae)만 아는 식물은 동정 한정어를 gen. 으로 골라 주세요.', 'tx_qual'];
     if (t.qualifier === 'sp.' && t.epithet) return ['sp. 는 종소명이 정해지지 않았다는 뜻이라 종소명과 함께 쓸 수 없습니다. 종소명을 비우거나 동정 한정어를 바꿔 주세요.', 'tx_epithet'];
     if ((t.qualifier === 'aff.' || t.qualifier === 'cf.') && !t.epithet) return [`${t.qualifier} 뒤에 올 종소명을 써 주세요. (예: Ficus ${t.qualifier} punctata)`, 'tx_epithet'];
     if (t.rank && !t.epithet) return ['종하 분류 계급(subsp. · var. · f.)은 종소명 뒤에 붙습니다. 종소명을 써 주세요.', 'tx_epithet'];
