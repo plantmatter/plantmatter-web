@@ -294,7 +294,7 @@
       const price = p.price == null ? t('priceAsk') : `₩ ${Number(p.price).toLocaleString('ko-KR')}`;
       return `<li><a class="hit" href="/product/?id=${encodeURIComponent(p.id)}">
         <span class="hit__img${p.plain ? ' is-plain' : ''}"><img src="${escHtml(p.image)}" alt="" width="750" height="1000" loading="lazy"></span>
-        <span class="hit__text"><span class="hit__name">${S ? S.nameHtml(name) : escHtml(name)}</span><span class="hit__sci">${p.sub ? escHtml(p.sub) : `<i>${escHtml(italic)}</i> ${escHtml(rest)}`}</span></span>
+        <span class="hit__text"><span class="hit__name">${S ? S.nameHtml(name) : escHtml(name)}</span><span class="hit__sci">${S ? S.sciHtml(p) : `<i>${escHtml(italic)}</i> ${escHtml(rest)}`}</span></span>
         <span class="hit__price">${escHtml(price)}</span>
       </a></li>`;
     }).join('');

@@ -63,11 +63,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://qssrtzvipwvxcfszxomo.supabase.co" crossorigin>   <!-- 제품 목록(Supabase)을 빨리 읽도록 미리 연결 -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;0,700;0,800;1,300;1,700&family=Noto+Sans+KR:wght@300;700&family=Noto+Sans+JP:wght@300;700&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261228h1">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261229t1">
 </head>
 <body class="page-sub page-adm">
   <!-- 상단 바 · PLANT 메뉴 (공통: assets/js/layout.js) -->
-  <script src="/assets/js/layout.js?v=20261228h1"></script>
+  <script src="/assets/js/layout.js?v=20261229t1"></script>
   <script>PM_LAYOUT.top()</script>
 
   <!-- ───────── 관리자 페이지 — assets/js/admin.js (관리자 명단 public.app_admins 의 계정만) ───────── -->
@@ -155,7 +155,7 @@
           <div data-tx-normal>
           <div class="adm-editor__two">
             <div class="field"><label for="a-tx_genus">속명 <span class="adm-en">Genus</span></label><input id="a-tx_genus" name="tx_genus" maxlength="60" autocomplete="off" spellcheck="false" placeholder="예: Ficus"></div>
-            <div class="field"><label for="a-tx_qual">동정 한정어 <span class="adm-en">Identification qualifier · 종소명 앞</span></label><div class="select"><select id="a-tx_qual" name="tx_qual"><option value="">(없음)</option><option value="sp.">sp.</option><option value="aff.">aff.</option><option value="cf.">cf.</option></select><svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></div></div>
+            <div class="field"><label for="a-tx_qual">동정 한정어 <span class="adm-en">Identification qualifier · 종소명 앞</span></label><div class="select"><select id="a-tx_qual" name="tx_qual"><option value="">(없음)</option><option value="sp.">sp.</option><option value="gen.">gen. (속을 모름 · 속명 칸에 과 이름)</option><option value="aff.">aff.</option><option value="cf.">cf.</option></select><svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></div></div>
           </div>
           <div class="adm-editor__two">
             <div class="field"><label for="a-tx_epithet">종소명 <span class="adm-en">Specific epithet</span></label><input id="a-tx_epithet" name="tx_epithet" maxlength="60" autocomplete="off" spellcheck="false" placeholder="예: punctata"></div>
@@ -311,14 +311,14 @@
   <!-- 하단 · 검색 · 언어 창 (공통: assets/js/layout.js) -->
   <script>PM_LAYOUT.bottom()</script>
 
-  <script src="/assets/js/i18n.js?v=20261228h1" defer></script>
-  <script src="/assets/js/main.js?v=20261228h1" defer></script>
-  <script src="/assets/js/products.js?v=20261228h1" defer></script>
-  <script src="/assets/js/shop.js?v=20261228h1" defer></script>
-  <script src="/assets/js/cart.js?v=20261228h1" defer></script>
+  <script src="/assets/js/i18n.js?v=20261229t1" defer></script>
+  <script src="/assets/js/main.js?v=20261229t1" defer></script>
+  <script src="/assets/js/products.js?v=20261229t1" defer></script>
+  <script src="/assets/js/shop.js?v=20261229t1" defer></script>
+  <script src="/assets/js/cart.js?v=20261229t1" defer></script>
   <script src="/assets/vendor/supabase-2.118.0.js" defer></script>
-  <script src="/assets/js/auth.js?v=20261228h1" defer></script>
-  <script src="/assets/js/events.js?v=20261228h1" defer></script>
-  <script src="/assets/js/admin.js?v=20261228h1" defer></script>
+  <script src="/assets/js/auth.js?v=20261229t1" defer></script>
+  <script src="/assets/js/events.js?v=20261229t1" defer></script>
+  <script src="/assets/js/admin.js?v=20261229t1" defer></script>
 </body>
 </html>

@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
-"""PLANT MATTER — 화분 · 그림자 = 무채색에 가깝게 (사장님 지시 2026-12-27 '화분은 무채색에 가깝게 · 그림자도 포함')
+"""PLANT MATTER — 그림자 = 무채색에 가깝게 · 화분은 원본 색 그대로 (사장님 지시 2026-12-30 '화분은 흑백으로 만들지마 그림자만' · 예전 2026-12-27 에는 화분도 무채색)
 paper_flat.py(배경) 다음에 돌림 — 사진의 색 기운이 적은 곳(화분 · 그림자 · 종이)에서 색 기운(Cb · Cr)만 빼고 밝기는 그대로
 → 그림자의 진하기 · 끝이 풀리는 모양은 원본 그대로 · 잎(초록 몫이 크고 파랑 몫이 작은 곳) · 흙과 흙 위 돌(검은 흙 덩어리 안쪽)은 손대지 않음
-사용법: python3 tools/neutral_pot.py <입력.jpg> <결과.jpg>
+사용법: python3 tools/neutral_pot.py <입력.jpg> <결과.jpg> "x,y x,y …"
+  셋째 값 = 화분 윤곽(다각형 꼭짓점 · 사진 픽셀) — 그 안은 색을 빼지 않음 (화분에 비친 손 · 식물 색까지 그대로) · 비우면 예전처럼 화분까지 무채색
 """
 import sys, numpy as np, cv2
 from PIL import Image
+from photo_io import open_srgb
 src, dst = sys.argv[1], sys.argv[2]
-im = Image.open(src).convert('RGB'); rgb = np.asarray(im).astype(np.float32)
+full = open_srgb(src)
+# 잎 · 흙 · 화분을 가르는 크기(픽셀)는 긴 쪽 2000px 사진에 맞춘 값 → 원본 크기 사진은 2000px 로 줄여서 가른 뒤, 그 몫(w)만 원본 크기로 펴서 원본 화소에 씀 (2026-12-30)
+k = 2000 / max(full.size)
+im = full if k >= 1 else full.resize((round(full.width * k), round(full.height * k)), Image.LANCZOS)
+rgb = np.asarray(im).astype(np.float32)
 ycc = np.asarray(im.convert('YCbCr')).astype(np.float32); Y, Cb, Cr = ycc[..., 0], ycc[..., 1] - 128, ycc[..., 2] - 128
 ch = np.hypot(Cb, Cr)
 bl = cv2.GaussianBlur(rgb, (0, 0), 2); S = bl.sum(-1) + 1e-6
@@ -56,6 +62,13 @@ if soil_bottom is not None:   # 흙 윗면 아래(화분 · 화분 밑 · 그림
     below = (np.arange(w.shape[0])[:, None] > soil_bottom) & (leaf == 0)
     w = np.where(below, 1 - hull, w)
 w = cv2.GaussianBlur(w.astype(np.float32), (0, 0), 1.5)
+if len(sys.argv) > 3:   # 화분은 원본 색 그대로 (사장님 지시 2026-12-30) · 윤곽은 입력 사진의 픽셀 (원본 크기 사진이면 원본 픽셀)
+    pot = np.zeros(w.shape, np.uint8); cv2.fillPoly(pot, [np.array([[int(float(v) * min(k, 1)) for v in q.split(',')] for q in sys.argv[3].split()], np.int32)], 1)
+    w = w * (1 - cv2.GaussianBlur(pot.astype(np.float32), (0, 0), 3))
+if k < 1:
+    big_wh = full.size
+    w = cv2.resize(w, big_wh, interpolation=cv2.INTER_LINEAR); leaf = cv2.resize(leaf, big_wh, interpolation=cv2.INTER_NEAREST); hull = cv2.resize(hull, big_wh, interpolation=cv2.INTER_NEAREST)
+    im = full; rgb = np.asarray(im).astype(np.float32); Y = np.asarray(im.convert('YCbCr'))[..., 0].astype(np.float32)
 Yf = rgb @ np.array([0.299, 0.587, 0.114], np.float32)          # 밝기 그대로
 out = np.clip(np.round(rgb + w[..., None] * (Yf[..., None] - rgb)), 0, 255).astype(np.uint8)   # 색 기운만 w 만큼 뺌 (w=0 이면 원래 값 그대로)
 Image.fromarray(out).save(dst, quality=95, subsampling=0)
