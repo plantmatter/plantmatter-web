@@ -10,18 +10,19 @@ import sys
 import numpy as np
 import cv2
 from PIL import Image
+from photo_io import open_srgb
 
 src, dst = sys.argv[1], sys.argv[2]
 crop = tuple(int(v) for v in sys.argv[3].split(',')) if len(sys.argv) > 3 and ',' in sys.argv[3] else None
 q = int(sys.argv[4]) if len(sys.argv) > 4 else 90
 gain = float(sys.argv[5]) if len(sys.argv) > 5 else 1.004
 
-im = Image.open(src).convert('RGB')
+im = open_srgb(src)
 a = np.asarray(im).astype(np.float64)
 H, W, _ = a.shape
 
 # 작게 줄여서 종이 밝기 면을 맞춤 (x, y 의 3차 다항식 · 넓게 번지는 빛 떨어짐만 표현)
-S = 12
+S = max(12, round(12 * max(W, H) / 2000))   # 원본 크기(긴 쪽 6000px 등)도 2000px 사진과 같은 눈금으로 종이를 봄 (2026-12-30)
 small = np.asarray(im.resize((W // S, H // S), Image.BOX)).astype(np.float64)
 h, w, _ = small.shape
 yy, xx = np.mgrid[0:h, 0:w]
@@ -65,7 +66,7 @@ out = a / paper * 255.0 * gain
 res = Image.fromarray(np.clip(np.round(out), 0, 255).astype(np.uint8))
 if crop:
     res = res.crop(crop)
-res.save(dst, quality=q, optimize=True, progressive=True)
+res.save(dst, quality=q, optimize=True, progressive=True, **({'subsampling': 0} if q >= 95 else {}))
 r = np.asarray(res).astype(int)
 rl = r.min(-1)
 rs = r.max(-1) - rl
