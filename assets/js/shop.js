@@ -510,11 +510,49 @@
     if (i.claim) return i.claim === 'deny' ? 'deny' : 'claimed';
     return i.dlv && ['shipped', 'delivered'].includes(o.status) ? 'ready' : 'hold';
   };
+  /* 구매 확정 = 시안 B '안내 칸형' (사장님 지시 2026-12-31) — 마이페이지 › 주문 및 배송(account.js) · 비회원 주문 조회(order-lookup.js)
+       누를 수 있을 때(ready)만 회색 둥근 칸 + [구매 확정] · 끝난 뒤에는 작은 글씨 (구매 확정 완료 · 자동 구매 확정 · 구매 거절 접수 · 구매 거절 처리 완료) */
+  const tr = (k) => (window.PM ? window.PM.t(k) : k);
+  const escrowBox = (o) => (escrowStep(o) !== 'ready' ? ''
+    : `<div class="esc-box"><p><b>${esc(tr('escGoHead'))}</b>${esc(tr('escGoText'))}</p><button class="esc-go" type="button" data-esc-go="${esc(o.id)}">${esc(tr('escGo'))}</button></div>`);
+  const escrowDone = (o) => {
+    const st = escrowStep(o);
+    const k = st === 'confirm' && o.escrow_info.state === 'auto' ? 'escAuto' : { claimed: 'escDone', confirm: 'escDone', deny: 'escDeny', refund: 'escDenyDone' }[st];
+    return k ? `<span class="esc-done${st === 'deny' ? ' is-deny' : ''}">${esc(tr(k))}</span>` : '';
+  };
+  /* [구매 확정] → 서버(action=escrow_confirm)가 준 값으로 이니시스 구매 결정 창을 엶 (구매 확인 · 구매 거절은 그 창에서 고름)
+     끝나면 서버(…/shop-payment/escrow-pc · escrow-m)를 거쳐 ?esc=confirm · deny · fail 로 돌아옴 → escrowBack · 결제창 스크립트는 누를 때만 받음 */
+  const PRO_SRC = 'https://paypro.inicis.com/std/payment/js/INIPayPro_v2.js';
+  const escrowOpen = async (btn, contact, token) => {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    const PC = window.PM_GALLERY === 'stack';
+    const fail = (k) => { btn.disabled = false; if (window.PM) window.PM.toast(tr(k)); };
+    try {
+      const ready = () => Boolean(window.INIPayPro && typeof window.INIPayPro.requestPayment === 'function');
+      const [r] = await Promise.all([
+        payCall({ action: 'escrow_confirm', orderId: btn.dataset.escGo, site: PC ? 'pc' : 'm', ...(contact ? { contact } : {}) }, token),
+        ready() ? null : loadScript(PRO_SRC),
+      ]);
+      if (!r.ok || !r.data.pay) { fail(r.data && r.data.error === 'state' ? 'escState' : 'escFail'); return; }
+      window.INIPayPro.requestPayment({ ...r.data.pay, P_DEVICE_TYPE: PC ? 'WEB' : 'MOBILE' });
+      setTimeout(() => { btn.disabled = false; }, 5000);   // 창을 그냥 닫았을 때 다시 누를 수 있게
+    } catch (e) { console.error(e); fail('escFail'); }
+  };
+  /* 구매 결정 창에서 돌아왔을 때: 결과를 한 번만 알리고 주소에서 esc 를 뺌 */
+  const escrowBack = () => {
+    const q = new URLSearchParams(location.search);
+    const k = { confirm: 'escBackOk', deny: 'escBackDeny', fail: 'escFail' }[q.get('esc')];
+    if (!q.has('esc')) return;
+    q.delete('esc');
+    history.replaceState(history.state, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash);
+    if (k && window.PM) window.PM.toast(tr(k));
+  };
   /* 주문/결제 → 결제 결과 페이지로 주문 내용을 넘기는 임시 보관 (이 탭에서만) */
   const ORDER_KEY = 'pm-order';
   const saveOrder = (o) => { try { sessionStorage.setItem(ORDER_KEY, JSON.stringify(o)); } catch (e) {} };
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
   window.PM_SHOP = { config, esc, nameHtml, won, fx, money, moneySum, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest, payClosed, payNotice,
-    isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, hybridHtml, hybridText, bareName, codeTag, taxonText, taxonHtml, normTaxon, withRegion, regionName, quoteFix, codeHtml, textOf, cardHtml, HEART, wish, loadAuth, rsBadge, payCall, escrowStep, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
+    isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, hybridHtml, hybridText, bareName, codeTag, taxonText, taxonHtml, normTaxon, withRegion, regionName, quoteFix, codeHtml, textOf, cardHtml, HEART, wish, loadAuth, rsBadge, payCall, escrowStep, escrowBox, escrowDone, escrowOpen, escrowBack, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
 })();

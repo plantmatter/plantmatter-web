@@ -2017,3 +2017,18 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 .co-esc[hidden] { display: none; }
 .co-esc .check { margin: 0; color: var(--text); }
 .co-esc p { margin: 6px 0 0 28px; font-size: 12px; line-height: 1.7; color: var(--muted); }
+
+/* 에스크로 [구매 확정] = 시안 B '안내 칸형' (사장님 지시 2026-12-31 · shop.js escrowBox · escrowDone) — 마이페이지 주문 및 배송 · 비회원 주문 조회 */
+.esc-box { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px 14px 20px; border-radius: 14px; background: #f7f7f5; text-align: left; }
+.esc-box p { min-width: 0; margin: 0; font-size: 12px; line-height: 1.65; color: var(--mid); }
+.esc-box b { display: block; font-size: 13px; font-weight: 500; color: var(--text); }
+.esc-go { display: inline-flex; flex: none; align-items: center; justify-content: center; height: 30px; padding: 0 16px; border: 1px solid var(--text); border-radius: 999px; background: var(--text); color: #fff; font: inherit; font-size: 12px; letter-spacing: .02em; white-space: nowrap; cursor: pointer; }
+.esc-go:disabled { opacity: .5; cursor: default; }
+.esc-done { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.esc-done.is-deny { color: #b3561b; }
+.olk-act .esc-box, .olk-note--esc { margin-bottom: 18px; }
+.ord-table__st .esc-done { display: block; margin-top: 6px; font-size: 11px; }
+.ord-table__order.has-esc tr:not(:last-child) td, .ord-table__order.has-esc td[rowspan] { border-bottom-color: transparent; }   /* 안내 칸 위로는 구분선 없이 한 주문으로 이어짐 */
+.ord-table__order.has-esc tr:nth-last-child(n + 4) td:not([rowspan]) { border-bottom-color: #f0f0ee; }   /* 한 주문 안 상품 사이의 옅은 선은 그대로 */
+.ord-table__order.has-esc .ord-table__bank td { padding-bottom: 12px; }
+.ord-table__esc td { padding: 0 0 20px !important; }

@@ -56,7 +56,10 @@
     const row = (k, v) => (v ? `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>` : '');
     let action = '';
     if (o.status === 'shipped' || o.status === 'delivered') {
-      action = `<p class="olk-note">${esc(t('olkReturnNote'))} <a href="/guide/#refund">${esc(t('olkGuideLink'))}</a></p>`;
+      /* 에스크로: 받은 뒤 [구매 확정] 칸 (시안 B · shop.js escrowBox) — 회원 주문은 로그인해서 마이페이지에서 */
+      const box = S.escrowBox(o);
+      action = (box && o.member ? `<p class="olk-note olk-note--esc">${esc(t('escMember'))} <a href="/account/#orders">${esc(t('olkMemberLink'))}</a></p>` : box)
+        + `<p class="olk-note">${esc(t('olkReturnNote'))} <a href="/guide/#refund">${esc(t('olkGuideLink'))}</a></p>`;
     } else if (mode === 'pending') {
       action = `<p class="olk-note is-req">${esc(t('ordCancelPending'))}</p>`;
     } else if (o.status === 'paid' && o.cancel_rejected_at) {
@@ -90,7 +93,7 @@
           ${o.shipping != null ? row(t('shipFee'), esc(o.shipping ? won(o.shipping) : t('free'))) : ''}
           ${o.points_used ? row(t('coPtsUsed'), `− ${esc(won(o.points_used))}`) : ''}
           ${row(t('ordTotal'), `<b>${esc(won(o.amount))}</b>`)}
-          ${row(t('payMethod'), esc(o.method || ''))}
+          ${row(t('payMethod'), `${esc(o.method || '')}${o.escrow ? ` · ${esc(t('escTag'))}${S.escrowDone(o) ? `<br>${S.escrowDone(o)}` : ''}` : ''}`)}
           ${va ? row(t('olkVa'), `${esc(va.bank)} ${esc(va.accountNumber)}${va.holder ? ` (${esc(va.holder)})` : ''}${va.dueDate ? `<br><small>${esc(t('olkVaDue'))} ${esc(when(va.dueDate))}</small>` : ''}`) : ''}
           ${o.preorder && o.ship_from ? row(t('preTag'), esc(t('preShip', { date: S.dateText(o.ship_from, lang) }))) : ''}
           ${o.delivery === 'pickup'
@@ -131,6 +134,8 @@
     if (await lookup(id, c)) out.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   });
   out.addEventListener('click', (e) => {
+    const g = e.target.closest('[data-esc-go]');
+    if (g) { S.escrowOpen(g, contact); return; }
     if (e.target.closest('[data-olk-cx]')) { cxOpen = true; render(); const sel = out.querySelector('select[name=reason]'); if (sel) sel.focus(); return; }
     if (e.target.closest('[data-olk-cx-close]')) { cxOpen = false; render(); }
   });
@@ -164,5 +169,6 @@
   /* /order/?id=… 로 오면 주문번호를 채워 둠 */
   const qid = new URLSearchParams(location.search).get('id');
   if (qid && /^[A-Za-z0-9_-]{6,64}$/.test(qid)) { F.orderId.value = qid.toUpperCase(); F.contact.focus(); }
+  S.escrowBack();   // 이니시스 구매 결정 창에서 돌아온 경우 (?esc=)
   PM.onLang(render);
 });

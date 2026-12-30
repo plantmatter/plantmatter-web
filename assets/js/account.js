@@ -516,6 +516,10 @@
         return m === 'now' || m === 'request' ? `<button class="ord__cancel" type="button" data-ord-cancel="${esc(o.id)}">${esc(t(m === 'now' ? 'ordCancelBtn' : 'ordCancelReqBtn'))}</button>` : '';
       };
 
+      /* 에스크로 주문: 받은 뒤 [구매 확정] 칸 · 끝나면 작은 글씨 (shop.js escrowBox · escrowDone · 시안 B · supabase/web48) */
+      const escBox = (o) => (window.PM_SHOP ? window.PM_SHOP.escrowBox(o) : '');
+      const escDone = (o) => (window.PM_SHOP ? window.PM_SHOP.escrowDone(o) : '');
+
       /* PC: 표 — 한 주문의 상품이 여러 개면 주문일자 · 주문 상태 칸을 세로로 합침 · 입금 계좌는 그 주문 아래 한 줄 (맨 앞 칸부터 · 사이 줄 없음) */
       const tableHtml = (rows) => `<div class="ord-scroll"><table class="ord-table">
         <colgroup><col class="ord-table__c1"><col><col class="ord-table__c3"><col class="ord-table__c4"><col class="ord-table__c5"></colgroup>
@@ -524,13 +528,14 @@
           const items = itemsOf(o);
           const n = items.length;
           const b = bank(o) || track(o);
-          return `<tbody class="ord-table__order${b ? ' has-bank' : ''}">${items.map((x, i) => `<tr>
+          const box = escBox(o);
+          return `<tbody class="ord-table__order${b ? ' has-bank' : ''}${box ? ' has-esc' : ''}">${items.map((x, i) => `<tr>
             ${i ? '' : `<td class="ord-table__date" rowspan="${n}"><b>${esc(ymd(o.created_at))}</b><span>${esc(o.id)}</span>${test(o)}</td>`}
             <td class="ord-table__item">${thumb(x)}${nameHtml(x)}</td>
             <td class="ord-table__qty">${x.qty}</td>
             <td class="ord-table__price">${esc(won(x.sum))}</td>
-            ${i ? '' : `<td class="ord-table__st" rowspan="${n}">${stHtml(o)}${note(o)}<span class="ord-table__sum">${esc(t('ordTotal'))} ${esc(won(o.amount))}${o.points_used ? `<small>${esc(t('ordPts', { amount: won(o.points_used) }))}</small>` : ''}</span>${receipt(o)}${cancelBtn(o)}</td>`}
-          </tr>`).join('')}${b ? `<tr class="ord-table__bank"><td colspan="5">${b}</td></tr>` : ''}</tbody>`;   // 입금 계좌 · 배송 정보: 맨 앞 칸부터 · 위 상품 줄과 구분선 없이
+            ${i ? '' : `<td class="ord-table__st" rowspan="${n}">${stHtml(o)}${note(o)}<span class="ord-table__sum">${esc(t('ordTotal'))} ${esc(won(o.amount))}${o.points_used ? `<small>${esc(t('ordPts', { amount: won(o.points_used) }))}</small>` : ''}</span>${escDone(o)}${receipt(o)}${cancelBtn(o)}</td>`}
+          </tr>`).join('')}${b ? `<tr class="ord-table__bank"><td colspan="5">${b}</td></tr>` : ''}${box ? `<tr class="ord-table__esc"><td colspan="5">${box}</td></tr>` : ''}</tbody>`;   // 입금 계좌 · 배송 정보: 맨 앞 칸부터 · 위 상품 줄과 구분선 없이
         }).join('')}
       </table></div>`;
 
@@ -545,8 +550,9 @@
           <div class="ordb__top"><span class="ordb__date">${esc(ymd(o.created_at))}</span><span class="ordb__no">${esc(o.id)}</span>${test(o)}${stOnly(o)}</div>
           ${notes ? `<div class="ordb__notes">${notes}</div>` : ''}
           ${itemsOf(o).map((x) => `<div class="ordb__it">${thumb(x)}<div class="ordb__txt">${nameHtml(x)}<small>${esc(t('ordColQty'))} ${x.qty}</small><small class="ordb__pr">${esc(won(x.sum))}</small></div></div>`).join('')}
-          <div class="ordb__foot"><span class="ordb__sum">${esc(t('ordTotal'))} ${esc(won(o.amount))}${extra ? `<small>${extra}</small>` : ''}</span><span class="ordb__act">${receipt(o)}${cancelBtn(o)}</span></div>
+          <div class="ordb__foot"><span class="ordb__sum">${esc(t('ordTotal'))} ${esc(won(o.amount))}${extra ? `<small>${extra}</small>` : ''}</span><span class="ordb__act">${escDone(o)}${receipt(o)}${cancelBtn(o)}</span></div>
           ${b ? `<p class="ordb__info">${b}</p>` : ''}
+          ${escBox(o)}
         </div>`;
       }).join('')}</div>`;
       const listHtml = (rs) => (PC ? tableHtml(rs) : mobileHtml(rs));
@@ -659,6 +665,8 @@
         d.showModal();
       };
       ords.addEventListener('click', (e) => {
+        const g = e.target.closest('[data-esc-go]');
+        if (g) { A.accessToken().then((tk) => window.PM_SHOP.escrowOpen(g, '', tk)); return; }
         const x = e.target.closest('[data-ord-cancel]');
         if (x) { const o = (orders || []).find((r) => r.id === x.dataset.ordCancel); if (o && cancelMode(o)) openCancel(o); return; }
         const b = e.target.closest('[data-ord-view]');
@@ -682,7 +690,7 @@
         if (!c || !u) { ordMsg.textContent = t('ordLoadFail'); return; }
         try {
           const { data, error } = await c.from('shop_orders')
-            .select('id,status,test,amount,shipping,points_used,items,receipt_url,pay_info,created_at,confirmed_at,cancel_requested_at,cancel_rejected_at,courier,tracking_no,delivery,preorder,ship_from')
+            .select('id,status,test,amount,shipping,points_used,items,receipt_url,pay_info,created_at,confirmed_at,cancel_requested_at,cancel_rejected_at,courier,tracking_no,delivery,preorder,ship_from,escrow,escrow_info')
             .eq('user_id', u.id).in('status', SHOWN)
             .order('created_at', { ascending: false }).limit(100);
           if (error) throw error;
@@ -912,6 +920,7 @@
       show('my');
       showPanel(location.hash.slice(1), false);   // 처음 열 때는 효과 없이
       loadOrders();
+      if (window.PM_SHOP) window.PM_SHOP.escrowBack();   // 이니시스 구매 결정 창에서 돌아온 경우 (?esc=)
       loadPoints();
       renderWish();
       loadRestock();

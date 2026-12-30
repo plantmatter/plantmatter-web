@@ -51,6 +51,7 @@
       ask: (x) => `${x} 1:1 문의하기`,
       order: [
         ['어떤 결제 수단을 쓸 수 있나요?', '신용 · 체크카드, 실시간 계좌이체, 무통장입금(가상계좌)으로 결제할 수 있습니다. 회원은 적립금도 함께 쓸 수 있습니다.'],
+        ['에스크로로 결제할 수 있나요?', () => `실시간 계좌이체 · 무통장입금으로 결제하고 택배로 받으실 때 결제 화면에서 고르실 수 있습니다. ${t('escOptNote')}`, [() => t('hcGuide'), '/guide/#escrow']],
         ['주문을 취소하고 싶어요.', () => t('polCancelText'), [() => t('footOrders'), '/order/']],
         ['영수증은 어디서 받나요?', '결제가 끝나면 주문 내역과 결제 금액이 담긴 구매 영수증을 이메일로 보내 드립니다.'],
       ],
@@ -85,6 +86,7 @@
       ask: (x) => `Ask about ${x}`,
       order: [
         ['Which payment methods can I use?', 'You can pay by credit or debit card, real-time bank transfer, or bank deposit (virtual account). Members can also use their points.'],
+        ['Can I pay through escrow?', () => `Yes. You can choose it at checkout when you pay by bank transfer or bank deposit and have your order delivered. ${t('escOptNote')}`, [() => t('hcGuide'), '/guide/#escrow']],
         ['I want to cancel my order.', () => t('polCancelText'), [() => t('footOrders'), '/order/']],
         ['Where do I get a receipt?', 'Once payment is complete, we email you a purchase receipt with your order details and the amount paid.'],
       ],
@@ -119,6 +121,7 @@
       ask: (x) => `${x}について問い合わせる`,
       order: [
         ['どの決済方法が使えますか？', 'クレジット・デビットカード、リアルタイム口座振替、銀行振込(仮想口座)でお支払いいただけます。会員の方はポイントも併用できます。'],
+        ['エスクローで支払えますか？', () => `口座振替・銀行振込でお支払いになり、配送をご希望の場合に、決済画面でお選びいただけます。${t('escOptNote')}`, [() => t('hcGuide'), '/guide/#escrow']],
         ['注文をキャンセルしたいです。', () => t('polCancelText'), [() => t('footOrders'), '/order/']],
         ['領収書はどこで受け取れますか？', '決済が完了すると、ご注文内容とお支払い金額を記載した購入領収書をメールでお送りします。'],
       ],
