@@ -368,7 +368,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - **sitemap.xml = 주요 페이지(한국어 · 일본어) + 모든 상품** — 같은 도구가 만듦 (직접 고치지 않음 · 주요 페이지는 도구의 `MAIN_PAGES`)
 - **상품을 올리거나 · 이름 · 설명 · 사진을 바꾸거나 · 지운 뒤, 그리고 배포 버전(?v=)을 올리거나 product/index.html 을 고친 뒤에는 PC 저장소에서 `python3 tools/make_share_pages.py`** → `p/` `product/` `assets/img/share/` `sitemap.xml` 을 함께 배포
 - 검색 로봇(Googlebot · Yeti 등)은 영어 브라우저로 들어와 영어 화면을 읽었음 → 모든 페이지 머리의 스크립트가 로봇이면 한국어로 (/ja/ 주소는 일본어)
-- 소유 확인: 구글 = PC 저장소 맨 위 `google0980fc08d6da7fca.html` (2026-12-31 · 사장님이 받은 확인 파일 · 내용 한 줄 그대로) 및 `google0a7f96a9279ebf5a.html` (두 번째로 받은 파일 · PC · 모바일 저장소 모두) · 네이버 = PC 첫 화면 index.html 머리의 `naver-site-verification` 태그 (2026-12-31) — **지우거나 고치면 등록이 풀림**
+- 소유 확인: 구글 = 두 저장소 맨 위 `google0a7f96a9279ebf5a.html` (2026-12-31 · 사장님이 받은 확인 파일 · 내용 한 줄 그대로 · 같은 날 처음 주신 google0980… 은 '이걸로 바꿔줘' 하셔서 뺌) · 네이버 = PC 첫 화면 index.html 머리의 `naver-site-verification` 태그 (2026-12-31) — **지우거나 고치면 등록이 풀림**
 
 ## PC 검색창 추천 = 시안 B '세 칸 글자형' (사장님 지시 2026-12-23 'PC 검색창도 모바일처럼 누르면 다양하게 추천' → 시안 A · B · C 중 B)
 
