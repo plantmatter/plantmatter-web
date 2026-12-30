@@ -100,7 +100,7 @@ def main():
         elif rel_d == 'product':
             dirs[:] = []   # product/<id>/ = 상품마다 만든 검색엔진용 페이지 (tools/make_share_pages.py · 일본어는 /ja/product/?id=…)
         for f in files:
-            if not f.endswith('.html') or (rel_d == '.' and f in SKIP_FILES):
+            if not f.endswith('.html') or (rel_d == '.' and (f in SKIP_FILES or re.match(r'(google|naver)[0-9a-f]+\.html$', f))):   # google… · naver….html = 검색 등록 소유 확인 파일
                 continue
             pages.append(os.path.normpath(os.path.join(rel_d, f)))
     for rel in sorted(pages):
