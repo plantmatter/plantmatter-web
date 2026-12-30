@@ -358,6 +358,16 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
   관리자 화면에서 새로 올린 상품은 도구를 돌리기 전까지 /p/<id>/ 가 404.html 을 거쳐 상품 화면으로 넘어감 (미리보기만 기본 로고)
   카톡은 같은 주소의 미리보기를 기억하므로 이미 보낸 링크는 바로 안 바뀜 — 급하면 카카오 개발자 사이트 '공유 디버거'에서 그 주소 캐시 초기화
 
+## 검색 등록 — 구글 · 네이버 (사장님 지시 2026-12-31 '검색 등록')
+
+- **상품마다 검색엔진용 주소 `https://plantmatter.kr/product/<id>/`** (PC 저장소 · tools/make_share_pages.py 가 product/index.html 을 틀로 만듦 · 직접 고치지 않음): 이름 · 학명 · 한국어 설명 · 사진이 HTML 에 적혀 있음 (/product/?id=… 는 모든 상품이 같은 HTML 이라 하나씩 검색되지 않았음) · 가격 · 품절은 적지 않음
+  사람이 열면 주소만 /product/?id=<id> 로 바뀌고 원래 상품 화면 그대로 (휴대폰은 모바일 사이트 · 언어 · 방문 통계도 예전과 같음) · 사이트 안의 링크는 예전처럼 /product/?id=…
+  대표 주소(canonical)는 product.js `seoHead` 가 넣음 (모바일도 PC 주소를 대표로 · 일본어는 /ja/product/?id=…) → product/index.html 에는 적지 않음
+- **sitemap.xml = 주요 페이지(한국어 · 일본어) + 모든 상품** — 같은 도구가 만듦 (직접 고치지 않음 · 주요 페이지는 도구의 `MAIN_PAGES`)
+- **상품을 올리거나 · 이름 · 설명 · 사진을 바꾸거나 · 지운 뒤, 그리고 배포 버전(?v=)을 올리거나 product/index.html 을 고친 뒤에는 PC 저장소에서 `python3 tools/make_share_pages.py`** → `p/` `product/` `assets/img/share/` `sitemap.xml` 을 함께 배포
+- 검색 로봇(Googlebot · Yeti 등)은 영어 브라우저로 들어와 영어 화면을 읽었음 → 모든 페이지 머리의 스크립트가 로봇이면 한국어로 (/ja/ 주소는 일본어)
+- 소유 확인 태그(google-site-verification · naver-site-verification)는 PC 첫 화면 index.html 머리에 — **지우면 등록이 풀림**
+
 ## PC 검색창 추천 = 시안 B '세 칸 글자형' (사장님 지시 2026-12-23 'PC 검색창도 모바일처럼 누르면 다양하게 추천' → 시안 A · B · C 중 B)
 
 - PC 검색창을 열면(검색어 없을 때) 입력 칸 아래 세 칸: **추천 검색어**(판매 중인 식물이 많은 속 6개 · 지금 언어의 이름 첫 낱말 — 피커스 · Ficus · フィカス · 누르면 그 말로 바로 검색) · **추천 카테고리**(01~05 · 모바일 검색과 같은 순서 = Supabase `popular_categories` 방문자 많은 순) · **새롭게 입고된 식물**(최근 올린 식물 3개 · 판매 중인 것 먼저 · 작은 사진 + 이름 + 가격 · 영어 · 일본어는 환율 금액)

@@ -252,6 +252,7 @@
 
 > **고친 내용을 올릴 때마다** 모든 페이지의 `?v=` 값과 루트의 `version.txt`를 같은 새 값으로 바꿔 주세요.
 > 페이지(HTML)를 고쳤다면 올리기 전에 `python3 tools/make_ja_pages.py` 도 실행해 일본어 주소 페이지(`ja/`)를 다시 만들어 주세요.
+> 그다음 PC 저장소에서 `python3 tools/make_share_pages.py` 를 실행해 상품마다 만든 검색엔진용 페이지(`product/<id>/`)와 `sitemap.xml` 도 새 버전으로 맞춰 주세요.
 > 예전에 받아 둔 페이지를 브라우저가 잠깐 다시 쓰더라도, 페이지가 `version.txt`와 비교해 스스로 한 번 새로고침합니다 (`assets/js/layout.js` 맨 위). 결제 페이지는 제외.
 
 ### 1. PC 사이트

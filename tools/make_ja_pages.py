@@ -97,6 +97,8 @@ def main():
         rel_d = os.path.relpath(d, root)
         if rel_d == '.':
             dirs[:] = [x for x in dirs if x not in SKIP_DIRS]
+        elif rel_d == 'product':
+            dirs[:] = []   # product/<id>/ = 상품마다 만든 검색엔진용 페이지 (tools/make_share_pages.py · 일본어는 /ja/product/?id=…)
         for f in files:
             if not f.endswith('.html') or (rel_d == '.' and f in SKIP_FILES):
                 continue

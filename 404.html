@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="only light">   <!-- 브라우저 다크 모드가 사이트 색을 바꾸지 않게 (style.css 맨 위와 같이) -->
   <script>
-    /* 공유 주소 /p/<상품 아이디>/ 인데 아직 미리보기 페이지가 없으면 (새로 올린 상품 등 · tools/make_share_pages.py) 상품 화면으로 */
+    /* 공유 주소 /p/<상품 아이디>/ · 검색엔진용 주소 /product/<상품 아이디>/ 인데 아직 페이지가 없으면 (새로 올린 상품 등 · tools/make_share_pages.py) 상품 화면으로 */
     (function () {
-      var m = /^\/p\/([A-Za-z0-9._-]+)\/?$/.exec(location.pathname);
+      var m = /^\/(?:p|product)\/([A-Za-z0-9._-]+)\/?$/.exec(location.pathname);
       if (!m) return;
       var phone = /iPhone|iPod|Android.+Mobile|Windows Phone|Mobile.+Firefox|Opera Mini/i.test(navigator.userAgent);
       var live = ['plantmatter.kr', 'www.plantmatter.kr'].indexOf(location.hostname) > -1;
