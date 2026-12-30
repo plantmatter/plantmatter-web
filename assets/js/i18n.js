@@ -5,7 +5,7 @@
 window.PM_I18N = {
   ko: {
     title: 'PLANT MATTER 플랜트매터',
-    description: 'PLANT MATTER 플랜트매터 — Different Plants and Matter',
+    description: '남들과 다른 식물, 그리고 소재. 식물이 공간 속의 살아 있는 오브제로 자리할 수 있도록.',
     home: 'PLANT MATTER 홈',
     menu: '주요 메뉴',
     language: '언어 선택',
