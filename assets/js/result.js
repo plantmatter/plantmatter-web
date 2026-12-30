@@ -41,7 +41,7 @@
       if (used) rows.push([t('coPtsUsed'), esc(won(used))]);
       if (server && server.method) {
         const receipt = server.receiptUrl && /^https:\/\//.test(server.receiptUrl) ? `<a class="res__receipt" href="${esc(server.receiptUrl)}" target="_blank" rel="noopener">${esc(t('receiptView'))}</a>` : '';
-        rows.push([t('payMethod'), `${esc(server.method)}${receipt}`]);
+        rows.push([t('payMethod'), `${esc(server.method)}${server.escrow ? ` · ${esc(t('escTag'))}` : ''}${receipt}`]);
       }
       const va = server && server.virtualAccount;
       if (state === 'waiting' && va) {

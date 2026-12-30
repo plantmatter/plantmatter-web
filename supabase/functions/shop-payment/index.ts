@@ -25,6 +25,11 @@
 //                    송장번호는 비워 두고 나중에 넣어도 됨 (사장님 지시 2026-12-17) — 그때 처음으로 발송 안내 메일
 //                    자동 배송 추적(택배사 API)은 하지 않음 — 고객 화면에는 택배사 · 송장번호 · 택배사 배송 조회 링크만 (사장님 지시 2026-12-17)
 //                    이미 발송한 주문이면 송장만 고침 (notify 면 고객에게 다시 알림)
+//   에스크로 (사장님 지시 2026-12-31 '시안 B' · supabase/web48_escrow.sql · manual.inicis.com/pay/escrow_pro.html) — 계좌이체 · 가상계좌만 · 카드 · 방문 수령은 안 됨
+//     create 에 escrow: true → 결제창 P_RESERVED 에 useescrow=Y · 주문 escrow = true
+//     ship 에서 송장번호를 넣으면(직접 배송은 바로) 이니시스에 배송 등록 · 고치면 변경 등록 — 실패해도 배송 중 변경은 그대로 두고 관리자에게 알림 · action=escrow_dlv 로 다시 등록
+//     action=escrow_confirm : 손님 [구매 확정] → 이니시스 구매 결정 창 값 · 끝나면 …/shop-payment/escrow-pc · escrow-m 로 돌아옴 (손님 브라우저를 거친 값이라 '손님이 고름'으로만 기록)
+//     …/shop-payment/escrow-noti : 이니시스 에스크로 상태 변경 통보 (이 주소를 이니시스 영업 담당자가 등록 · 이니시스 서버 IP 에서만) → 확정된 상태로 저장 · 구매 거절이면 운영자 메일
 //   action=restock_sub · restock_state · restock_unsub · restock_send : 재입고 알림 (supabase/web36_restock.sql · 아래 '재입고 알림')
 //
 // ▸ 고객 메일 (주문자 이메일로, 주문할 때 고른 언어 ko · en · ja): 주문 완료 · 입금 안내(가상계좌) · 입금 확인 · 발송 · 취소
@@ -57,6 +62,7 @@ const SITES: Record<string, string> = { pc: 'https://plantmatter.kr', m: 'https:
 const IDC = new Set(['fc', 'ks', 'stg']);   // 이니시스 IDC 센터 코드 (승인 주소 https://{P_IDCNAME}paypro.inicis.com)
 const NOTI_IPS = new Set(['203.238.37.15', '183.109.71.153']);   // 이니시스 노티 서버 (manual.inicis.com/pay/etc-noti.html)
 /* 고객 메일 아래 사업자 정보 · 답장 받을 주소 — 사이트 assets/js/layout.js 의 BIZ 와 같게 */
+const BIZ_ZIP = '16865';   // 사업장 우편번호 (에스크로 배송 등록의 보내는 곳)
 const BIZ = {
   name: '플랜트매터 (PLANT MATTER)', ceo: '이성범', bizNo: '740-10-03079', mailOrderNo: '제2026-용인수지-3916호',
   addr: '경기도 용인시 수지구 용구대로2771번길 66, 상가동 지하1층 B04호 (죽전동, 용인수지벽산타운2단지)', phone: '010-8746-3917', hours: '평일 10:00 - 18:00',
@@ -72,6 +78,12 @@ const COURIERS: Record<string, { ko: string; en: string; ja: string; url: string
   kdexp: { ko: '경동택배', en: 'Kyungdong Express', ja: '慶東宅配', url: 'https://kdexp.com/service/delivery/etc/delivery.do?barcode={no}' },
   direct: { ko: '직접 배송', en: 'Direct delivery', ja: '直接配送', url: '' },
   etc: { ko: '기타 택배', en: 'Other courier', ja: 'その他の宅配', url: '' },
+};
+/* 이니시스 에스크로 배송 등록의 택배사 코드 (manual.inicis.com/assets/code.html '택배사코드') — 목록에 없는 택배사 · 직접 배송은 9999 기타택배 */
+const ESC_COURIERS: Record<string, string> = { cj: 'korex', epost: 'EPOST', hanjin: 'hanjin', lotte: 'hyundai', logen: 'kgb', kdexp: 'kdexp' };
+/* 이니시스 에스크로 상태 변경 통보 cl_status → [저장할 상태, 순서] (늦게 온 앞 단계 통보가 뒤 단계를 덮지 않게) */
+const ESC_STATES: Record<string, [string, number]> = {
+  2: ['dlv', 1], 4: ['deny', 2], 3: ['confirm', 3], 31: ['auto', 3], 32: ['forced', 3], 10: ['dncf', 4], 8: ['cancel', 5],
 };
 const TRACK_RE = /^[A-Za-z0-9-]{4,40}$/;
 const trackUrl = (courier: string, no: string) => {
@@ -216,6 +228,9 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
   const methodIn = String(b.method ?? 'CARD');
   const payType = ['CARD', 'BANK', 'VBANK'].includes(methodIn) ? methodIn : 'CARD';
   const site = b.site === 'm' ? 'm' : 'pc';
+  /* 에스크로: 계좌이체 · 가상계좌 + 택배 배송만 — 고른 손님을 말없이 일반 결제로 바꾸지 않고 거절 */
+  const escrow = b.escrow === true;
+  if (escrow && (payType === 'CARD' || pickup)) return json(req, 400, { error: 'escrow' });
   if (!HASHKEY) return json(req, 503, { error: 'setup' });
 
   const ipHash = await ipHashOf(req);
@@ -283,6 +298,7 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
       amount, subtotal, shipping, points_used: points, items, buyer, ship, lang: text(b.lang, 5) || null, ip_hash: ipHash, view_key: viewKey,
       amount_tax_free: tax.taxFree, amount_taxable: tax.taxable, vat: tax.vat,
       delivery, preorder, ship_from: preorder ? shipFrom : null,
+      ...(escrow && amount > 0 ? { escrow: true } : {}),   // web48 · 적립금으로 전부 내면(0원) 맡겨 둘 돈이 없음
     }),
   });
   if (!ins.ok) { console.error('insert', ins.status, await ins.text()); return json(req, 500, { error: 'server' }); }
@@ -331,7 +347,7 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
     P_TIMESTAMP: ts, P_CHKFAKE: await sha512b64(`${amount}${id}${ts}${HASHKEY}`),
     P_NOTI: site,   // 결과가 돌아올 사이트 (pc · m)
     ...(TAX_SPLIT ? { P_TAX: String(tax.vat), P_TAXFREE: String(tax.taxFree) } : {}),   // 이니시스 '부가세 업체정함' 계약 뒤에만 (INICIS_TAX_SPLIT=1)
-    P_RESERVED: JSON.stringify({ email: buyer.email, phonenum: buyer.phone,
+    P_RESERVED: JSON.stringify({ ...(escrow ? { useescrow: 'Y' } : {}), email: buyer.email, phonenum: buyer.phone,
       ...(payType === 'VBANK' ? { vbank_dt: kstStamp(due).slice(0, 8), vbank_tm: '2359' } : {}) }),
   };
   return json(req, 200, { ok: true, orderId: id, orderName, amount, subtotal, shipping, points, delivery, preorder, shipFrom: preorder ? shipFrom : null, test: TEST, viewKey, pay });
@@ -356,7 +372,7 @@ const summary = (o: Record<string, any>) => ({
   ok: true, orderId: o.id, status: o.status, test: o.test, orderName: o.order_name, amount: o.amount, pointsUsed: o.points_used ?? 0,
   method: o.method, receiptUrl: o.receipt_url, virtualAccount: o.pay_info?.virtualAccount ?? null,
   ship: o.ship ? { name: o.ship.name, phone: o.ship.phone, zip: o.ship.zip, addr: o.ship.addr, addr2: o.ship.addr2 } : null,
-  delivery: o.delivery ?? 'ship', preorder: !!o.preorder, shipFrom: o.ship_from ?? null,
+  delivery: o.delivery ?? 'ship', preorder: !!o.preorder, shipFrom: o.ship_from ?? null, escrow: !!o.escrow,
 });
 
 /* 운영자에게 주문 알림 메일 */
@@ -369,6 +385,7 @@ const notify = async (o: Record<string, any>, headline: string, tag?: string) =>
     ['주문번호', o.id],
     ['상태', STATUS_KO[o.status] ?? o.status],
     ['결제 수단', o.method ?? ''],
+    ...(o.escrow ? [['에스크로', '에스크로 결제 — 송장번호를 넣으면 이니시스에 배송 등록되고, 고객이 구매 확정한 뒤 정산됩니다.'] as [string, string]] : []),
     ['결제 금액', won(o.amount) + (o.shipping ? ` (배송비 ${won(o.shipping)} 포함)` : '')],
     ...(o.points_used ? [['적립금 사용', `${won(o.points_used)} (상품 + 배송비 ${won((o.subtotal ?? 0) + (o.shipping ?? 0))} 중)`] as [string, string]] : []),
     ['상품', (o.items ?? []).map((i: any) => `${i.name} × ${i.qty}  ${won(i.price * i.qty)}`).join('\n')],
@@ -426,6 +443,7 @@ const M: Record<Lang, Record<string, string>> = {
     preorder: '프리오더', preShip: '{date}부터 순차 발송', delivery: '수령 방법', viaShip: '택배 배송', viaPickup: '방문 수령', pickupAt: '방문 장소', pickupNote: '방문 일정은 결제 확인 후 연락드려 정합니다.', recvPickup: '수령인', memoPickup: '요청 사항',
     orderId: '주문번호', date: '주문 일시', items: '상품', shipFee: '배송비', free: '무료', total: '결제 금액', method: '결제 수단', points: '적립금 사용', pointsBack: '돌려드린 적립금',
     vaBank: '입금 계좌', vaHolder: '예금주', vaDue: '입금 기한', courier: '택배사', trackNo: '송장번호', recv: '받는 분', addr: '배송지', memo: '배송 메모',
+    escrow: '구매안전서비스', escrowOn: '에스크로 (KG이니시스)', escrowNote: '에스크로로 결제하신 주문입니다. 상품을 받으신 뒤 주문 내역에서 구매 확정을 눌러 주세요.',
     reason: '취소 사유', btnTrack: '배송 조회', btnOrders: '주문 내역 보기', btnLookup: '주문 조회', btnReceipt: '영수증 보기',
     contact: '문의', bizNo: '사업자등록번호', ceo: '대표자', mailOrder: '통신판매업신고',
     auto: '이 메일은 주문 안내를 위해 보내 드렸습니다. 답장하시면 PLANT MATTER로 전달됩니다.',
@@ -453,6 +471,7 @@ const M: Record<Lang, Record<string, string>> = {
     preorder: 'Pre-order', preShip: 'Ships in turn from {date}', delivery: 'Delivery', viaShip: 'Courier delivery', viaPickup: 'In-store pickup', pickupAt: 'Pickup at', pickupNote: 'We will contact you to arrange a pickup time after confirming payment.', recvPickup: 'Picked up by', memoPickup: 'Request',
     orderId: 'Order number', date: 'Order date', items: 'Items', shipFee: 'Shipping', free: 'Free', total: 'Total', method: 'Payment method', points: 'Points used', pointsBack: 'Points returned',
     vaBank: 'Bank account', vaHolder: 'Account holder', vaDue: 'Due date', courier: 'Courier', trackNo: 'Tracking number', recv: 'Recipient', addr: 'Address', memo: 'Delivery note',
+    escrow: 'Purchase protection', escrowOn: 'Escrow (KG Inicis)', escrowNote: 'You paid through escrow. Once your order arrives, please confirm receipt from your order page.',
     reason: 'Reason', btnTrack: 'Track delivery', btnOrders: 'View my orders', btnLookup: 'Look up your order', btnReceipt: 'View receipt',
     contact: 'Contact', bizNo: 'Business registration no.', ceo: 'CEO', mailOrder: 'Mail-order business no.',
     auto: 'This email was sent about your order. Replies go to PLANT MATTER.',
@@ -480,6 +499,7 @@ const M: Record<Lang, Record<string, string>> = {
     preorder: '予約注文', preShip: '{date}から順次発送', delivery: '受け取り方法', viaShip: '宅配便', viaPickup: '店頭受け取り', pickupAt: '受け取り場所', pickupNote: 'お支払い確認後、ご連絡のうえ来店日時を調整いたします。', recvPickup: '受取人', memoPickup: 'ご要望',
     orderId: '注文番号', date: '注文日時', items: '商品', shipFee: '送料', free: '無料', total: 'お支払い金額', method: 'お支払い方法', points: 'ポイント利用', pointsBack: '返還したポイント',
     vaBank: '振込口座', vaHolder: '口座名義', vaDue: '振込期限', courier: '配送業者', trackNo: '送り状番号', recv: 'お届け先', addr: '住所', memo: '配送メモ',
+    escrow: '購入安全サービス', escrowOn: 'エスクロー (KG INICIS)', escrowNote: 'エスクローでお支払いいただいたご注文です。商品が届きましたら、注文履歴から受取確認をお願いいたします。',
     reason: 'キャンセル理由', btnTrack: '配送状況を確認', btnOrders: '注文履歴を見る', btnLookup: 'ご注文を照会', btnReceipt: '領収書を見る',
     contact: 'お問い合わせ', bizNo: '事業者登録番号', ceo: '代表者', mailOrder: '通信販売業届出番号',
     auto: 'このメールはご注文のご案内としてお送りしています。ご返信はPLANT MATTERに届きます。',
@@ -632,6 +652,7 @@ const mailCustomer = async (o: Record<string, any>, kind: MailKind,
     lead = opts.expired ? L.canceled_l_expired : was.status === 'waiting' ? L.canceled_l_unpaid : vaPaid(was) ? L.canceled_l_manual : L.canceled_l;
   } else lead = (o.delivery === 'pickup' && L[`${kind}_l_pickup`]) || L[`${kind}_l`];
   lead = fill(lead);
+  if (o.escrow && kind === 'shipped') lead += ` ${L.escrowNote}`;   // 에스크로: 받은 뒤 구매 확정 안내 (web48)
   if (o.preorder && o.ship_from && ['paid', 'waiting', 'deposit'].includes(kind)) lead += ` ${L.pre_note.replace('{date}', dateText(o.ship_from, lang))}`;
 
   const names = await itemNames(o, lang);
@@ -650,6 +671,7 @@ const mailCustomer = async (o: Record<string, any>, kind: MailKind,
     ]),
     ...(kind === 'canceled' && o.points_used && !o.test ? [[L.pointsBack, won(o.points_used)] as [string, string]] : []),
     ...(o.method && kind !== 'waiting' && !isReceipt ? [[L.method, o.method] as [string, string]] : []),
+    ...(o.escrow && kind !== 'canceled' ? [[L.escrow, L.escrowOn] as [string, string]] : []),
     ...(kind === 'waiting' && va ? [
       [L.vaBank, `${va.bank} ${va.accountNumber}`] as [string, string],
       ...(va.holder ? [[L.vaHolder, va.holder] as [string, string]] : []),
@@ -851,6 +873,139 @@ const handleNoti = async (req: Request) => {
   return new Response('OK');
 };
 
+/* ---------- 에스크로 (구매안전서비스 · supabase/web48_escrow.sql) ---------- */
+const escInfo = (o: Record<string, any>) => (o.escrow_info ?? {}) as Record<string, any>;
+/* 손님 화면에 보여 줄 만큼만 (이니시스 오류 내용은 빼고) */
+const escView = (o: Record<string, any>) => { const i = escInfo(o); return { dlv: i.dlv ? { at: i.dlv.at } : null, state: i.state ?? null, state_at: i.state_at ?? null, claim: i.claim ?? null, claim_at: i.claim_at ?? null }; };
+/* 구매 확정 창을 열 수 있는지: 이니시스에 배송 등록이 끝났고 아직 확정 · 거절하지 않음 */
+const escReady = (o: Record<string, any>) => {
+  const i = escInfo(o);
+  return !!o.escrow && !o.test && !!o.payment_key && ['shipped', 'delivered'].includes(o.status) && !!i.dlv && !i.claim && (!i.state || i.state === 'dlv');
+};
+const escMerge = async (id: string, patch: Record<string, unknown>, st?: { state: string; rank: number; at: string; msg?: string }) => {
+  const r = await rpc('shop_order_escrow_merge', { p_id: id, p_patch: patch, ...(st ? { p_state: st.state, p_rank: st.rank, p_at: st.at, p_msg: st.msg ?? null } : {}) });
+  if (!r.ok) { console.error('escrow_merge', id, r.status, (await r.text()).slice(0, 300)); return null; }
+  return await r.json() as { added: boolean; info: Record<string, any> } | null;
+};
+
+/* 배송 등록 (INIAPI · type=Dlv) — 처음은 report I · 송장을 고치면 U. 결과는 escrow_info.dlv · dlv_err 에 */
+const escRegister = async (o: Record<string, any>) => {
+  const had = escInfo(o).dlv;
+  const courier = String(o.courier ?? '');
+  const no = String(o.tracking_no ?? '') || (courier === 'direct' ? o.id : '');   // 직접 배송은 송장이 없어 주문번호로 (이니시스: 목록에 없는 택배사는 9999 + 임의의 번호)
+  if (!no) return { ok: false, skip: true, code: 'NO_INVOICE', message: '송장번호를 넣으면 이니시스에 배송 등록됩니다.' };
+  let code = '', message = '';
+  if (o.test) { code = 'TEST'; message = '테스트 주문은 이니시스에 배송 등록하지 않습니다.'; }
+  else if (!APIKEY || !o.payment_key) { code = 'SETUP'; message = APIKEY ? '이니시스 승인번호(TID)가 없습니다.' : 'INICIS_API_KEY'; }
+  else {
+    const timestamp = kstStamp();
+    const clientIp = '127.0.0.1';
+    const price = String(o.amount);
+    const hashData = await sha512hex(`${APIKEY}Dlv${timestamp}${clientIp}${MID}${o.id}${o.payment_key}${price}`);
+    const s = o.ship ?? {};
+    try {
+      const r = await fetch('https://iniapi.inicis.com/api/v1/escrow', {
+        method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' },
+        body: new URLSearchParams({
+          type: 'Dlv', mid: MID, clientIp, timestamp, tid: o.payment_key, oid: o.id, price, report: had ? 'U' : 'I',
+          invoice: no, registName: 'PLANT MATTER', exCode: ESC_COURIERS[courier] ?? '9999', exName: COURIERS[courier]?.ko ?? '기타 택배',
+          charge: Number(o.shipping) > 0 ? 'BH' : 'SH',   // 배송비를 낸 쪽: 구매자 BH · 판매자(무료 배송) SH
+          invoiceDay: kstParts(new Date(o.shipped_at ?? Date.now())).slice(0, 19).replace('T', ' '),
+          sendName: 'PLANT MATTER', sendTel: digits(BIZ.phone), sendPost: BIZ_ZIP, sendAddr1: BIZ.addr,
+          recvName: String(s.name ?? ''), recvTel: digits(s.phone), recvPost: digits(s.zip), recvAddr: `${s.addr ?? ''} ${s.addr2 ?? ''}`.trim(),
+          goods: cutBytes(String(o.order_name ?? ''), 80), goodsCnt: String((o.items ?? []).reduce((n: number, i: any) => n + (Number(i.qty) || 0), 0) || 1), hashData,
+        }),
+      });
+      const d = parseReply(await r.text());
+      code = d.resultCode ?? String(r.status); message = d.resultMsg ?? '';
+    } catch (e) { code = 'NETWORK'; message = String(e).slice(0, 200); }
+  }
+  const at = new Date().toISOString();
+  const ok = code === '00';
+  if (!ok) console.error('escrow dlv', o.id, code, message);
+  await escMerge(o.id, ok ? { dlv: { at, courier, no }, dlv_err: null } : { dlv_err: { at, code: code.slice(0, 20), msg: message.slice(0, 200) } });
+  return { ok, code, message };
+};
+/* 관리자: 배송 등록 다시 하기 (저장된 택배사 · 송장번호로) */
+const handleEscrowDlv = async (req: Request, b: Record<string, unknown>) => {
+  const orderId = String(b.orderId ?? '');
+  if (!ORDER_RE.test(orderId)) return json(req, 400, { error: 'invalid' });
+  const uid = await userIdOf(req);
+  if (!uid || !(await isAdmin(uid))) return json(req, 403, { error: 'forbidden' });
+  const o = await getOrder(orderId);
+  if (!o) return json(req, 404, { error: 'not_found' });
+  if (!o.escrow || !['shipped', 'delivered'].includes(o.status)) return json(req, 409, { error: 'state' });
+  return json(req, 200, { ok: true, escrow: await escRegister(o) });
+};
+
+/* 손님 [구매 확정] → 이니시스 구매 결정 창에 넘길 값 (구매 확인 · 구매 거절을 그 창에서 고름) — 회원은 로그인 · 비회원은 주문번호 + 이메일 또는 휴대폰 번호 */
+const handleEscrowConfirm = async (req: Request, b: Record<string, unknown>) => {
+  const orderId = normOrderId(b.orderId);
+  if (!ORDER_RE.test(orderId)) return json(req, 400, { error: 'invalid' });
+  const uid = await userIdOf(req);
+  const o = await getOrder(orderId);
+  const mine = !!o && (uid ? o.user_id === uid : !o.user_id && contactMatches(o, text(b.contact, 120)));
+  if (!o || !mine) return json(req, 404, { error: 'not_found' });
+  if (!escReady(o)) return json(req, 409, { error: 'state' });
+  return json(req, 200, { ok: true, pay: {
+    P_MID: MID, P_ESCROW_TID: o.payment_key, P_PAY_TYPE: 'ESCROWCONFIRM', P_CHARSET: 'UTF-8',
+    P_NEXT_URL: `${FN_URL}/escrow-${b.site === 'm' ? 'm' : 'pc'}`,   // 이니시스: 이 주소에는 ?a=b 를 붙일 수 없음
+    P_RESERVED: JSON.stringify({ escrow_purchase_opt: 'default' }),
+  } });
+};
+/* 구매 결정 창이 끝나면 손님 브라우저로 돌아오는 곳 — 손님 화면 표시용 (정산 · 확정된 상태는 아래 통보로만) */
+const handleEscrowReturn = async (req: Request, site: string) => {
+  const p = new URLSearchParams(await req.text());
+  const tid = String(p.get('P_ESCROW_TID') ?? '');
+  const cl = String(p.get('P_CL_STATUS') ?? '');
+  const base = SITES[site];
+  const r = /^[A-Za-z0-9_-]{10,60}$/.test(tid) ? await api(`/rest/v1/shop_orders?payment_key=eq.${encodeURIComponent(tid)}&escrow=is.true&select=*&limit=1`) : null;
+  const o = r?.ok ? (await r.json())[0] : null;
+  const back = (res: string) => redirect(!o ? `${base}/order/` : o.user_id ? `${base}/account/?esc=${res}#orders` : `${base}/order/?id=${encodeURIComponent(o.id)}&esc=${res}`);
+  const claim = cl === 'buyComplete' ? 'confirm' : cl === 'denyComplete' ? 'deny' : '';
+  if (!o || p.get('P_STATUS') !== '00' || !claim) return back('fail');
+  if (escReady(o)) {
+    await escMerge(o.id, { claim, claim_at: new Date().toISOString() });
+    if (claim === 'deny' && await mailMark(o.id, 'admin_escrow_deny', new Date().toISOString(), true)) {
+      await notify(o, '고객이 에스크로 구매 거절을 골랐습니다. 고객에게 연락해 상품을 돌려받은 뒤, 이니시스 가맹점관리자에서 거절 확인(환불)을 해 주세요.', '구매 거절');
+    }
+  }
+  return back(claim);
+};
+/* euc-kr 로 인코딩된 폼 (구매 거절 사유에 한글이 올 수 있음) */
+const eucForm = (raw: string) => {
+  const dec = (v: string) => {
+    const out: number[] = [];
+    for (let i = 0; i < v.length; i++) {
+      if (v[i] === '%' && /^[0-9A-Fa-f]{2}$/.test(v.slice(i + 1, i + 3))) { out.push(parseInt(v.slice(i + 1, i + 3), 16)); i += 2; }
+      else out.push(v[i] === '+' ? 32 : v.charCodeAt(i) & 255);
+    }
+    return new TextDecoder('euc-kr').decode(new Uint8Array(out));
+  };
+  return new Map(raw.split('&').filter(Boolean).map((kv) => { const i = kv.indexOf('='); return [dec(i < 0 ? kv : kv.slice(0, i)), i < 0 ? '' : dec(kv.slice(i + 1))] as [string, string]; }));
+};
+/* 에스크로 상태 변경 통보 (이니시스 서버 → 여기 · manual.inicis.com/pay/etc-noti.html) — 받았으면 반드시 'cd_rslt=0000' 만 답함 */
+const handleEscrowNoti = async (req: Request) => {
+  const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || req.headers.get('cf-connecting-ip') || '';
+  if (!NOTI_IPS.has(ip)) { console.error('escrow noti from unknown ip', ip); return new Response('cd_rslt=9999&msg_rslt=ip', { status: 403 }); }
+  const bytes = new Uint8Array(await req.arrayBuffer());
+  let raw = '';
+  for (const x of bytes) raw += String.fromCharCode(x);
+  const p = eucForm(raw);
+  const oid = String(p.get('no_oid') ?? ''), tid = String(p.get('no_tid') ?? ''), st = ESC_STATES[String(p.get('cl_status') ?? '').replace(/^0+(?=\d)/, '')];
+  console.log('escrow noti', oid, p.get('cl_status'), p.get('dt_req'), p.get('price'));
+  const done = new Response('cd_rslt=0000');
+  if (p.get('id_merchant') !== MID || !ORDER_RE.test(oid) || !st) return done;
+  const o = await getOrder(oid);
+  if (!o || !o.escrow || o.payment_key !== tid) { console.error('escrow noti: order mismatch', oid); return done; }
+  const m = await escMerge(oid, {}, { state: st[0], rank: st[1], at: text(p.get('dt_req'), 14), msg: text(p.get('msg_deny'), 300) });
+  if (!m) return new Response('cd_rslt=9999&msg_rslt=db', { status: 500 });   // 이니시스가 다시 보냄
+  if (st[0] === 'deny' && await mailMark(oid, 'admin_escrow_deny', new Date().toISOString(), true)) {
+    await notify(o, `고객이 에스크로 구매 거절을 했습니다.${m.info.deny_msg ? ` (사유: ${m.info.deny_msg})` : ''} 고객에게 연락해 상품을 돌려받은 뒤, 이니시스 가맹점관리자에서 거절 확인(환불)을 해 주세요.`, '구매 거절');
+  }
+  return done;
+};
+
 /* ---------- 결과 화면: 주문 요약 다시 읽기 (viewKey 가 맞을 때만) ---------- */
 const handleStatus = async (req: Request, b: Record<string, unknown>) => {
   const orderId = String(b.orderId ?? '');
@@ -881,6 +1036,7 @@ const lookupView = (o: Record<string, any>) => ({
   delivery: o.delivery ?? 'ship', preorder: !!o.preorder, ship_from: o.ship_from ?? null,
   cancel_requested_at: o.cancel_requested_at, cancel_rejected_at: o.cancel_rejected_at, canceled_at: o.canceled_at,
   vbank_paid: o.status === 'paid' && !!o.pay_info?.virtualAccount,
+  escrow: !!o.escrow, escrow_info: o.escrow ? escView(o) : null,
 });
 const handleLookup = async (req: Request, b: Record<string, unknown>) => {
   const orderId = normOrderId(b.orderId);
@@ -1093,7 +1249,10 @@ const handleShip = async (req: Request, b: Record<string, unknown>) => {
     : !sentBefore ? await mailCustomer(cur, 'shipped')
     : firstNo ? await mailCustomer(cur, 'shipped', { force: true })
     : changed ? await mailCustomer(cur, 'shipped', { force: true, edit: true }) : 'none';
-  return json(req, 200, { ok: true, status: cur.status, courier: cur.courier, trackingNo: cur.tracking_no, mail });
+  /* 에스크로 주문: 송장번호(직접 배송은 바로)가 정해지면 이니시스에 배송 등록 — 이미 같은 송장으로 등록했으면 건너뜀 */
+  const dlv = escInfo(cur).dlv;
+  const escrow = cur.escrow && ready && (!dlv || changed || escInfo(cur).dlv_err) ? await escRegister(cur) : null;
+  return json(req, 200, { ok: true, status: cur.status, courier: cur.courier, trackingNo: cur.tracking_no, mail, ...(escrow ? { escrow } : {}) });
 };
 
 
@@ -1322,6 +1481,14 @@ Deno.serve(async (req) => {
       return hook === 'next' ? redirect(`${SITES.pc}/checkout/fail/?code=server`) : new Response('FAIL', { status: 500 });
     }
   }
+  const esc48 = /\/(escrow-(?:pc|m|noti))\/?$/.exec(url.pathname)?.[1];   // 에스크로 구매 결정이 돌아오는 곳 · 상태 변경 통보
+  if (esc48) {
+    if (req.method !== 'POST') return new Response('ok');
+    try { return esc48 === 'escrow-noti' ? await handleEscrowNoti(req) : await handleEscrowReturn(req, esc48.slice(7)); } catch (e) {
+      console.error(esc48, e);
+      return esc48 === 'escrow-noti' ? new Response('cd_rslt=9999&msg_rslt=server', { status: 500 }) : redirect(`${SITES[esc48.slice(7)]}/order/`);
+    }
+  }
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
   if (req.method !== 'POST') return json(req, 405, { error: 'method' });
   let b: Record<string, unknown>;
@@ -1334,6 +1501,8 @@ Deno.serve(async (req) => {
     if (b.action === 'cancel_accept') return await handleCancelAccept(req, b);
     if (b.action === 'admin_cancel') return await handleAdminCancel(req, b);
     if (b.action === 'ship') return await handleShip(req, b);
+    if (b.action === 'escrow_dlv') return await handleEscrowDlv(req, b);
+    if (b.action === 'escrow_confirm') return await handleEscrowConfirm(req, b);
     if (b.action === 'restock_sub') return await handleRestockSub(req, b);
     if (b.action === 'restock_state') return await handleRestockState(req, b);
     if (b.action === 'restock_unsub') return await handleRestockUnsub(req, b);

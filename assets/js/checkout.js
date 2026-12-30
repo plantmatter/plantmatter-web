@@ -153,11 +153,31 @@
       ${usePts ? `<div class="co-sum__use"><dt>${esc(t('coPtsUsed'))}</dt><dd>− ${esc(F ? F.fmt(Math.floor(usePts * Number(window.PM_FX[F.cur]) / (F.cur === 'JPY' ? 100 : 1)) * (F.cur === 'JPY' ? 100 : 1)) : won(usePts))}</dd></div>` : ''}
       <div class="co-sum__total"><dt>${esc(t('payTotal'))}</dt><dd>${esc(F ? F.fmt(localTotal) : won(amount))}</dd></div>${F ? `<div class="co-sum__krw"><dt>${esc(t('fxCharge'))}</dt><dd>${esc(won(amount))}</dd></div><p class="co-sum__fx">${esc(t('fxNote'))}</p>` : ''}
       ${member ? `<div class="co-sum__pts"><dt>${esc(t('coPoints'))}${S.isTest && S.isTest() ? `<small>${esc(t('coPointsTest'))}</small>` : ''}</dt><dd>${esc(won(Math.floor(Math.max(0, subtotal - usePts) * POINT_RATE)))}</dd></div>` : ''}`;
+    syncEsc();
     payBtn.textContent = closed() ? t('payClosedBtn') : amount === 0 && usePts ? t('payPointsBtn') : t('payBtn', { amount: won(amount) });
     syncClosed();
     syncPts();
     syncPre();
   };
+  /* ---------- 에스크로 고르기 (사장님 지시 2026-12-31 시안 B 체크형) ----------
+     계좌이체 · 무통장입금 + 택배 배송일 때만 결제 수단 아래에 · 처음엔 꺼짐 · 카드는 없음 (서버도 막음) */
+  let escBox = null;
+  const payMethod = () => (form.querySelector('input[name="payMethod"]:checked') || {}).value || 'CARD';
+  const escOn = () => Boolean(escBox && !escBox.hidden && escBox.querySelector('input').checked);
+  function syncEsc() {
+    const pays = paySec && paySec.querySelector('.co-pay');
+    if (!pays || !S.config.escrow) return;
+    if (!escBox) {
+      escBox = document.createElement('div');
+      escBox.className = 'co-esc';
+      escBox.innerHTML = '<label class="check"><input type="checkbox" name="escrow" aria-describedby="co-esc-note"><span class="check__box" aria-hidden="true"></span><span data-esc-opt></span></label><p id="co-esc-note" data-esc-note></p>';
+      pays.after(escBox);
+      paySec.addEventListener('change', (e) => { if (e.target.name === 'payMethod') syncEsc(); });
+    }
+    escBox.querySelector('[data-esc-opt]').textContent = t('escOpt');
+    escBox.querySelector('[data-esc-note]').textContent = t('escOptNote');
+    escBox.hidden = pickup || !['BANK', 'VBANK'].includes(payMethod());
+  }
   /* ---------- 프리오더: 발송 예정일 동의 (필수) · 일반 상품과 섞이면 막음 ---------- */
   let preBox = null;   // 동의 칸 (결제 동의 위)
   let mixEl = null;    // 섞였을 때 안내
@@ -428,7 +448,8 @@
     if (ptsBad()) { showPayErr(t('coPtsMin')); return; }
     const byPoints = amount === 0 && usePts > 0;   // 적립금으로 전액 → 결제창 없음
     if (!byPoints && !proReady()) { showPayErr(t('payLoadFail')); return; }
-    const method = (form.querySelector('input[name="payMethod"]:checked') || {}).value || 'CARD';
+    const method = payMethod();
+    const escrow = !byPoints && escOn();
     const same = sameBox.checked;
     const buyer = { name: F.buyerName.value.trim(), phone: F.buyerPhone.value, email: F.buyerEmail.value.trim() };
     const order = {
@@ -448,7 +469,7 @@
     try {
       const token = A && A.accessToken ? await A.accessToken() : null;
       made = await S.payCall({ action: 'create', items: order.items.map(({ id, qty }) => ({ id, qty })), buyer, ship: order.ship, lang: order.lang, method, points: usePts, site: PC ? 'pc' : 'm',
-        delivery: order.delivery, ...(pre ? { preorderAgree: true } : {}) }, token);
+        delivery: order.delivery, ...(pre ? { preorderAgree: true } : {}), ...(escrow ? { escrow: true } : {}) }, token);
     } catch (err) {
       console.error(err);
       payBtn.disabled = false;
@@ -471,6 +492,8 @@
       } else if (d.error === 'points' || d.error === 'login') {   // 그 사이 적립금을 다른 곳에 씀 → 잔액을 다시 읽음
         showPayErr(t('payPoints'));
         if (member) setupPts();
+      } else if (d.error === 'escrow') {
+        showPayErr(t('escErr'));
       } else if (d.error === 'points_min') {
         showPayErr(t('coPtsMin'));
       } else showPayErr(d.error === 'rate' ? t('payRate') : d.error === 'setup' ? t('noServer') : t('payError', { msg: '' }));

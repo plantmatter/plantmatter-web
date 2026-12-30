@@ -122,6 +122,10 @@
     ['cancelreq', '취소 요청', isReq, 'is-warn'],
     ['notrack', '송장 입력', (o) => noTrackNo(o), 'is-warn'],   // 배송 중으로 먼저 바꾸고 송장번호를 아직 안 넣은 주문 (사장님 지시 2026-12-17)
   ];
+  /* 에스크로 (supabase/web48): 이니시스 배송 등록 실패 · 아직 등록 안 된 송장 · 구매 거절 → 확인할 주문 */
+  const escUnreg = (o) => o.escrow && !o.test && ['shipped', 'delivered'].includes(o.status) && !noTrackNo(o) && (!(o.escrow_info || {}).dlv || !!(o.escrow_info || {}).dlv_err);
+  const escDenied = (o) => window.PM_SHOP.escrowStep(o) === 'deny';
+  TODO.push(['escrow', '에스크로 확인', (o) => o.status !== 'canceled' && (escUnreg(o) || escDenied(o)), 'is-warn', true]);
   const ALL_FILTERS = [...FILTERS, ...TODO];
   const visible = () => orders || [];   // 주문 목록에는 테스트 결제 주문도 늘 보임 ('테스트' 표시 · 사장님 지시 2026-12-17) — 위 '테스트 결제 포함'은 한눈에 · 제품 통계 · 매출 숫자에만
   function noTrackNo(o) { return o.status === 'shipped' && !o.tracking_no && o.courier !== 'direct' && o.delivery !== 'pickup'; }
@@ -148,8 +152,9 @@
     }).join('');
     const todo = body.querySelector('[data-ado-todo]');
     if (todo) {
-      const items = TODO.map(([k, label, f, cls]) => {
+      const items = TODO.map(([k, label, f, cls, onlyIfAny]) => {
         const n = list.filter(f).length;
+        if (onlyIfAny && !n && filter !== k) return '';
         return `<button type="button" class="${n ? cls : 'is-zero'}${k === filter ? ' is-on' : ''}" data-ado-filter-k="${k}" aria-pressed="${k === filter}">${esc(label)} <b>${num(n)}</b></button>`;
       }).join('');
       todo.innerHTML = `<span class="ado-todo__h">처리할 일</span>${items}`;
@@ -179,6 +184,21 @@
     const S = window.PM_SHOP;
     const url = S.trackUrl(o.courier, o.tracking_no);
     return `<div><dt>배송</dt><dd>${esc(S.courierName(o.courier, 'ko') || o.courier || '')}${o.tracking_no ? ` ${esc(o.tracking_no)}` : noTrackNo(o) ? ' <span class="adm-card__warn">송장번호 미입력</span>' : ''}${url ? ` · <a href="${esc(url)}" target="_blank" rel="noopener">배송 조회</a>` : ''}${o.shipped_at ? ` <span class="adm-card__sub">(${esc(when(o.shipped_at))} 발송)</span>` : ''}</dd></div>`;
+  };
+  /* 에스크로 한 줄: 배송 등록 → 고객 구매 확정(또는 자동 확정) → 정산 · 확정된 상태는 이니시스 통보(…/shop-payment/escrow-noti)로 들어옴 */
+  const escrowHtml = (o) => {
+    if (!o.escrow) return '';
+    const i = o.escrow_info || {};
+    const step = window.PM_SHOP.escrowStep(o);
+    const warn = (x) => `<span class="adm-card__warn">${x}</span>`;
+    const text = step === 'confirm' ? { confirm: '구매 확정', auto: '자동 구매 확정', forced: '강제 구매 확정' }[i.state]
+      : step === 'refund' ? (i.state === 'dncf' ? '구매 거절 확인' : '거래 취소')
+      : step === 'deny' ? `${warn(`구매 거절${i.deny_msg ? ` — ${esc(i.deny_msg)}` : ''}`)}\n고객에게 연락해 상품을 돌려받은 뒤, 이니시스 가맹점관리자에서 거절 확인(환불)을 해 주세요.`
+      : step === 'claimed' ? `고객이 구매 확정을 눌렀습니다 (${esc(when(i.claim_at))}) — 이니시스 통보를 기다리는 중`
+      : step === 'ready' ? '이니시스 배송 등록 완료 — 고객의 구매 확정을 기다리는 중'
+      : o.status === 'canceled' ? '취소된 주문' : '송장번호를 넣으면 이니시스에 배송 등록됩니다';
+    const fail = escUnreg(o) ? `\n${warn(`이니시스 배송 등록 ${i.dlv_err ? `실패 — ${esc(i.dlv_err.msg || i.dlv_err.code || '')}` : '전'}`)}` : '';
+    return `<div><dt>에스크로</dt><dd class="adm-card__msg">${text}${fail}</dd></div>`;
   };
   /* 배송 중으로 변경 버튼 글씨: 송장번호를 넣었거나 직접 배송이면 고객에게 알림 · 비우면 송장은 나중에 */
   const shipLabel = (courier, no) => (no || courier === 'direct' ? '배송 중으로 변경 · 고객에게 알림' : '배송 중으로 변경 (송장은 나중에)');
@@ -218,6 +238,8 @@
     if (o.status === 'waiting') return ['입금 대기', 'is-todo'];
     if (o.status === 'paid') return [pick ? '수령 대기' : '발송 대기', 'is-todo'];
     if (noTrackNo(o)) return ['송장 미입력', 'is-warn'];
+    if (escDenied(o)) return ['구매 거절', 'is-warn'];
+    if (escUnreg(o)) return ['배송 등록 전', 'is-warn'];   // 에스크로: 이니시스에 배송 등록이 안 되면 정산되지 않음
     if (o.status === 'shipped') return ['배송 중', 'is-go'];
     if (o.status === 'delivered') return [pick ? '수령 완료' : '배송 완료', 'is-done'];
     return [ORDER_STATUS[o.status] || o.status, 'is-done'];
@@ -247,7 +269,7 @@
       const isOpen = openIds.has(o.id) || data.length === 1;
       const [stLabel, stCls] = rowStatus(o);
       const t = kst(o.created_at);
-      const flags = [o.preorder ? '프리오더' : '', pick ? '방문 수령' : ''].filter(Boolean);
+      const flags = [o.preorder ? '프리오더' : '', pick ? '방문 수령' : '', o.escrow ? '에스크로' : ''].filter(Boolean);
       return `<li class="adm-card ado-row${isOpen ? ' is-open' : ''}" data-id="${esc(o.id)}"${pick ? ' data-pickup' : ''}>
         <button class="ado-row__sum" type="button" data-ado-toggle aria-expanded="${isOpen}" title="${esc(when(o.created_at))}">
           <span class="ado-row__date">${t.md}<small>${t.hm}</small></span>
@@ -279,12 +301,14 @@
           ${s.memo ? `<div><dt>${pick ? '요청 사항' : '배송 메모'}</dt><dd class="adm-card__msg">${esc(s.memo)}</dd></div>` : ''}
           ${o.confirmed_at && o.status !== 'canceled' ? `<div><dt>결제 확인</dt><dd>${esc(when(o.confirmed_at))}</dd></div>` : ''}
           ${trackingHtml(o)}
+          ${escrowHtml(o)}
           ${req ? `<div><dt>취소 요청</dt><dd class="adm-card__msg"><b>${esc(when(o.cancel_requested_at))}</b>\n${esc(o.cancel_reason || '')}${vaPaid ? '\n가상계좌 입금 주문 — 자동 환불이 되지 않습니다. 고객에게 환불 계좌를 받아 이니시스 가맹점관리자에서 먼저 환불한 뒤 수락해 주세요.' : ''}</dd></div>` : ''}
           ${open && !req && o.cancel_rejected_at ? `<div><dt>취소 요청</dt><dd class="adm-card__msg">거부함 (${esc(when(o.cancel_rejected_at))})\n${esc(o.cancel_reason || '')}</dd></div>` : ''}
           ${o.status === 'canceled' && o.canceled_at ? `<div><dt>취소</dt><dd class="adm-card__msg">${esc(when(o.canceled_at))}${o.cancel_reason ? `\n${esc(o.cancel_reason)}` : ''}</dd></div>` : ''}
           ${mailLogHtml(o.mail_log)}
         </dl>
         <div class="adm-card__btns">
+          ${escUnreg(o) ? '<button class="btn-line is-main" type="button" data-esc-dlv>이니시스 배송 등록</button>' : ''}
           ${req ? `<button class="btn-line" type="button" data-cancel-accept data-label="${vaPaid ? '취소 수락 (환불은 이니시스에서 직접)' : '취소 수락 (전액 환불)'}">${vaPaid ? '취소 수락 (환불은 이니시스에서 직접)' : '취소 수락 (전액 환불)'}</button><button class="btn-line" type="button" data-cancel-reject data-label="취소 거부 (그대로 발송)">취소 거부 (그대로 발송)</button>` : ''}
           ${o.status === 'paid' && !req && !o.confirmed_at ? '<button class="btn-line" type="button" data-confirm="1">결제 확인 (발주 확인)</button>' : ''}
           ${o.status === 'paid' && !req && !pick ? '<button class="btn-line is-main" type="button" data-ship-open>배송 중으로 변경</button>' : ''}
@@ -382,6 +406,17 @@
     loadOrders();
   });
 
+  /* 에스크로 배송 등록 결과 → 알림 글 */
+  const escSay = (x) => (!x || x.skip ? '' : x.ok ? '이니시스 배송 등록도 마쳤습니다.' : `이니시스 배송 등록은 실패했습니다 (${x.message || x.code || '연결 실패'}). 주문을 열어 [이니시스 배송 등록]을 다시 눌러 주세요.`);
+  body.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-esc-dlv]');
+    if (!btn) return;
+    btn.disabled = true;
+    let r = { ok: false, data: {} };
+    try { r = await window.PM_SHOP.payCall({ action: 'escrow_dlv', orderId: btn.closest('.adm-card').dataset.id }, await A.accessToken()); } catch (x) { console.error(x); }
+    PM.toast(r.ok ? (r.data.escrow && r.data.escrow.ok ? '이니시스에 배송 등록했습니다.' : escSay(r.data.escrow) || '송장번호를 먼저 넣어 주세요.') : '배송 등록을 하지 못했습니다. 잠시 뒤 다시 눌러 주세요.');
+    loadOrders();
+  });
   /* 발송 처리 · 송장 수정 저장 → 결제 서버 (action=ship · 관리자 확인 · 고객 메일) */
   body.addEventListener('change', (e) => {   // 사유를 고르면 '사유를 골라 주세요' 문구는 지움
     const f = e.target.closest('[data-admcx-form]');
@@ -449,7 +484,7 @@
     }
     try { localStorage.setItem(COURIER_KEY, courier); } catch (x) { /* 없음 */ }
     const mail = { sent: '고객에게 메일을 보냈습니다.', failed: '고객 메일은 보내지 못했습니다 (카드의 고객 메일 줄을 확인).', skipped: '고객 메일은 이미 보냈습니다.', none: '' }[r.data.mail] || '';
-    PM.toast(`${f.dataset.edit ? '송장을 저장했습니다.' : '배송 중으로 바꿨습니다.'} ${mail}${!trackingNo && courier !== 'direct' ? ' 송장번호는 [송장 입력]으로 넣어 주세요 — 그때 고객에게 발송 안내 메일이 갑니다.' : ''}`.trim());
+    PM.toast(`${f.dataset.edit ? '송장을 저장했습니다.' : '배송 중으로 바꿨습니다.'} ${mail}${!trackingNo && courier !== 'direct' ? ' 송장번호는 [송장 입력]으로 넣어 주세요 — 그때 고객에게 발송 안내 메일이 갑니다.' : ''} ${escSay(r.data.escrow)}`.trim());
     loadOrders();
   });
 

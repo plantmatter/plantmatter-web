@@ -2011,3 +2011,9 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 .adm-hyb__role b { display: block; font-size: 13px; font-weight: 500; color: var(--text); }
 .adm-hyb__role span { display: block; }
 .adm-hyb__x { align-self: center; padding-top: 14px; font-size: 20px; color: var(--mid); }
+
+/* 결제 화면 — 에스크로 고르기 (사장님 지시 2026-12-31 시안 B 체크형 · checkout.js syncEsc) */
+.co-esc { margin-top: 16px; padding-top: 16px; border-top: 1px solid #e6e6e6; }
+.co-esc[hidden] { display: none; }
+.co-esc .check { margin: 0; color: var(--text); }
+.co-esc p { margin: 6px 0 0 28px; font-size: 12px; line-height: 1.7; color: var(--muted); }

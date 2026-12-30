@@ -19,6 +19,7 @@
                              //   이니시스 상점 서비스 개시 · 실결제 확인 뒤 false (결제 테스트 상품 pm-test-… 만 든 주문에는 안 보임)
     payUrl: 'https://qssrtzvipwvxcfszxomo.supabase.co/functions/v1/shop-payment',   // 주문 · 결제 승인 서버
     shippingFee: 4500,       // 배송비(원). 0 이면 화면에 표시하지 않음 (사장님 지시 2026-12: 4,500원)
+    escrow: true,            // 에스크로(구매안전서비스) 고르기 — 계좌이체 · 무통장입금일 때만 결제 화면에 체크 칸 (사장님 지시 2026-12-31 시안 B · false 면 숨김)
     freeShippingOver: 50000, // 상품 합계가 이 금액(원) 이상이면 배송비 무료. 쓰지 않으면 null
     maxQty: 9,               // 한 번에 살 수 있는 최대 수량 (식물별로 products.js 의 stock 이 있으면 그 수만큼)
     /* 방문 수령 장소 (사장님 지시 2026-12-14 · 결제 화면 · 주문 메일 — 서버 shop-payment 의 PICKUP 과 같게)
@@ -498,11 +499,22 @@
     const data = await res.json().catch(() => ({}));
     return { ok: res.ok && data.ok === true, status: res.status, data };
   };
+  /* 에스크로 주문의 지금 단계 (o.escrow · o.escrow_info — supabase/web48)
+       hold 발송 · 배송 등록 전 · ready 구매 확정을 누를 수 있음 · claimed 손님이 방금 고름(이니시스 통보 전) · confirm 구매 확정(자동 · 강제 포함) · deny 구매 거절 · refund 거절 확인 · 거래 취소 */
+  const escrowStep = (o) => {
+    if (!o || !o.escrow) return '';
+    const i = o.escrow_info || {};
+    if (['confirm', 'auto', 'forced'].includes(i.state)) return 'confirm';
+    if (['dncf', 'cancel'].includes(i.state)) return 'refund';
+    if (i.state === 'deny') return 'deny';
+    if (i.claim) return i.claim === 'deny' ? 'deny' : 'claimed';
+    return i.dlv && ['shipped', 'delivered'].includes(o.status) ? 'ready' : 'hold';
+  };
   /* 주문/결제 → 결제 결과 페이지로 주문 내용을 넘기는 임시 보관 (이 탭에서만) */
   const ORDER_KEY = 'pm-order';
   const saveOrder = (o) => { try { sessionStorage.setItem(ORDER_KEY, JSON.stringify(o)); } catch (e) {} };
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
   window.PM_SHOP = { config, esc, nameHtml, won, fx, money, moneySum, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest, payClosed, payNotice,
-    isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, hybridHtml, hybridText, bareName, codeTag, taxonText, taxonHtml, normTaxon, withRegion, regionName, quoteFix, codeHtml, textOf, cardHtml, HEART, wish, loadAuth, rsBadge, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
+    isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, hybridHtml, hybridText, bareName, codeTag, taxonText, taxonHtml, normTaxon, withRegion, regionName, quoteFix, codeHtml, textOf, cardHtml, HEART, wish, loadAuth, rsBadge, payCall, escrowStep, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
 })();
