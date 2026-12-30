@@ -119,7 +119,7 @@ window.PM_TITLE_FOLLOW = function (headEl, barEl) {
     { id: 'tropical', name: 'Tropical Plant', img: '/assets/img/menu/tropical-plant.jpg?v=2' },
     { id: 'orchid',   name: 'Orchid',         img: '/assets/img/menu/orchid.jpg' },
     { id: 'fern',     name: 'Fern',           img: '' },
-    { id: 'caudex',   name: 'Caudex',         img: '' }
+    { id: 'caudex',   name: 'Caudex',         img: '/assets/img/menu/caudex.jpg' }
   ];
   window.PM_CATEGORIES = CATEGORIES;
   window.PM_GALLERY = 'stack';   // 상품 상세 사진 보기 방식 — PC: 상품 사진을 세로로 길게 이어 붙임 (product.js) · 'stack' 세로 / 'slide' 옆으로
