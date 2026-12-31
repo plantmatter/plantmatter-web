@@ -2076,3 +2076,6 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 .adt .adt__xls { width: auto; height: 46px; margin: 26px 0 0; padding: 0 26px; border-radius: 999px; font-size: 13px; }
 .adt .adt__xls:disabled { cursor: default; }
 .adt .adt__note { margin: 14px 0 0; font-size: 12px; line-height: 1.7; color: var(--muted); }
+
+/* ---------- 정식 오픈 전 회원가입 막기 = 시안 B '버튼 잠금형' (사장님 지시 2026-12-31 · shop.js config.joinOpen) ---------- */
+.btn-line.is-soon, .btn-line.is-soon:hover { border-color: #e2e2df; background: #f7f7f5; color: #a9a9a6; cursor: default; }

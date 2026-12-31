@@ -1190,6 +1190,9 @@
 
   /* ---------- /account/signup/ : 회원가입 → 코드 입력 ---------- */
   const signup = () => {
+    /* 정식 오픈 전에는 가입을 받지 않음 (shop.js config.joinOpen · 시안 B) → 회색 '회원가입 오픈 준비 중' 버튼이 있는 로그인 화면으로 */
+    if (window.PM_SHOP && PM_SHOP.joinClosed()) { location.replace(`/account/${nextUrl() ? `?next=${encodeURIComponent(nextUrl())}` : ''}`); return; }
+    show('form');
     const form = root.querySelector('[data-signup]');
     const check = FORM.bind(form);
     const agree = FORM.bindAgree(form.querySelector('[data-agree-box]'));
