@@ -16,6 +16,8 @@
     payOpen: false,          // 결제 받기 — 정식 오픈 전이라 막아 둠 (사장님 지시 2026-12-31 '정식 오픈 전에는 결제는 불가능하게'): 장바구니 · 결제 화면에 '지금은 결제할 수 없습니다' + 버튼 막음
                              //   오픈할 때 true — 결제 서버 shop-payment 의 PAY_OPEN 도 같이 true 로 바꿔 다시 배포 (결제 테스트 상품 pm-test-… 만 든 주문은 막지 않음)
     joinOpen: false,         // 회원가입 받기 — 정식 오픈 전이라 막아 둠 (사장님 지시 2026-12-31 · 시안 B '버튼 잠금형'): 로그인 · 비회원 주문 조회 화면의 [회원가입]이 회색 '회원가입 오픈 준비 중' · /account/signup/ 은 로그인 화면으로
+    escrow: true,            // 에스크로(구매안전서비스) 고르기 — 계좌이체 · 무통장입금일 때만 결제 화면에 체크 칸 (사장님 지시 2026-12-31 시안 B · false 면 숨김)
+    escrowOpen: false,       // 에스크로 고르기 열기 — 정식 오픈 전이라 보이기만 하고 막아 둠 (사장님 지시 2026-12-31 '우선 보이게 해두고 막아만 두자' · 시안 B '오픈 안내형'): 체크 칸을 흐리게 잠그고 '정식 오픈 후 선택하실 수 있습니다' · 결제를 열 때 함께 true (서버 shop-payment ESCROW_OPEN 도)
                              //   오픈할 때 true — DB 의 private.shop_signup_open() 도 같이 true (supabase/web49_signup_open.sql) · 기존 회원 로그인 · 앱 가입은 막지 않음
     payNotice: false,        // 꺼 둠 (사장님 지시 2026-12-28 '이거 지우자' · 첫 실결제 신한카드 1,000원 승인 · 취소 확인 뒤) — true 면 장바구니 · 결제 화면에 '결제 서비스 준비 중입니다 · 지금은 결제가 되지 않을 수 있습니다 … [1:1 문의하기]' (버튼은 그대로 눌림)
                              //   이니시스 상점 서비스 개시 · 실결제 확인 뒤 false (결제 테스트 상품 pm-test-… 만 든 주문에는 안 보임)
@@ -150,6 +152,8 @@
   const isTest = () => config.payTest === true;
   /* 결제를 막아 둔 때(config.payOpen false): 결제 테스트 상품(pm-test-…)만 든 주문만 결제창으로 */
   const payClosed = (products) => config.payOpen !== true && (products || []).some((p) => !(p && /^pm-test/.test(p.id)));
+  /* 에스크로 고르기 잠금 (config.escrowOpen) — 지금 올라간 결제 서버는 에스크로를 아직 모르므로 테스트 상품도 잠금 */
+  const escrowLocked = () => config.escrowOpen !== true;
   /* 정식 오픈 전 회원가입 막기 (config.joinOpen false · 시안 B): [회원가입] 버튼을 회색으로 잠그고 위 글씨도 바꿈 (로그인 화면 · 비회원 주문 조회) */
   const joinClosed = () => config.joinOpen !== true;
   if (joinClosed()) {
@@ -517,6 +521,6 @@
   const saveOrder = (o) => { try { sessionStorage.setItem(ORDER_KEY, JSON.stringify(o)); } catch (e) {} };
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
-  window.PM_SHOP = { config, esc, nameHtml, won, fx, money, moneySum, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest, payClosed, joinClosed, payNotice,
+  window.PM_SHOP = { config, esc, nameHtml, won, fx, money, moneySum, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest, payClosed, escrowLocked, joinClosed, payNotice,
     isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, hybridHtml, hybridText, bareName, codeTag, taxonText, taxonHtml, normTaxon, withRegion, regionName, quoteFix, codeHtml, textOf, cardHtml, HEART, wish, loadAuth, rsBadge, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
 })();

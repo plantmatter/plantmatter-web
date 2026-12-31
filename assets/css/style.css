@@ -2079,3 +2079,13 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 
 /* ---------- 정식 오픈 전 회원가입 막기 = 시안 B '버튼 잠금형' (사장님 지시 2026-12-31 · shop.js config.joinOpen) ---------- */
 .btn-line.is-soon, .btn-line.is-soon:hover { border-color: #e2e2df; background: #f7f7f5; color: #a9a9a6; cursor: default; }
+
+/* 결제 화면 — 에스크로 고르기 (사장님 지시 2026-12-31 시안 B 체크형 · checkout.js syncEsc) */
+.co-esc { margin-top: 16px; padding-top: 16px; border-top: 1px solid #e6e6e6; }
+.co-esc[hidden] { display: none; }
+.co-esc .check { margin: 0; color: var(--text); }
+.co-esc p { margin: 6px 0 0 28px; font-size: 12px; line-height: 1.7; color: var(--muted); }
+/* 정식 오픈 전 잠금 = 시안 B '오픈 안내형' (사장님 지시 2026-12-31 '우선 보이게 해두고 막아만 두자' · shop.js config.escrowOpen) */
+.co-esc.is-locked .check { color: #a5a5a2; cursor: default; }
+.co-esc.is-locked .check__box { border-color: #d3d3d0; background: #f4f4f2; }
+.co-esc.is-locked p { color: var(--text); }

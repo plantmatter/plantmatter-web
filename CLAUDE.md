@@ -369,7 +369,8 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - **하단 사업자 정보 아래 한 줄** = 이니시스 인증마크(에스크로 60x60 gray · `image.inicis.com/mkt/certmark/escrow/escrow_60x60_gray.png`) + '구매안전서비스 …를 이용하실 수 있습니다.' + [가입 사실 확인] (`mark.inicis.com/mark/escrow_popup_v3.php?mid=plantmat46`)
   layout.js `BIZ.escrowMid` (비우면 줄이 사라짐) · `ESCROW` · 누르면 PC 는 이니시스 코드처럼 작은 창(565×683), 모바일은 새 탭 · **모바일은 사업자 정보를 접어도 이 줄은 늘 보임** · 마크 그림이 안 열리면 그림만 숨김 · i18n `footEscrow*` · style.css `.foot__escrow`
 - **다시 켬 (2026-12-28)**: 2026-12-23 배포 뒤 확인 창(escrow_popup_v3)이 '서비스 중지 및 해지 · 인증상태 중지 또는 해지'로 나와 `BIZ.escrowMid` 를 비워 숨겼다가, 2026-12-28 확인 창이 **'인증 (2026-12-23 ~ 2027-12-22) · 에스크로 결제수단 신용카드, 계좌이체, 가상계좌'** 로 정상이 되어 'plantmat46' 다시 넣음 · 인증 기간이 끝나기 전(2027-12)에 이니시스에서 갱신되는지 볼 것
-- **아직 안 한 것**: 결제창에서 에스크로를 고르게 하는 것 (계좌이체 · 가상계좌) — 켜면 발송 후 이니시스에 배송 등록 · 손님 구매 확정 뒤 정산으로 흐름이 바뀜 → 사장님 결정 후
+- **결제 화면의 에스크로 고르기 = 보이기만 하고 잠가 둠 (지금) · 시안 B '오픈 안내형'** (사장님 지시 2026-12-31 '우선 보이게 해두고 막아만 두자' → 시안 A 준비 중 표시 · B · C 안내 칸 중 B): 계좌이체 · 무통장입금을 고르면 흐린 체크 칸 + '정식 오픈 후 선택하실 수 있습니다' (카드에는 없음) — shop.js `config.escrowOpen: false` · checkout.js `syncEsc` · i18n `escOpt` · `escSoonNote` · style.css `.co-esc.is-locked`
+  에스크로 결제 기능(결제 서버 · 배송 등록 · 구매 확정 · 관리자 · 약관)은 두 저장소 `claude/escrow` 가지에 있음 → **2027-01-08 09:00 에 올리기로 예약** · 그때도 고르기는 잠긴 채 · **정식 오픈 때 결제와 함께 엶**(shop.js `escrowOpen: true` + 서버 `ESCROW_OPEN = true`)
 
 ## 상품 공유 미리보기 (사장님 지시 2026-12-23 '앞으로 상품 썸네일 교체 시 맞춰서 교체')
 

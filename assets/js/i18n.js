@@ -168,6 +168,8 @@ window.PM_I18N = {
     payClosedBtn: '오픈 준비 중',
     joinSoonBtn: '회원가입 오픈 준비 중',   /* 정식 오픈 전 가입 막기 (shop.js config.joinOpen · 사장님 지시 2026-12-31 시안 B) */
     joinSoonNote: '정식 오픈 후 가입하실 수 있습니다',
+    escOpt: '에스크로(구매안전서비스)로 결제하기 (선택)',
+    escSoonNote: '정식 오픈 후 선택하실 수 있습니다.',
     errSignupClosed: '정식 오픈을 준비하고 있어 아직 회원가입을 받지 않습니다. 오픈하면 바로 가입하실 수 있습니다.',
     payNoticeTitle: '결제 서비스 준비 중입니다',   // 버튼은 열어 둔 채 안내만 (shop.js config.payNotice · 사장님 지시 2026-12-23)
     payNoticeText: '지금은 결제가 되지 않을 수 있습니다. 결제가 되지 않으면 알려 주세요.',
@@ -853,6 +855,8 @@ window.PM_I18N = {
     payClosedBtn: 'Opening soon',
     joinSoonBtn: 'Sign-up opening soon',
     joinSoonNote: 'You can sign up once we officially open',
+    escOpt: 'Pay through escrow (optional)',
+    escSoonNote: 'You can choose this once we officially open.',
     errSignupClosed: 'We are preparing for our official opening, so sign-up is not available yet. You will be able to sign up as soon as we open.',
     payNoticeTitle: 'Our payment service is being set up',
     payNoticeText: 'Payment may not go through right now. If it does not, please let us know.',
@@ -1538,6 +1542,8 @@ window.PM_I18N = {
     payClosedBtn: 'オープン準備中',
     joinSoonBtn: '会員登録 オープン準備中',
     joinSoonNote: '正式オープン後にご登録いただけます',
+    escOpt: 'エスクロー（購入安全サービス）で支払う（任意）',
+    escSoonNote: '正式オープン後にお選びいただけます。',
     errSignupClosed: '正式オープンの準備中のため、まだ会員登録を受け付けておりません。オープン後すぐにご登録いただけます。',
     payNoticeTitle: '決済サービスの準備中です',
     payNoticeText: 'ただいまお支払いができない場合があります。お支払いができない場合はお知らせください。',
