@@ -1158,12 +1158,8 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .adm-editor__panel { width: min(620px, 100%); padding: 0; }
 .adm-editor__panel .drawer__head { flex: none; padding-left: 40px; padding-right: 40px; }
 .adm-editor__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 40px calc(40px + env(safe-area-inset-bottom)); }
-.adm-editor__photo { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px 18px; align-items: start; margin-bottom: 22px; }
-.adm-editor__img { grid-row: span 2; display: grid; place-items: center; aspect-ratio: 3 / 4; overflow: hidden; background: #f4f4f2; font-size: 11px; color: var(--muted); }
-.adm-editor__img img { width: 100%; height: 100%; object-fit: cover; }
 .adm-editor__pick { position: relative; width: max-content; overflow: hidden; }
 .adm-editor__pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.adm-editor__photo .field__hint { grid-column: 2; margin: 0; }
 .adm-editor__two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; }
 /* 관리자 › 제품 편집: 묶음 제목 · 학명 미리보기 · 영어/일본어 접는 칸 */
 .adm-sec { margin: 22px 0 12px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.6; color: var(--mid); }
@@ -2015,3 +2011,36 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 .adm-hyb__role b { display: block; font-size: 13px; font-weight: 500; color: var(--text); }
 .adm-hyb__role span { display: block; }
 .adm-hyb__x { align-self: center; padding-top: 14px; font-size: 20px; color: var(--mid); }
+
+/* ---------- 관리자 상품 사진 = 시안 B '대표 크게' (사장님 지시 2026-12-31) — 최대 5장 · 끌어서 순서 바꾸기 (admin.js '상품 사진') ----------
+   첫 칸 너비 = 오른쪽 두 줄(사진 + 숫자)과 높이가 같아지는 값 */
+.ph { margin-bottom: 30px; }
+.ph__head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 14px; font-size: 14px; }
+.ph__head b { font-weight: 500; }
+.ph__head span { font-size: 13px; color: var(--muted); }
+.ph__grid { display: grid; grid-template-columns: calc(50% + 2px) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; max-width: 440px; }
+.ph__c { display: block; min-width: 0; padding: 0; border: 0; background: none; font: inherit; color: var(--muted); text-align: center; cursor: grab; touch-action: pan-y; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.ph__c:first-child { grid-row: span 2; align-self: start; }
+.ph__c > * { pointer-events: none; }
+.ph__c i { position: relative; display: grid; place-items: center; aspect-ratio: 3 / 4; overflow: hidden; background: #f4f4f2; font-style: normal; }
+.ph__c i::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 1px var(--line); }
+.ph__c img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ph__c i b { font-size: 24px; font-weight: 300; line-height: 1; }
+.ph__c i small { font-size: 11px; }
+.ph__c em { display: block; height: 18px; margin-top: 7px; font-size: 12px; font-style: normal; line-height: 18px; }
+.ph__c.is-sel i::after { box-shadow: inset 0 0 0 1.5px var(--text); }
+.ph__c.is-sel em { color: var(--text); }
+.ph__c.is-hole img { opacity: .28; }
+.ph__c.is-empty { cursor: pointer; }
+.ph__c.is-empty:disabled { cursor: default; }
+.ph__c:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.ph__file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.ph__bar { display: flex; align-items: center; gap: 18px; margin-top: 14px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 13px; }
+.ph__bar[hidden] { display: none; }
+.ph__bar span { margin-right: auto; }
+.ph__bar button { padding: 12px 0; border: 0; background: none; font: inherit; color: var(--text); white-space: nowrap; cursor: pointer; }
+.ph__bar button:disabled { color: #c4c4c4; cursor: default; }
+.ph__bar .is-del { color: #b3261e; }
+.ph .field__hint { margin: 12px 0 0; }
+.ph-ghost { position: fixed; top: 0; left: 0; z-index: 60; aspect-ratio: 3 / 4; overflow: hidden; background: #fff; box-shadow: 0 12px 28px rgba(0, 0, 0, .22); outline: 1.5px solid var(--text); pointer-events: none; }
+.ph-ghost img { display: block; width: 100%; height: 100%; object-fit: cover; }
