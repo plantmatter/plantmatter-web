@@ -6,6 +6,7 @@
 --     dlv_err  : 마지막 배송 등록 실패 { at, code, msg } (성공하면 null)
 --     claim    : 손님이 구매 확정 창에서 고른 것 ('confirm' · 'deny') — 손님 브라우저를 거쳐 온 값이라 참고만 · claim_at
 --     state    : 이니시스 상태 변경 통보(확정된 값) dlv · confirm · auto · forced · deny · dncf · cancel  · rank · state_at · deny_msg
+--     site_auto: 배송 완료 후 7일이 지나 우리 홈페이지가 자동 확정한 때 (사장님 지시 2026-12-31 '네이버처럼') — 이니시스 확정 · 정산과는 따로
 --     log      : 통보 기록 [{ st, at }] (이니시스가 같은 통보를 여러 번 보낼 수 있어 같은 것은 한 번만 · 최근 30개)
 
 alter table public.shop_orders
@@ -49,5 +50,44 @@ begin
 end $$;
 revoke all on function public.shop_order_escrow_merge(text, jsonb, text, integer, text, text) from public, anon, authenticated;
 grant execute on function public.shop_order_escrow_merge(text, jsonb, text, integer, text, text) to service_role;
+
+-- 배송 완료(방문 수령은 수령)로 바뀐 때 — 자동 구매 확정 7일을 여기부터 셈 · 배송 완료를 되돌리면 비움
+alter table public.shop_orders add column if not exists delivered_at timestamptz;
+comment on column public.shop_orders.delivered_at is '배송 완료(수령 완료)로 바뀐 때 (web48)';
+create or replace function private.shop_order_delivered_at() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if new.status = 'delivered' and old.status is distinct from 'delivered' then
+    new.delivered_at := now();
+  elsif new.status is distinct from 'delivered' and old.status = 'delivered' then
+    new.delivered_at := null;
+    new.escrow_info := new.escrow_info - 'site_auto';
+  end if;
+  return new;
+end $$;
+revoke all on function private.shop_order_delivered_at() from public, anon, authenticated;
+drop trigger if exists shop_order_delivered_at on public.shop_orders;
+create trigger shop_order_delivered_at before update of status on public.shop_orders
+  for each row execute function private.shop_order_delivered_at();
+
+-- 우리 홈페이지의 자동 구매 확정: 배송 완료 날짜(한국 시간) 뒤 7일이 다 지난 다음 날 0시 10분
+--   이니시스 배송 등록이 된 에스크로 주문만 · 구매 거절 · 이미 확정(이니시스 통보)된 주문은 그대로
+--   이니시스에는 가맹점이 대신 확정을 보내는 기능이 없음 → 정산은 이니시스의 확정(손님 확정 또는 이니시스 자동 확정)을 따름
+create or replace function private.shop_escrow_auto_confirm(p_now timestamptz default now()) returns integer
+language plpgsql security definer set search_path = public as $$
+declare n integer;
+begin
+  update public.shop_orders
+     set escrow_info = escrow_info || jsonb_build_object('site_auto', to_char(p_now at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')), updated_at = now()
+   where escrow and not coalesce(test, false) and status = 'delivered' and delivered_at is not null
+     and (delivered_at at time zone 'Asia/Seoul')::date + 7 < (p_now at time zone 'Asia/Seoul')::date
+     and escrow_info->>'dlv' is not null and escrow_info->>'site_auto' is null
+     and coalesce(escrow_info->>'claim', '') <> 'deny'
+     and coalesce(escrow_info->>'state', '') not in ('confirm', 'auto', 'forced', 'deny', 'dncf', 'cancel');
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke all on function private.shop_escrow_auto_confirm(timestamptz) from public, anon, authenticated;
+select cron.schedule('escrow-auto-confirm', '10 15 * * *', $$select private.shop_escrow_auto_confirm()$$);   -- 매일 0시 10분 (한국 시간)
 
 -- 확인: select id, status, method, escrow, escrow_info from public.shop_orders where escrow order by created_at desc limit 20;

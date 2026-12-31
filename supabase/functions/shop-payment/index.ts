@@ -890,11 +890,11 @@ const handleNoti = async (req: Request) => {
 /* ---------- 에스크로 (구매안전서비스 · supabase/web48_escrow.sql) ---------- */
 const escInfo = (o: Record<string, any>) => (o.escrow_info ?? {}) as Record<string, any>;
 /* 손님 화면에 보여 줄 만큼만 (이니시스 오류 내용은 빼고) */
-const escView = (o: Record<string, any>) => { const i = escInfo(o); return { dlv: i.dlv ? { at: i.dlv.at } : null, state: i.state ?? null, state_at: i.state_at ?? null, claim: i.claim ?? null, claim_at: i.claim_at ?? null }; };
+const escView = (o: Record<string, any>) => { const i = escInfo(o); return { dlv: i.dlv ? { at: i.dlv.at } : null, state: i.state ?? null, state_at: i.state_at ?? null, claim: i.claim ?? null, claim_at: i.claim_at ?? null, site_auto: i.site_auto ?? null }; };
 /* 구매 확정 창을 열 수 있는지: 이니시스에 배송 등록이 끝났고 아직 확정 · 거절하지 않음 */
 const escReady = (o: Record<string, any>) => {
   const i = escInfo(o);
-  return !!o.escrow && !o.test && !!o.payment_key && ['shipped', 'delivered'].includes(o.status) && !!i.dlv && !i.claim && (!i.state || i.state === 'dlv');
+  return !!o.escrow && !o.test && !!o.payment_key && ['shipped', 'delivered'].includes(o.status) && !!i.dlv && !i.claim && !i.site_auto && (!i.state || i.state === 'dlv');
 };
 const escMerge = async (id: string, patch: Record<string, unknown>, st?: { state: string; rank: number; at: string; msg?: string }) => {
   const r = await rpc('shop_order_escrow_merge', { p_id: id, p_patch: patch, ...(st ? { p_state: st.state, p_rank: st.rank, p_at: st.at, p_msg: st.msg ?? null } : {}) });

@@ -521,8 +521,15 @@
     if (['confirm', 'auto', 'forced'].includes(i.state)) return 'confirm';
     if (['dncf', 'cancel'].includes(i.state)) return 'refund';
     if (i.state === 'deny') return 'deny';
-    if (i.claim) return i.claim === 'deny' ? 'deny' : 'claimed';
+    if (i.claim === 'deny') return 'deny';
+    if (i.site_auto) return 'confirm';
+    if (i.claim) return 'claimed';
     return i.dlv && ['shipped', 'delivered'].includes(o.status) ? 'ready' : 'hold';
+  };
+  /* 자동 확정인지 (손님이 직접 누른 것이 아닌지) — 이니시스 통보 auto · 통보가 없으면 우리 홈페이지의 자동 확정(site_auto · 배송 완료 후 7일 · 사장님 지시 2026-12-31 '네이버처럼 우리 홈페이지에서') */
+  const escrowAuto = (o) => {
+    const i = (o && o.escrow_info) || {};
+    return i.state === 'auto' || (!['confirm', 'forced'].includes(i.state) && Boolean(i.site_auto) && i.claim !== 'confirm');
   };
   /* 구매 확정 = 시안 B '안내 칸형' (사장님 지시 2026-12-31) — 마이페이지 › 주문 및 배송(account.js) · 비회원 주문 조회(order-lookup.js)
        누를 수 있을 때(ready)만 회색 둥근 칸 + [구매 확정] · 끝난 뒤에는 작은 글씨 (구매 확정 완료 · 자동 구매 확정 · 구매 거절 접수 · 구매 거절 처리 완료) */
@@ -531,7 +538,7 @@
     : `<div class="esc-box"><p><b>${esc(tr('escGoHead'))}</b>${esc(tr('escGoText'))}</p><button class="esc-go" type="button" data-esc-go="${esc(o.id)}">${esc(tr('escGo'))}</button></div>`);
   const escrowDone = (o) => {
     const st = escrowStep(o);
-    const k = st === 'confirm' && o.escrow_info.state === 'auto' ? 'escAuto' : { claimed: 'escDone', confirm: 'escDone', deny: 'escDeny', refund: 'escDenyDone' }[st];
+    const k = st === 'confirm' && escrowAuto(o) ? 'escAuto' : { claimed: 'escDone', confirm: 'escDone', deny: 'escDeny', refund: 'escDenyDone' }[st];
     return k ? `<span class="esc-done${st === 'deny' ? ' is-deny' : ''}">${esc(tr(k))}</span>` : '';
   };
   /* [구매 확정] → 서버(action=escrow_confirm)가 준 값으로 이니시스 구매 결정 창을 엶 (구매 확인 · 구매 거절은 그 창에서 고름)
@@ -568,5 +575,5 @@
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
   window.PM_SHOP = { config, esc, nameHtml, won, fx, money, moneySum, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest, payClosed, joinClosed, payNotice,
-    isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, hybridHtml, hybridText, bareName, codeTag, taxonText, taxonHtml, normTaxon, withRegion, regionName, quoteFix, codeHtml, textOf, cardHtml, HEART, wish, loadAuth, rsBadge, payCall, escrowStep, escrowBox, escrowDone, escrowOpen, escrowBack, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
+    isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, hybridHtml, hybridText, bareName, codeTag, taxonText, taxonHtml, normTaxon, withRegion, regionName, quoteFix, codeHtml, textOf, cardHtml, HEART, wish, loadAuth, rsBadge, payCall, escrowStep, escrowAuto, escrowBox, escrowDone, escrowOpen, escrowBack, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
 })();
