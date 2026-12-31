@@ -461,6 +461,8 @@
       if (d.error === 'soldout') {
         const p = S.find(d.id);
         showPayErr(t('paySoldout', { name: p ? S.nameOf(p, PM.getLang()) : '' }));
+      } else if (d.error === 'closed') {   // 정식 오픈 전 (shop-payment PAY_OPEN)
+        showPayErr(t('payClosedText'));
       } else if (d.error === 'preorder_mix') {
         showPayErr(t('preMixNote'));
       } else if (d.error === 'invalid' && (d.fields || []).includes('preorderAgree')) {

@@ -13,8 +13,8 @@
 (() => {
   const config = {
     payTest: false,          // 이니시스 테스트 상점(INIpayTest)으로 결제 중이면 true — 2026-12-21 실제 상점(plantmat46) 키를 넣고 false (실제 판매)
-    payOpen: true,           // 결제 받기 — false 면 장바구니 · 결제 화면에 '지금은 결제할 수 없습니다' + 결제 버튼 막음 (결제 테스트 상품 pm-test-… 만 든 주문은 그대로)
-                             //   2026-12-23 잠깐 false 로 막았다가 같은 날 다시 true — 카드사 심사 중에는 결제창이 열려야 해서 (사장님 지시 '결제 다시 열기')
+    payOpen: false,          // 결제 받기 — 정식 오픈 전이라 막아 둠 (사장님 지시 2026-12-31 '정식 오픈 전에는 결제는 불가능하게'): 장바구니 · 결제 화면에 '지금은 결제할 수 없습니다' + 버튼 막음
+                             //   오픈할 때 true — 결제 서버 shop-payment 의 PAY_OPEN 도 같이 true 로 바꿔 다시 배포 (결제 테스트 상품 pm-test-… 만 든 주문은 막지 않음)
     payNotice: false,        // 꺼 둠 (사장님 지시 2026-12-28 '이거 지우자' · 첫 실결제 신한카드 1,000원 승인 · 취소 확인 뒤) — true 면 장바구니 · 결제 화면에 '결제 서비스 준비 중입니다 · 지금은 결제가 되지 않을 수 있습니다 … [1:1 문의하기]' (버튼은 그대로 눌림)
                              //   이니시스 상점 서비스 개시 · 실결제 확인 뒤 false (결제 테스트 상품 pm-test-… 만 든 주문에는 안 보임)
     payUrl: 'https://qssrtzvipwvxcfszxomo.supabase.co/functions/v1/shop-payment',   // 주문 · 결제 승인 서버

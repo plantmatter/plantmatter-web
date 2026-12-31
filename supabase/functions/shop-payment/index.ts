@@ -46,6 +46,11 @@
 const ORIGINS = ['https://plantmatter.kr', 'https://www.plantmatter.kr', 'https://m.plantmatter.kr'];
 const FROM = 'PLANT MATTER <noreply@plantmatter.kr>';
 const SHIPPING = { fee: 4500, freeOver: 50000 as number | null };   // shop.js 의 shippingFee · freeShippingOver 와 같게
+/* 정식 오픈 전 결제 막기 (사장님 지시 2026-12-31 '정식 오픈 전에는 결제는 불가능하게') — 사이트 assets/js/shop.js 의 config.payOpen 과 같게
+   false 면 새 주문을 만들지 않고(create → 503 closed), 이미 띄워 둔 결제창의 승인도 하지 않음(hook=next → 돈이 빠지지 않음) · 결제 테스트 상품(pm-test-…)만 든 주문은 그대로
+   가상계좌 입금통보 · 주문 조회 · 취소 · 발송 · 재입고 알림은 막지 않음. 오픈할 때 true 로 바꾸고 다시 배포 */
+const PAY_OPEN = false;
+const payClosed = (ids: string[]) => !PAY_OPEN && ids.some((id) => !/^pm-test/.test(id));
 const MAX_LINES = 20;
 const MAX_QTY = 99;
 const CREATE_PER_HOUR = 30;   // 같은 곳(IP)에서 1시간에 만들 수 있는 주문 수
@@ -193,6 +198,7 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
     if (!ID_RE.test(id) || !Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) return json(req, 400, { error: 'invalid', fields: ['items'] });
     want.set(id, (want.get(id) ?? 0) + qty);
   }
+  if (payClosed([...want.keys()])) return json(req, 503, { error: 'closed' });   // 정식 오픈 전
   // 주문자 · 받는 분
   const buyerIn = (b.buyer ?? {}) as Record<string, unknown>;
   const shipIn = (b.ship ?? {}) as Record<string, unknown>;
@@ -780,6 +786,11 @@ const handleNext = async (req: Request) => {
   if (p.get('P_MID') !== MID || !IDC.has(idc) || !authTid || Number(p.get('P_AMT')) !== o.amount) {
     await rpc('shop_order_release', { p_id: oid, p_status: 'failed', p_reason: `inicis mismatch ${p.get('P_MID')} ${idc} ${p.get('P_AMT')}` });
     return fail('amount');
+  }
+
+  if (payClosed((Array.isArray(o.items) ? o.items : []).map((i: { id?: unknown }) => String(i?.id ?? '')))) {   // 정식 오픈 전 — 막기 전에 띄워 둔 결제창
+    await rpc('shop_order_release', { p_id: oid, p_status: 'failed', p_reason: 'closed (before opening)' });
+    return fail('closed');
   }
 
   // 재고 잡기 (모자라면 승인하지 않음 → 결제되지 않음)
