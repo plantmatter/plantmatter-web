@@ -105,7 +105,7 @@
   if (kind === 'fail') {
     const code = q.get('code') || '';
     const msg = code === 'USER_CANCEL' ? t('canceled')
-      : code === 'soldout' ? t('soldoutNoCharge') : code === 'amount' ? t('amountMismatch') : code === 'state' ? t('orderState') : code === 'points' ? t('failPoints')
+      : code === 'soldout' ? t('soldoutNoCharge') : code === 'amount' ? t('amountMismatch') : code === 'state' ? t('orderState') : code === 'points' ? t('failPoints') : code === 'closed' ? t('payClosedText')
       : (q.get('message') || t('payError', { msg: code }));
     setState('fail', msg);
     return;

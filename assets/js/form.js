@@ -28,6 +28,7 @@
   ];
   const RULES = {
     phone: (v) => /^0\d{8,10}$/.test(v) || 'errPhone',
+    mobile: (v) => /^01[016789]\d{7,8}$/.test(v) || 'errPhone',   // 회원가입 · 회원 정보 — 휴대폰 번호만 (가입 적립금은 번호 하나에 한 번 · supabase/web50 private.is_mobile 과 같게)
     email: (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) || 'errEmail',
     zip: (v) => /^\d{5}$/.test(v) || 'errZip',
     password: (v) => PW_CHECKS.every(([, ok]) => ok(v)) || 'errPwRule',   // 8자 이상 + 영어 대문자 + 소문자 + 숫자 + 특수문자 (Supabase 'Lowercase, uppercase letters, digits and symbols' 와 같음)

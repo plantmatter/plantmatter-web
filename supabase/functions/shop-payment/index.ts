@@ -25,7 +25,7 @@
 //                    송장번호는 비워 두고 나중에 넣어도 됨 (사장님 지시 2026-12-17) — 그때 처음으로 발송 안내 메일
 //                    자동 배송 추적(택배사 API)은 하지 않음 — 고객 화면에는 택배사 · 송장번호 · 택배사 배송 조회 링크만 (사장님 지시 2026-12-17)
 //                    이미 발송한 주문이면 송장만 고침 (notify 면 고객에게 다시 알림)
-//   에스크로 (사장님 지시 2026-12-31 '시안 B' · supabase/web48_escrow.sql · manual.inicis.com/pay/escrow_pro.html) — 계좌이체 · 가상계좌만 · 카드 · 방문 수령은 안 됨
+//   에스크로 (사장님 지시 2026-12-31 '시안 B' · supabase/web48_escrow.sql · manual.inicis.com/pay/escrow_pro.html) — 계좌이체 · 가상계좌만 · 카드는 안 됨 · 방문 수령도 됨 (2026-12-31)
 //     create 에 escrow: true → 결제창 P_RESERVED 에 useescrow=Y · 주문 escrow = true
 //     ship 에서 송장번호를 넣으면(직접 배송은 바로) 이니시스에 배송 등록 · 고치면 변경 등록 — 실패해도 배송 중 변경은 그대로 두고 관리자에게 알림 · action=escrow_dlv 로 다시 등록
 //     action=escrow_confirm : 손님 [구매 확정] → 이니시스 구매 결정 창 값 · 끝나면 …/shop-payment/escrow-pc · escrow-m 로 돌아옴 (손님 브라우저를 거친 값이라 '손님이 고름'으로만 기록)
@@ -51,6 +51,11 @@
 const ORIGINS = ['https://plantmatter.kr', 'https://www.plantmatter.kr', 'https://m.plantmatter.kr'];
 const FROM = 'PLANT MATTER <noreply@plantmatter.kr>';
 const SHIPPING = { fee: 4500, freeOver: 50000 as number | null };   // shop.js 의 shippingFee · freeShippingOver 와 같게
+/* 정식 오픈 전 결제 막기 (사장님 지시 2026-12-31 '정식 오픈 전에는 결제는 불가능하게') — 사이트 assets/js/shop.js 의 config.payOpen 과 같게
+   false 면 새 주문을 만들지 않고(create → 503 closed), 이미 띄워 둔 결제창의 승인도 하지 않음(hook=next → 돈이 빠지지 않음) · 결제 테스트 상품(pm-test-…)만 든 주문은 그대로
+   가상계좌 입금통보 · 주문 조회 · 취소 · 발송 · 재입고 알림은 막지 않음. 오픈할 때 true 로 바꾸고 다시 배포 */
+const PAY_OPEN = false;
+const payClosed = (ids: string[]) => !PAY_OPEN && ids.some((id) => !/^pm-test/.test(id));
 const MAX_LINES = 20;
 const MAX_QTY = 99;
 const CREATE_PER_HOUR = 30;   // 같은 곳(IP)에서 1시간에 만들 수 있는 주문 수
@@ -108,6 +113,9 @@ const APIKEY = (Deno.env.get('INICIS_API_KEY') ?? '').trim();
    상품 tax_free 가 비어 있으면 식물(category)이면 면세. 배송비 · 적립금은 상품 금액 비율대로 나눔 (SHIP_TAX 로 바꿀 수 있음 · 세무사 확인)
    이니시스에 면세 금액(P_TAXFREE) · 부가세(P_TAX)를 넘기는 것은 '부가세 업체정함' 계약 뒤에만 → Supabase 비밀값 INICIS_TAX_SPLIT=1 */
 const TAX_SPLIT = (Deno.env.get('INICIS_TAX_SPLIT') ?? '').trim() === '1';
+/* 구매 영수증 메일의 '(부가세 포함 ₩ …)' — 간이과세자라 1/11 금액이 실제 부가세가 아니어서 숨겨 둠 (사장님 지시 2026-12-31)
+   다시 보이게 하려면 Supabase 비밀값 RECEIPT_VAT=1 (일반과세자로 바뀌었을 때 등 · 파일은 고치지 않아도 됨) */
+const RECEIPT_VAT = (Deno.env.get('RECEIPT_VAT') ?? '').trim() === '1';
 const SHIP_TAX: 'follow' | 'taxable' = 'follow';   // follow = 배송비도 상품 비율대로 면세 · 과세 · taxable = 배송비는 모두 과세
 const taxFreeOf = (p: Record<string, unknown> | null | undefined) => (p?.tax_free == null ? Boolean(p?.category) : p.tax_free === true);
 const taxSplit = (items: { price: number; qty: number; tax_free?: boolean }[], amount: number, shipping = 0) => {
@@ -202,6 +210,7 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
     if (!ID_RE.test(id) || !Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) return json(req, 400, { error: 'invalid', fields: ['items'] });
     want.set(id, (want.get(id) ?? 0) + qty);
   }
+  if (payClosed([...want.keys()])) return json(req, 503, { error: 'closed' });   // 정식 오픈 전
   // 주문자 · 받는 분
   const buyerIn = (b.buyer ?? {}) as Record<string, unknown>;
   const shipIn = (b.ship ?? {}) as Record<string, unknown>;
@@ -230,7 +239,7 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
   const site = b.site === 'm' ? 'm' : 'pc';
   /* 에스크로: 계좌이체 · 가상계좌 + 택배 배송만 — 고른 손님을 말없이 일반 결제로 바꾸지 않고 거절 */
   const escrow = b.escrow === true;
-  if (escrow && (payType === 'CARD' || pickup)) return json(req, 400, { error: 'escrow' });
+  if (escrow && payType === 'CARD') return json(req, 400, { error: 'escrow' });
   if (!HASHKEY) return json(req, 503, { error: 'setup' });
 
   const ipHash = await ipHashOf(req);
@@ -385,7 +394,7 @@ const notify = async (o: Record<string, any>, headline: string, tag?: string) =>
     ['주문번호', o.id],
     ['상태', STATUS_KO[o.status] ?? o.status],
     ['결제 수단', o.method ?? ''],
-    ...(o.escrow ? [['에스크로', '에스크로 결제 — 송장번호를 넣으면 이니시스에 배송 등록되고, 고객이 구매 확정한 뒤 정산됩니다.'] as [string, string]] : []),
+    ...(o.escrow ? [['에스크로', `에스크로 결제 — ${o.delivery === 'pickup' ? '매장에서 드린 뒤 [수령 완료로 표시]를 누르면' : '송장번호를 넣으면'} 이니시스에 배송 등록되고, 고객이 구매 확정한 뒤 정산됩니다.`] as [string, string]] : []),
     ['결제 금액', won(o.amount) + (o.shipping ? ` (배송비 ${won(o.shipping)} 포함)` : '')],
     ...(o.points_used ? [['적립금 사용', `${won(o.points_used)} (상품 + 배송비 ${won((o.subtotal ?? 0) + (o.shipping ?? 0))} 중)`] as [string, string]] : []),
     ['상품', (o.items ?? []).map((i: any) => `${i.name} × ${i.qty}  ${won(i.price * i.qty)}`).join('\n')],
@@ -564,7 +573,7 @@ const mailMark = async (id: string, key: string, val: string, onlyNew: boolean) 
 };
 
 /* 구매 영수증 칸 (결제 완료 · 입금 확인 메일) — 판매자 · 주문번호 · 결제 일시 · 결제 수단(카드 · 할부 · 승인 번호) · 품목(단가 × 수량) · 합계
-   + 면세 금액 · 과세 금액(부가세 포함) · 부가세 (주문의 amount_tax_free · amount_taxable · vat — web38 · 예전 주문은 없음) */
+   + 면세 금액 · 과세 금액 (부가세 금액은 RECEIPT_VAT=1 일 때만 · 주문의 amount_tax_free · amount_taxable · vat — web38 · 예전 주문은 없음) */
 const receiptBlock = async (o: Record<string, any>, lang: Lang) => {
   const L = M[lang];
   const labels = await itemLabels(o, lang);
@@ -608,7 +617,7 @@ const receiptBlock = async (o: Record<string, any>, lang: Lang) => {
   const card = pi.type === 'CARD' && o.receipt_url;
   const taxRows: [string, string][] = o.amount_tax_free == null || Number(o.amount) <= 0 ? [] : [
     ...(Number(o.amount_tax_free) > 0 ? [[L.taxFreeAmt, won(o.amount_tax_free)] as [string, string]] : []),
-    ...(Number(o.amount_taxable) > 0 ? [[L.taxableAmt, `${won(o.amount_taxable)} (${L.vatIncl} ${won(o.vat ?? 0)})`] as [string, string]] : []),
+    ...(Number(o.amount_taxable) > 0 ? [[L.taxableAmt, `${won(o.amount_taxable)}${RECEIPT_VAT ? ` (${L.vatIncl} ${won(o.vat ?? 0)})` : ''}`] as [string, string]] : []),
   ];
   const cell = 'padding:5px 0;font-size:13px;vertical-align:top';
   const line = 'border-top:1px solid #e8e8e8';
@@ -652,7 +661,7 @@ const mailCustomer = async (o: Record<string, any>, kind: MailKind,
     lead = opts.expired ? L.canceled_l_expired : was.status === 'waiting' ? L.canceled_l_unpaid : vaPaid(was) ? L.canceled_l_manual : L.canceled_l;
   } else lead = (o.delivery === 'pickup' && L[`${kind}_l_pickup`]) || L[`${kind}_l`];
   lead = fill(lead);
-  if (o.escrow && kind === 'shipped') lead += ` ${L.escrowNote}`;   // 에스크로: 받은 뒤 구매 확정 안내 (web48)
+  if (o.escrow && (kind === 'shipped' || (o.delivery === 'pickup' && ['paid', 'deposit'].includes(kind)))) lead += ` ${L.escrowNote}`;   // 에스크로: 받은 뒤 구매 확정 안내 (web48)
   if (o.preorder && o.ship_from && ['paid', 'waiting', 'deposit'].includes(kind)) lead += ` ${L.pre_note.replace('{date}', dateText(o.ship_from, lang))}`;
 
   const names = await itemNames(o, lang);
@@ -801,6 +810,11 @@ const handleNext = async (req: Request) => {
     return fail('amount');
   }
 
+  if (payClosed((Array.isArray(o.items) ? o.items : []).map((i: { id?: unknown }) => String(i?.id ?? '')))) {   // 정식 오픈 전 — 막기 전에 띄워 둔 결제창
+    await rpc('shop_order_release', { p_id: oid, p_status: 'failed', p_reason: 'closed (before opening)' });
+    return fail('closed');
+  }
+
   // 재고 잡기 (모자라면 승인하지 않음 → 결제되지 않음)
   const rr = await rpc('shop_order_reserve', { p_id: oid });
   if (!rr.ok) {
@@ -891,8 +905,9 @@ const escMerge = async (id: string, patch: Record<string, unknown>, st?: { state
 /* 배송 등록 (INIAPI · type=Dlv) — 처음은 report I · 송장을 고치면 U. 결과는 escrow_info.dlv · dlv_err 에 */
 const escRegister = async (o: Record<string, any>) => {
   const had = escInfo(o).dlv;
-  const courier = String(o.courier ?? '');
-  const no = String(o.tracking_no ?? '') || (courier === 'direct' ? o.id : '');   // 직접 배송은 송장이 없어 주문번호로 (이니시스: 목록에 없는 택배사는 9999 + 임의의 번호)
+  const pickup = o.delivery === 'pickup';   // 방문 수령: 관리자가 '수령 완료로 표시'한 뒤 등록 · 택배사 자리는 '방문 수령' · 받는 곳은 매장 주소 (사장님 지시 2026-12-31 '방문 수령도 제공')
+  const courier = pickup ? 'pickup' : String(o.courier ?? '');
+  const no = pickup ? o.id : String(o.tracking_no ?? '') || (courier === 'direct' ? o.id : '');   // 직접 배송은 송장이 없어 주문번호로 (이니시스: 목록에 없는 택배사는 9999 + 임의의 번호)
   if (!no) return { ok: false, skip: true, code: 'NO_INVOICE', message: '송장번호를 넣으면 이니시스에 배송 등록됩니다.' };
   let code = '', message = '';
   if (o.test) { code = 'TEST'; message = '테스트 주문은 이니시스에 배송 등록하지 않습니다.'; }
@@ -908,11 +923,11 @@ const escRegister = async (o: Record<string, any>) => {
         method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' },
         body: new URLSearchParams({
           type: 'Dlv', mid: MID, clientIp, timestamp, tid: o.payment_key, oid: o.id, price, report: had ? 'U' : 'I',
-          invoice: no, registName: 'PLANT MATTER', exCode: ESC_COURIERS[courier] ?? '9999', exName: COURIERS[courier]?.ko ?? '기타 택배',
+          invoice: no, registName: 'PLANT MATTER', exCode: ESC_COURIERS[courier] ?? '9999', exName: pickup ? '방문 수령' : COURIERS[courier]?.ko ?? '기타 택배',
           charge: Number(o.shipping) > 0 ? 'BH' : 'SH',   // 배송비를 낸 쪽: 구매자 BH · 판매자(무료 배송) SH
           invoiceDay: kstParts(new Date(o.shipped_at ?? Date.now())).slice(0, 19).replace('T', ' '),
           sendName: 'PLANT MATTER', sendTel: digits(BIZ.phone), sendPost: BIZ_ZIP, sendAddr1: BIZ.addr,
-          recvName: String(s.name ?? ''), recvTel: digits(s.phone), recvPost: digits(s.zip), recvAddr: `${s.addr ?? ''} ${s.addr2 ?? ''}`.trim(),
+          recvName: String(s.name ?? ''), recvTel: digits(s.phone), recvPost: pickup ? BIZ_ZIP : digits(s.zip), recvAddr: pickup ? BIZ.addr : `${s.addr ?? ''} ${s.addr2 ?? ''}`.trim(),
           goods: cutBytes(String(o.order_name ?? ''), 80), goodsCnt: String((o.items ?? []).reduce((n: number, i: any) => n + (Number(i.qty) || 0), 0) || 1), hashData,
         }),
       });
@@ -934,7 +949,7 @@ const handleEscrowDlv = async (req: Request, b: Record<string, unknown>) => {
   if (!uid || !(await isAdmin(uid))) return json(req, 403, { error: 'forbidden' });
   const o = await getOrder(orderId);
   if (!o) return json(req, 404, { error: 'not_found' });
-  if (!o.escrow || !['shipped', 'delivered'].includes(o.status)) return json(req, 409, { error: 'state' });
+  if (!o.escrow || !(o.delivery === 'pickup' ? ['delivered'] : ['shipped', 'delivered']).includes(o.status)) return json(req, 409, { error: 'state' });
   return json(req, 200, { ok: true, escrow: await escRegister(o) });
 };
 

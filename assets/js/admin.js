@@ -370,11 +370,10 @@
   const form = $('[data-adm-form]');
   const F = form.elements;
   const editTitle = $('[data-adm-editor-title]');
-  const imgPreview = $('[data-adm-img]');
+  const photoBox = $('[data-ph-box]');      // 사진 칸 (아래 '상품 사진')
   const formErr = $('[data-adm-form-err]');
   const delBtn = $('[data-adm-delete]');
   let editing = null;      // 고치는 제품 (새 제품이면 null)
-  let pendingImage = null; // 새로 고른 사진 (750×1000 JPEG Blob)
 
   /* 구분 칸 (layout.js 목록): 식물 → PLANT 분류만 · 제품 → PRODUCT · (MATTER) · COLLAB 만 — 식물과 제품은 따로 등록 */
   const whereLabel = $('[data-adm-where-label]');
@@ -405,10 +404,8 @@
   editor.querySelectorAll('[data-adm-close]').forEach((el) => el.addEventListener('click', () => setEditor(false)));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && editor.classList.contains('is-open')) setEditor(false); });
 
-  const showPreview = (src) => { imgPreview.innerHTML = src ? `<img src="${esc(src)}" alt="">` : '<span>사진 없음</span>'; };
   const openEditor = (p, k) => {
     editing = p || null;
-    pendingImage = null;
     form.reset();
     setKind(p ? (isPlant(p) ? 'plant' : 'product') : k);   // 고칠 때는 그 제품이 식물인지로
     formErr.hidden = true;
@@ -464,12 +461,13 @@
         F[b].value = v.length > 1 && v[1] !== v[0] ? v[1] : '';
       });
     }
-    showPreview(p && p.image);
+    openPhotos(p);
     F.id.dataset.touched = p ? '1' : '';
     applyKind();
     applyTxKind();
     showTaxon();
     setEditor(true);
+    form.scrollTop = 0;   // 늘 맨 위(사진 칸)부터 — 예전엔 지난번에 내려간 자리에서 열렸음
   };
   /* '+ 새 식물' · '+ 새 제품' · '+ 새 협업 제품' · '+ 새 MATTER 제품' — 구분은 지금 탭의 첫 하위 카테고리로 미리 골라 둠 */
   const TAB_FIELD = { product: 'line', collab: 'collab' };
@@ -755,18 +753,204 @@
     im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image')); };
     im.src = url;
   });
-  F.photo.addEventListener('change', async () => {
-    const file = F.photo.files && F.photo.files[0];
-    if (!file) return;
+  /* ---------- 상품 사진 — 대표 크게 · 최대 5장 · 끌어서 순서 바꾸기 (사장님 지시 2026-12-31 · 시안 B) ----------
+     첫 장 = 대표 = 목록 썸네일(image) + 상세 첫 장 · 나머지는 상세에서 차례로 (images)
+     순서: 끌기(마우스는 바로 · 손가락은 잠깐 누른 뒤 — 그냥 밀면 화면 스크롤) 또는 사진을 누르고 아래 줄의 [앞으로] [뒤로] [대표로]
+     사진을 건드리지 않고 저장하면 image · images 는 보내지 않음 (다른 곳에서 바꾼 사진을 되돌리지 않게)
+     주소 끝 표시(product.js MARKS_RE): 첫 장 #tall · 둘째 장부터 #tall#grad (모두 3:4) · 자르는 위치 #x #y 는 그대로 따라감
+     뺀 사진의 파일은 지우지 않음 — 검색용 상품 페이지(product/<id>/)가 다시 만들어질 때까지 그 사진을 가리킴 */
+  const PH_MAX = 5;
+  const PH_W = 2000;   // 상세 사진 가로 최대 (web_photo.py 와 같게 · 작은 사진은 늘리지 않음)
+  const PH_MARKS = /(#(?:white|grad|tall|[xy]\d{1,3}))+$/;
+  const phBare = (raw) => String(raw).replace(PH_MARKS, '');
+  const phSlots = [...photoBox.querySelectorAll('[data-ph]')];
+  const phBar = photoBox.querySelector('[data-ph-bar]');
+  const phBtn = (k) => phBar.querySelector(`[data-ph-do="${k}"]`);
+  let photos = [];      // [{ raw } 지금 사진 | { blob, url } 새로 고른 사진]
+  let phBefore = [];    // 열었을 때의 사진 주소 (바뀌었는지 볼 것)
+  let phSel = 0;
+  let phBusy = 0;       // 사진을 줄이는 중인 장수
+  let phRun = 0;        // 편집 창을 다시 열면 +1 (예전 창에서 고르던 사진이 새 창에 들어가지 않게)
+  let phDrag = null;
+
+  const phName = (i) => (i ? `${i + 1}번 사진` : '대표 사진');
+  const renderPhotos = () => {
+    const n = photos.length;
+    phSel = Math.max(0, Math.min(phSel, n - 1));
+    photoBox.querySelector('[data-ph-n]').textContent = `${n} / ${PH_MAX}`;
+    phSlots.forEach((el, i) => {
+      const ph = photos[i];
+      const add = !ph && i === n;
+      el.disabled = !ph && (!add || phBusy > 0);
+      el.className = `ph__c${ph ? '' : ' is-empty'}${ph && i === phSel ? ' is-sel' : ''}${phDrag && phDrag.on && i === phDrag.at ? ' is-hole' : ''}`;
+      el.setAttribute('aria-label', ph ? phName(i) : add ? '사진 추가' : '빈 칸');
+      if (ph) el.setAttribute('aria-pressed', String(i === phSel)); else el.removeAttribute('aria-pressed');
+      const src = ph ? ph.url || phBare(ph.raw) : '';
+      const box = el.querySelector('i');
+      const im = box.querySelector('img');
+      if (src && im) { if (im.getAttribute('src') !== src) im.setAttribute('src', src); }
+      else box.innerHTML = src ? `<img src="${esc(src)}" alt="" draggable="false">` : add ? (phBusy ? '<small>넣는 중</small>' : '<b>+</b>') : '';
+      el.querySelector('em').textContent = ph ? (i ? i + 1 : '대표') : add ? '추가' : '';
+    });
+    phBar.hidden = !n;
+    phBar.querySelector('span').textContent = phName(phSel);
+    phBtn('prev').disabled = phSel < 1;
+    phBtn('next').disabled = phSel >= n - 1;
+    phBtn('first').disabled = phSel < 1;
+  };
+  const movePhoto = (from, to) => { photos.splice(to, 0, photos.splice(from, 1)[0]); };
+  const openPhotos = (p) => {
+    photos.forEach((x) => { if (x.url) URL.revokeObjectURL(x.url); });
+    phRun += 1;
+    phBusy = 0;
+    phSel = 0;
+    phBefore = p ? (p.images && p.images.length ? p.images : [p.image]).filter(Boolean).map(String) : [];
+    photos = phBefore.map((raw) => ({ raw }));
+    renderPhotos();
+  };
+  const photosChanged = () => photos.length !== phBefore.length || photos.some((x, i) => x.raw !== phBefore[i]);
+
+  /* 고른 사진 → 세로 3:4 로 가운데를 기준으로 자르고 가로 2000px 까지만 줄인 JPEG (저장소 한 장 5MB 까지) */
+  const toDetail = async (file) => {
+    const url = URL.createObjectURL(file);
     try {
-      pendingImage = await toCover(file);
-      showPreview(URL.createObjectURL(pendingImage));
-      if (!formErr.hidden && /사진/.test(formErr.textContent)) formErr.hidden = true;
-    } catch (e) {
-      pendingImage = null;
-      PM.toast('이 사진을 열 수 없습니다. JPG · PNG 사진을 골라 주세요.');
+      const im = new Image();
+      await new Promise((ok, no) => { im.onload = ok; im.onerror = () => no(new Error('image')); im.src = url; });
+      const cw = Math.min(im.naturalWidth, im.naturalHeight * 3 / 4);
+      const ch = cw * 4 / 3;
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(Math.min(PH_W, cw)));
+      c.height = Math.round(c.width * 4 / 3);
+      const g = c.getContext('2d');
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height);
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(im, (im.naturalWidth - cw) / 2, (im.naturalHeight - ch) / 2, cw, ch, 0, 0, c.width, c.height);
+      for (const q of [0.9, 0.8, 0.65]) {
+        const b = await new Promise((ok) => { c.toBlob(ok, 'image/jpeg', q); });
+        if (b && b.size < 4.8e6) return b;
+      }
+      throw new Error('image');
+    } finally { URL.revokeObjectURL(url); }
+  };
+  F.photo.addEventListener('change', async () => {
+    const all = [...F.photo.files];
+    F.photo.value = '';   // 같은 파일을 다시 골라도 되게
+    if (!all.length || phBusy) return;
+    const run = phRun;
+    const files = all.slice(0, PH_MAX - photos.length);
+    let bad = 0;
+    phBusy = files.length;
+    renderPhotos();
+    for (const f of files) {
+      let blob = null;
+      try { blob = await toDetail(f); } catch (e) { bad += 1; }
+      if (run !== phRun) return;   // 그사이 창을 다시 열었음
+      phBusy -= 1;
+      if (blob) { photos.push({ blob, url: URL.createObjectURL(blob) }); phSel = photos.length - 1; }
+      renderPhotos();
     }
+    if (photos.length && !formErr.hidden && /사진/.test(formErr.textContent)) formErr.hidden = true;
+    if (bad) PM.toast(`열 수 없는 사진이 ${bad}장 있습니다. JPG · PNG 사진으로 골라 주세요.`);
+    else if (all.length > files.length) PM.toast(`사진은 ${PH_MAX}장까지입니다. 앞의 ${files.length}장만 넣었습니다.`);
   });
+
+  /* 누르면 고르기(빈 칸은 사진 추가) */
+  let phSkipClick = false;   // 끌고 놓은 뒤에 오는 click 은 넘김
+  photoBox.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-ph]');
+    if (el) {
+      if (phSkipClick) { phSkipClick = false; return; }
+      const i = Number(el.dataset.ph);
+      if (i < photos.length) { phSel = i; renderPhotos(); } else if (i === photos.length && !phBusy) F.photo.click();
+      return;
+    }
+    const b = e.target.closest('[data-ph-do]');
+    if (!b || !photos.length) return;
+    const to = { prev: phSel - 1, next: phSel + 1, first: 0 }[b.dataset.phDo];
+    if (b.dataset.phDo === 'del') {
+      const [x] = photos.splice(phSel, 1);
+      if (x.url) URL.revokeObjectURL(x.url);
+    } else if (to >= 0 && to < photos.length) { movePhoto(phSel, to); phSel = to; }
+    renderPhotos();
+  });
+
+  /* 끌어서 순서 바꾸기 — 칸은 그대로 두고 안의 사진만 바꿔 그림 (끄는 동안 칸이 사라지면 손가락 움직임이 끊김) */
+  const phGhostAt = (x, y) => { phDrag.ghost.style.transform = `translate(${x - phDrag.w / 2}px, ${y - phDrag.w * 2 / 3}px)`; };
+  const phLift = () => {
+    const d = phDrag;
+    d.on = true;
+    d.w = phSlots[1].offsetWidth * 1.08;
+    d.ghost = document.createElement('span');
+    d.ghost.className = 'ph-ghost';
+    d.ghost.style.width = `${d.w}px`;
+    d.ghost.innerHTML = `<img src="${esc(photos[d.at].url || phBare(photos[d.at].raw))}" alt="">`;
+    document.body.appendChild(d.ghost);
+    phGhostAt(d.x, d.y);
+    phSel = d.at;
+    renderPhotos();
+  };
+  const phDrop = (cancel) => {
+    const d = phDrag;
+    if (!d) return;
+    clearTimeout(d.timer);
+    phDrag = null;
+    if (!d.on) return;
+    d.ghost.remove();
+    if (cancel) { photos = d.from; phSel = d.start; }
+    phSkipClick = true;
+    setTimeout(() => { phSkipClick = false; }, 0);
+    renderPhotos();
+  };
+  photoBox.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('[data-ph]');
+    const i = el ? Number(el.dataset.ph) : -1;
+    if (phDrag || i < 0 || i >= photos.length || photos.length < 2 || !e.isPrimary || (e.pointerType === 'mouse' && e.button)) return;
+    phDrag = { id: e.pointerId, at: i, start: i, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, touch: e.pointerType !== 'mouse', from: [...photos] };
+    if (phDrag.touch) phDrag.timer = setTimeout(phLift, 220);
+  });
+  window.addEventListener('pointermove', (e) => {
+    const d = phDrag;
+    if (!d || e.pointerId !== d.id) return;
+    if (!d.touch && !e.buttons) { phDrop(); return; }   // 창 밖에서 놓은 경우
+    d.x = e.clientX; d.y = e.clientY;
+    if (!d.on) {
+      const far = Math.hypot(d.x - d.x0, d.y - d.y0);
+      if (d.touch) { if (far > 10) phDrop(); return; }   // 누르기 전에 밀면 스크롤
+      if (far < 5) return;
+      phLift();
+    }
+    phGhostAt(d.x, d.y);
+    const hit = document.elementFromPoint(d.x, d.y);
+    const el = hit && hit.closest('[data-ph]');
+    const to = el ? Math.min(Number(el.dataset.ph), photos.length - 1) : d.at;
+    if (to !== d.at) { movePhoto(d.at, to); d.at = to; phSel = to; renderPhotos(); }
+  });
+  window.addEventListener('pointerup', (e) => { if (phDrag && e.pointerId === phDrag.id) phDrop(); });
+  window.addEventListener('pointercancel', (e) => { if (phDrag && e.pointerId === phDrag.id) phDrop(true); });
+  photoBox.addEventListener('touchmove', (e) => { if (phDrag && phDrag.on && e.cancelable) e.preventDefault(); }, { passive: false });   // 끄는 동안 화면이 같이 밀리지 않게
+  photoBox.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-ph]')) e.preventDefault(); });   // 길게 눌러도 이미지 메뉴가 뜨지 않게
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && phDrag && phDrag.on) { e.stopImmediatePropagation(); phDrop(true); } }, true);
+
+  /* 저장: 새 사진을 올리고 image · images 로 — 올린 파일 이름은 uploaded 에 (상품 저장이 실패하면 지움) */
+  const savePhotos = async (id, uploaded, step) => {
+    if (!photosChanged()) return {};
+    const fresh = photos.filter((x) => x.blob).length;
+    const raws = [];
+    for (let i = 0; i < photos.length; i += 1) {
+      const x = photos[i];
+      if (!x.blob) { raws.push(x.raw); continue; }
+      step(uploaded.length + 1, fresh);
+      const path = `${id}/${Date.now().toString(36)}${i}.jpg`;
+      const up = await db.storage.from(IMG_BUCKET).upload(path, x.blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
+      if (up.error) throw up.error;
+      uploaded.push(path);
+      raws.push(db.storage.from(IMG_BUCKET).getPublicUrl(path).data.publicUrl);
+    }
+    const pos = (raw) => ((raw.match(PH_MARKS) || [''])[0].match(/#[xy]\d{1,3}/g) || []).join('');
+    const out = { images: raws.map((raw, i) => `${phBare(raw)}#tall${i ? '#grad' : ''}${pos(raw)}`) };
+    if (raws[0] !== phBefore[0]) out.image = phBare(raws[0]);   // 대표가 그대로면 목록 썸네일(따로 맞춘 파일일 수 있음)도 그대로
+    return out;
+  };
 
   /* 이름 구성 → 저장할 칸: taxon 그대로 + 예전 칸(sci 유통명 [앞, 나머지] · sci_name 학명)도 함께 (검색 · 묶음 · 예전 화면용) */
   const taxonColumns = (t) => {
@@ -792,7 +976,8 @@
     if (!F.name_ko.value.trim()) { showFormErr('이름(한국어)을 써 주세요.'); F.name_ko.focus(); return; }
     const code = F.code.value.trim().replace(/\s+/g, ' ');
     if (code && !/^[A-Za-z0-9][A-Za-z0-9 ._#+/_-]{0,39}$/.test(code)) { showFormErr('계통 코드는 영문 · 숫자 · - _ . # / 로 40자까지 써 주세요. (예: LA0515-05, LA0022-05z)'); F.code.focus(); return; }
-    if (!editing && !pendingImage) { showFormErr('제품 사진을 골라 주세요. (맨 위 [사진 고르기])'); imgPreview.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+    if (phBusy) { showFormErr('사진을 넣는 중입니다. 잠시 뒤에 다시 저장해 주세요.'); return; }
+    if (!photos.length && (!editing || photosChanged())) { showFormErr('사진을 한 장 이상 넣어 주세요. (맨 위 사진 칸)'); photoBox.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
     const plant = isPlantKind();
     const hy = plant && isHybrid() ? hybridFromForm() : null;   // 교배종 (web47)
     const hyBad = hy ? hybridProblem(hy) : null;
@@ -871,23 +1056,23 @@
       specimen: Object.keys(specimen).length ? specimen : null,
       spec: plant ? null : specFromForm(),   // 제품 정보 표 · 구매 전 참고 사항 (web37 · 제품만)
     };
+    const uploaded = [];
+    let saved = false;
     try {
-      if (pendingImage) {
-        const path = `${id}/${Date.now()}.jpg`;
-        const up = await db.storage.from(IMG_BUCKET).upload(path, pendingImage, { contentType: 'image/jpeg', upsert: false });
-        if (up.error) throw up.error;
-        row.image = db.storage.from(IMG_BUCKET).getPublicUrl(path).data.publicUrl;
-      }
+      Object.assign(row, await savePhotos(id, uploaded, (i, n) => { btn.textContent = `사진 올리는 중 ${i} / ${n}`; }));
+      btn.textContent = '저장하는 중…';
       let res;
       if (editing) res = await db.from('shop_products').update(row).eq('id', editing.id);
       else res = await db.from('shop_products').insert({ ...row, sort: (products.reduce((m, p) => Math.max(m, p.sort || 0), 0)) + 10 });
       if (res.error) throw res.error;
+      saved = true;
       const done = editing ? '저장했습니다' : kind === 'plant' ? '새 식물을 등록했습니다' : '새 제품을 등록했습니다';
       PM.toast(trWarn ? `저장했습니다 · 자동 번역은 못 했습니다 (${trWarn}) — 영어 · 일본어는 한국어로 보입니다`
         : trPending ? `${done} · 영어 · 일본어 번역이 아직 없는 칸이 있습니다 (번역을 올리기 전까지는 한국어로 보입니다)` : done);
       setEditor(false);
       await loadProducts();
     } catch (err) {
+      if (!saved && uploaded.length) await db.storage.from(IMG_BUCKET).remove(uploaded).catch(() => {});   // 상품 저장이 안 됐으면 올린 사진도 되돌림
       showFormErr(`저장하지 못했습니다: ${errText(err)}`);
     } finally {
       btn.disabled = false;

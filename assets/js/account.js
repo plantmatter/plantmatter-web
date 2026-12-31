@@ -1154,7 +1154,7 @@
         if (idKey === 'errIdTaken' || idKey === 'errIdFormat') {
           infoCheck.setErr(nameInput, idKey);
           nameInput.focus();
-        } else if (idKey === 'errPhoneTaken') {
+        } else if (idKey === 'errPhoneTaken' || idKey === 'errPhone') {
           infoCheck.setErr(infoForm.elements.phone, idKey);
           infoForm.elements.phone.focus();
         } else if (locked) {
@@ -1199,6 +1199,9 @@
 
   /* ---------- /account/signup/ : 회원가입 → 코드 입력 ---------- */
   const signup = () => {
+    /* 정식 오픈 전에는 가입을 받지 않음 (shop.js config.joinOpen · 시안 B) → 회색 '회원가입 오픈 준비 중' 버튼이 있는 로그인 화면으로 */
+    if (window.PM_SHOP && PM_SHOP.joinClosed()) { location.replace(`/account/${nextUrl() ? `?next=${encodeURIComponent(nextUrl())}` : ''}`); return; }
+    show('form');
     const form = root.querySelector('[data-signup]');
     const check = FORM.bind(form);
     const agree = FORM.bindAgree(form.querySelector('[data-agree-box]'));
@@ -1231,7 +1234,10 @@
         else { PM.toast(t('welcome')); done(); }
       } catch (err) {
         /* 휴대폰 번호 하나당 한 계정 (supabase/web45): 가입 트리거가 막으면 Supabase 는 'phone_taken' (예전 방식이면 'Database error saving new user' — auth.users 트리거는 그것 하나) */
-        if (A.errorKey(err) === 'errPhoneTaken' || /database error saving new user/i.test(String((err && err.message) || ''))) {
+        if (A.errorKey(err) === 'errPhone') {   // 휴대폰 번호 필수 (supabase/web50)
+          check.setErr(form.elements.phone, 'errPhone');
+          form.elements.phone.focus();
+        } else if (A.errorKey(err) === 'errPhoneTaken' || /database error saving new user/i.test(String((err && err.message) || ''))) {
           check.setErr(form.elements.phone, 'errPhoneTaken');
           form.elements.phone.focus();
         } else showErr(form, err);

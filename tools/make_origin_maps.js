@@ -50,6 +50,7 @@ const SHAPES = {
   ecuador: () => take('Ecuador', { lon: [-82, -74] }),
   peru: () => take('Peru'),
   madagascar: () => take('Madagascar'),
+  brazil: () => take('Brazil', { lon: [-75, -34] }),   // 브라질 (먼 대서양 섬은 뺌 · 아시안테라 렙토티폴리아 · 2026-12-31)
   australia: () => take('Australia', { lon: [112, 155], lat: [-45, -9] }),   // 본토 + 태즈메이니아 (먼 남쪽 섬은 뺌 · 벌보필럼 맥퍼소니 · 2026-12-29)
   'south-africa-botswana': () => [...take('South Africa', { lat: [-36, -20] }), ...take('Botswana'), ...take('Lesotho')],   // 남아프리카공화국 + 보츠와나 (레소토 자리는 구멍으로 보이지 않게 채움 · 아데니아 글라우카 · 2026-12-30)
   'gabon-eq-guinea': () => [...take('Gabon'), ...take('Eq. Guinea')],

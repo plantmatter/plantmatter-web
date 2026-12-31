@@ -160,7 +160,7 @@
     syncPre();
   };
   /* ---------- 에스크로 고르기 (사장님 지시 2026-12-31 시안 B 체크형) ----------
-     계좌이체 · 무통장입금 + 택배 배송일 때만 결제 수단 아래에 · 처음엔 꺼짐 · 카드는 없음 (서버도 막음) */
+     계좌이체 · 무통장입금일 때만 결제 수단 아래에 (방문 수령도 됨 · 2026-12-31) · 처음엔 꺼짐 · 카드는 없음 (서버도 막음) */
   let escBox = null;
   const payMethod = () => (form.querySelector('input[name="payMethod"]:checked') || {}).value || 'CARD';
   const escOn = () => Boolean(escBox && !escBox.hidden && escBox.querySelector('input').checked);
@@ -176,7 +176,7 @@
     }
     escBox.querySelector('[data-esc-opt]').textContent = t('escOpt');
     escBox.querySelector('[data-esc-note]').textContent = t('escOptNote');
-    escBox.hidden = pickup || !['BANK', 'VBANK'].includes(payMethod());
+    escBox.hidden = !['BANK', 'VBANK'].includes(payMethod());
   }
   /* ---------- 프리오더: 발송 예정일 동의 (필수) · 일반 상품과 섞이면 막음 ---------- */
   let preBox = null;   // 동의 칸 (결제 동의 위)
@@ -482,6 +482,8 @@
       if (d.error === 'soldout') {
         const p = S.find(d.id);
         showPayErr(t('paySoldout', { name: p ? S.nameOf(p, PM.getLang()) : '' }));
+      } else if (d.error === 'closed') {   // 정식 오픈 전 (shop-payment PAY_OPEN)
+        showPayErr(t('payClosedText'));
       } else if (d.error === 'preorder_mix') {
         showPayErr(t('preMixNote'));
       } else if (d.error === 'invalid' && (d.fields || []).includes('preorderAgree')) {
