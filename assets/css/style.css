@@ -632,6 +632,10 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 .ord-table__c3 { width: 8%; }
 .ord-table__c4 { width: 13%; }
 .ord-table__c5 { width: 19%; }
+:root:lang(en) .ord-table__c3 { width: 6.5%; }   /* 영어 [Request cancellation] 버튼이 한 줄로 들어가게 상태 칸을 넓힘 (수량 · 금액 칸에서 덜어 상품 이름 칸은 그대로) */
+:root:lang(en) .ord-table__c4 { width: 12%; }
+:root:lang(en) .ord-table .ord-table__price { padding-left: 4px; padding-right: 4px; }   /* ₩ 1,596,000 도 한 줄 */
+:root:lang(en) .ord-table__c5 { width: 22.5%; }
 .ord-table th { padding: 12px 10px; border-top: 1px solid var(--text); border-bottom: 1px solid var(--line); font-size: 11px; font-weight: 500; letter-spacing: .03em; color: var(--text); text-align: center; }
 .ord-table th:nth-child(2) { text-align: left; }
 .ord-table td { padding: 14px 10px; border-bottom: 1px solid #f0f0ee; vertical-align: middle; text-align: center; color: var(--text); }
@@ -655,7 +659,7 @@ input.qty__val:focus { outline: none; border-color: var(--text); }
 /* 주문 취소 (마이페이지 · assets/js/account.js) — 상태 아래 작은 안내, 작은 테두리 버튼, 가운데 창 */
 .ord__note { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
 .ord__note.is-req { color: #b3561b; }
-.ord__cancel { display: block; height: 28px; margin: 10px auto 0; padding: 0 12px; border: 1px solid #d6d6d6; border-radius: 0; background: #fff; cursor: pointer; font-size: 11px; letter-spacing: .02em; color: var(--mid); transition: border-color .2s, color .2s; }
+.ord__cancel { display: block; height: 28px; margin: 10px auto 0; padding: 0 12px; border: 1px solid #d6d6d6; border-radius: 0; background: #fff; cursor: pointer; font-size: 11px; letter-spacing: .02em; color: var(--mid); white-space: nowrap; transition: border-color .2s, color .2s; }
 .ord__cancel:hover { border-color: var(--text); color: var(--text); }
 .ocx { width: min(calc(100% - 32px), 460px); max-height: calc(100% - 32px); margin: auto; padding: 32px 32px 28px; border: 0; background: #fff; color: var(--text); overflow: auto; }
 .ocx__title { font-size: 18px; }
