@@ -55,6 +55,8 @@ const SHIPPING = { fee: 4500, freeOver: 50000 as number | null };   // shop.js �
    false 면 새 주문을 만들지 않고(create → 503 closed), 이미 띄워 둔 결제창의 승인도 하지 않음(hook=next → 돈이 빠지지 않음) · 결제 테스트 상품(pm-test-…)만 든 주문은 그대로
    가상계좌 입금통보 · 주문 조회 · 취소 · 발송 · 재입고 알림은 막지 않음. 오픈할 때 true 로 바꾸고 다시 배포 */
 const PAY_OPEN = false;
+/* 에스크로도 정식 오픈 때 결제와 함께 엶 (사장님 지시 2026-12-31 '우선 보이게 해두고 막아만 두자' · 사이트 shop.js config.escrowOpen 과 같게) — 테스트 상품은 시험할 수 있게 열림 */
+const ESCROW_OPEN = false;
 const payClosed = (ids: string[]) => !PAY_OPEN && ids.some((id) => !/^pm-test/.test(id));
 const MAX_LINES = 20;
 const MAX_QTY = 99;
@@ -239,6 +241,7 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
   const site = b.site === 'm' ? 'm' : 'pc';
   /* 에스크로: 계좌이체 · 가상계좌 + 택배 배송만 — 고른 손님을 말없이 일반 결제로 바꾸지 않고 거절 */
   const escrow = b.escrow === true;
+  if (escrow && !ESCROW_OPEN && [...want.keys()].some((id) => !/^pm-test/.test(id))) return json(req, 503, { error: 'escrow_closed' });   // 정식 오픈 전
   if (escrow && payType === 'CARD') return json(req, 400, { error: 'escrow' });
   if (!HASHKEY) return json(req, 503, { error: 'setup' });
 

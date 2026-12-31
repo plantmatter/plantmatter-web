@@ -2022,6 +2022,10 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 .co-esc[hidden] { display: none; }
 .co-esc .check { margin: 0; color: var(--text); }
 .co-esc p { margin: 6px 0 0 28px; font-size: 12px; line-height: 1.7; color: var(--muted); }
+/* 정식 오픈 전 잠금 = 시안 B '오픈 안내형' (사장님 지시 2026-12-31 '우선 보이게 해두고 막아만 두자' · shop.js config.escrowOpen) */
+.co-esc.is-locked .check { color: #a5a5a2; cursor: default; }
+.co-esc.is-locked .check__box { border-color: #d3d3d0; background: #f4f4f2; }
+.co-esc.is-locked p { color: var(--text); }
 
 /* 에스크로 [구매 확정] = 시안 B '안내 칸형' (사장님 지시 2026-12-31 · shop.js escrowBox · escrowDone) — 마이페이지 주문 및 배송 · 비회원 주문 조회 */
 .esc-box { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px 14px 20px; border-radius: 14px; background: #f7f7f5; text-align: left; }

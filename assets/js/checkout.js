@@ -175,7 +175,12 @@
       paySec.addEventListener('change', (e) => { if (e.target.name === 'payMethod') syncEsc(); });
     }
     escBox.querySelector('[data-esc-opt]').textContent = t('escOpt');
-    escBox.querySelector('[data-esc-note]').textContent = t('escOptNote');
+    const locked = S.escrowLocked(lines.map(({ p }) => p));   // 정식 오픈 전 잠금 (시안 B · config.escrowOpen)
+    const box = escBox.querySelector('input');
+    box.disabled = locked;
+    if (locked) box.checked = false;
+    escBox.classList.toggle('is-locked', locked);
+    escBox.querySelector('[data-esc-note]').textContent = t(locked ? 'escSoonNote' : 'escOptNote');
     escBox.hidden = !['BANK', 'VBANK'].includes(payMethod());
   }
   /* ---------- 프리오더: 발송 예정일 동의 (필수) · 일반 상품과 섞이면 막음 ---------- */
@@ -494,6 +499,8 @@
       } else if (d.error === 'points' || d.error === 'login') {   // 그 사이 적립금을 다른 곳에 씀 → 잔액을 다시 읽음
         showPayErr(t('payPoints'));
         if (member) setupPts();
+      } else if (d.error === 'escrow_closed') {
+        showPayErr(t('escSoonNote'));
       } else if (d.error === 'escrow') {
         showPayErr(t('escErr'));
       } else if (d.error === 'points_min') {

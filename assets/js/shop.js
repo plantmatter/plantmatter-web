@@ -22,6 +22,7 @@
     payUrl: 'https://qssrtzvipwvxcfszxomo.supabase.co/functions/v1/shop-payment',   // 주문 · 결제 승인 서버
     shippingFee: 4500,       // 배송비(원). 0 이면 화면에 표시하지 않음 (사장님 지시 2026-12: 4,500원)
     escrow: true,            // 에스크로(구매안전서비스) 고르기 — 계좌이체 · 무통장입금일 때만 결제 화면에 체크 칸 (사장님 지시 2026-12-31 시안 B · false 면 숨김)
+    escrowOpen: false,       // 에스크로 고르기 열기 — 정식 오픈 전이라 보이기만 하고 막아 둠 (사장님 지시 2026-12-31 '우선 보이게 해두고 막아만 두자' · 시안 B '오픈 안내형'): 체크 칸을 흐리게 잠그고 '정식 오픈 후 선택하실 수 있습니다' · 결제를 열 때 함께 true (서버 shop-payment ESCROW_OPEN 도)
     freeShippingOver: 50000, // 상품 합계가 이 금액(원) 이상이면 배송비 무료. 쓰지 않으면 null
     maxQty: 9,               // 한 번에 살 수 있는 최대 수량 (식물별로 products.js 의 stock 이 있으면 그 수만큼)
     /* 방문 수령 장소 (사장님 지시 2026-12-14 · 결제 화면 · 주문 메일 — 서버 shop-payment 의 PICKUP 과 같게)
@@ -151,6 +152,8 @@
   const isTest = () => config.payTest === true;
   /* 결제를 막아 둔 때(config.payOpen false): 결제 테스트 상품(pm-test-…)만 든 주문만 결제창으로 */
   const payClosed = (products) => config.payOpen !== true && (products || []).some((p) => !(p && /^pm-test/.test(p.id)));
+  /* 에스크로 고르기를 잠가 둔 때 (config.escrowOpen false) — 결제 테스트 상품(pm-test-…)만 든 주문은 시험할 수 있게 열림 */
+  const escrowLocked = (products) => config.escrowOpen !== true && !((products || []).length && products.every((p) => p && /^pm-test/.test(p.id)));
   /* 정식 오픈 전 회원가입 막기 (config.joinOpen false · 시안 B): [회원가입] 버튼을 회색으로 잠그고 위 글씨도 바꿈 (로그인 화면 · 비회원 주문 조회) */
   const joinClosed = () => config.joinOpen !== true;
   if (joinClosed()) {
@@ -574,6 +577,6 @@
   const saveOrder = (o) => { try { sessionStorage.setItem(ORDER_KEY, JSON.stringify(o)); } catch (e) {} };
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
-  window.PM_SHOP = { config, esc, nameHtml, won, fx, money, moneySum, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest, payClosed, joinClosed, payNotice,
+  window.PM_SHOP = { config, esc, nameHtml, won, fx, money, moneySum, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest, payClosed, escrowLocked, joinClosed, payNotice,
     isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, hybridHtml, hybridText, bareName, codeTag, taxonText, taxonHtml, normTaxon, withRegion, regionName, quoteFix, codeHtml, textOf, cardHtml, HEART, wish, loadAuth, rsBadge, payCall, escrowStep, escrowAuto, escrowBox, escrowDone, escrowOpen, escrowBack, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
 })();
