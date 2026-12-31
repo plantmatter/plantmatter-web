@@ -195,7 +195,9 @@
     const i = o.escrow_info || {};
     const step = window.PM_SHOP.escrowStep(o);
     const warn = (x) => `<span class="adm-card__warn">${x}</span>`;
-    const text = step === 'confirm' ? { confirm: '구매 확정', auto: '자동 구매 확정', forced: '강제 구매 확정' }[i.state]
+    const m = escAt(o);
+    const at = m ? ` (${m[1]}.${m[2]}.${m[3]}${m[4] ? ` ${m[4]}:${m[5]}` : ''})` : '';
+    const text = step === 'confirm' ? `${{ confirm: '구매 확정', auto: '자동 구매 확정', forced: '강제 구매 확정' }[i.state]}${at}`
       : step === 'refund' ? (i.state === 'dncf' ? '구매 거절 확인' : '거래 취소')
       : step === 'deny' ? `${warn(`구매 거절${i.deny_msg ? ` — ${esc(i.deny_msg)}` : ''}`)}\n고객에게 연락해 상품을 돌려받은 뒤, 이니시스 가맹점관리자에서 거절 확인(환불)을 해 주세요.`
       : step === 'claimed' ? `고객이 구매 확정을 눌렀습니다 (${esc(when(i.claim_at))}) — 이니시스 통보를 기다리는 중`
@@ -234,6 +236,18 @@
   const kst = (iso) => { const d = new Date(new Date(iso).getTime() + 9 * 3600e3); return { md: `${p2(d.getUTCMonth() + 1)}.${p2(d.getUTCDate())}`, hm: `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}` }; };
   const METHOD = { card: '카드', bank: '계좌이체', trans: '계좌이체', vbank: '가상계좌', points: '적립금', test: '테스트 결제' };
   const methodName = (m) => METHOD[String(m || '').toLowerCase()] || m || '';
+  /* 에스크로 구매 확정 = 시안 B '두 줄형' (사장님 지시 2026-12-31 '확정된거 관리자도 볼 수 있게'): 배송 완료 아래 작은 글씨로 확정 대기 · 구매 확정 01.12 · 자동 확정 01.11
+     이니시스 상태 통보(…/shop-payment/escrow-noti)가 와야 확정으로 바뀜 · 날짜 = 통보에 적힌 때 (state_at YYYYMMDDhhmmss) */
+  const escAt = (o) => /^(\d{4})(\d\d)(\d\d)(?:(\d\d)(\d\d))?/.exec(String((o.escrow_info || {}).state_at || ''));
+  const escLine = (o) => {
+    const step = window.PM_SHOP.escrowStep(o);
+    const m = escAt(o);
+    const day = m ? ` ${m[2]}.${m[3]}` : '';
+    if (step === 'confirm') return [`${o.escrow_info.state === 'auto' ? '자동 확정' : '구매 확정'}${day}`, 'is-go'];
+    if (step === 'refund') return [`${o.escrow_info.state === 'dncf' ? '거절 처리' : '거래 취소'}${day}`, 'is-done'];
+    return o.status === 'delivered' && ['ready', 'claimed'].includes(step) ? ['확정 대기', 'is-todo'] : null;
+  };
+  const escLineHtml = (o) => { const x = escLine(o); return x && o.status !== 'canceled' ? `<small class="ado-row__esc ${x[1]}">${esc(x[0])}</small>` : ''; };
   /* 한 줄 목록의 상태 글자 — 할 일은 주황 · 급한 것은 빨강 · 진행 중 초록 · 끝난 것 회색 */
   const rowStatus = (o) => {
     const pick = o.delivery === 'pickup';
@@ -279,7 +293,7 @@
           <span class="ado-row__date">${t.md}<small>${t.hm}</small></span>
           <span class="ado-row__main"><b>${esc(o.order_name)}${o.test ? '<span class="ado-row__test">테스트</span>' : ''}</b><small>${esc([b.name || '—', methodName(o.method), ...flags].filter(Boolean).join(' · '))}</small></span>
           <span class="ado-row__amt">${esc(won(o.amount))}</span>
-          <span class="ado-row__st ${stCls}">${esc(stLabel)}</span>
+          <span class="ado-row__st ${stCls}">${esc(stLabel)}${escLineHtml(o)}</span>
           <span class="ado-row__chev">${CHEV}</span>
         </button>
         <div class="ado-row__detail"${isOpen ? '' : ' hidden'}>

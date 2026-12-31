@@ -1712,6 +1712,11 @@ body:not(.page-adm) .agree.is-invalid { border-top-color: #b3261e; border-bottom
 .ado-row__st.is-warn { color: #b3261e; }
 .ado-row__st.is-go { color: #4f7a43; }
 .ado-row__st.is-done { color: var(--muted); }
+/* 에스크로 구매 확정 = 시안 B 두 줄형 (사장님 지시 2026-12-31) — 상태 글자 아래 작은 글씨 */
+.ado-row__esc { display: block; margin-top: 3px; font-size: 11px; line-height: 1.3; white-space: nowrap; }
+.ado-row__esc.is-go { color: #4f7a43; }
+.ado-row__esc.is-todo { color: #c0661c; }
+.ado-row__esc.is-done { color: var(--muted); }
 .ado-row__chev { grid-area: chev; display: grid; place-items: center; }
 .ado-row__chev svg { width: 14px; height: 14px; fill: none; stroke: var(--muted); stroke-width: 1.3; transition: transform .2s; }
 .ado-row.is-open .ado-row__chev svg { transform: rotate(180deg); }
