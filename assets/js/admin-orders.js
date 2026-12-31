@@ -7,7 +7,7 @@
    ▸ 제품 통계: 많이 본 제품 · 구매율 높은 제품 · 많이 팔린 제품(매출) + 전체 표 (머리를 누르면 그 순서로)
      조회 = 상품 페이지 방문 기록(같은 사람이 30분 안에 다시 본 것은 한 번 · 관리자 기기 · 로봇 제외) · 구매율 = 주문 수 ÷ 그 상품을 본 사람 수
    ▸ 매출: 최근 14일 매출 막대 (마우스를 올리면 주문 수) + 표
-   ▸ 세금: 부가세 신고 준비표 — 신고 기간(반기)마다 과세 · 면세 · 받은 방법별 금액 + 세무사 전달용 엑셀 (사장님 지시 2026-12-31 · 시안 B · 아래 '세금')
+   ▸ 세금: 부가세 신고 준비표 — 1년(간이과세자 신고 단위)마다 과세 · 면세 · 받은 방법별 금액 + 세무사 전달용 엑셀 (사장님 지시 2026-12-31 · 시안 B · 아래 '세금')
    DB: supabase/web33_sales_stats.sql (admin_sales_stats — 관리자인지 서버가 다시 확인) · 주문 처리는 결제 서버 shop-payment */
 (() => {
   const box = document.querySelector('[data-adm-sales]');
@@ -102,7 +102,7 @@
     const s = stats.sum || {};
     el.innerHTML = `
       <div><dt>오늘 주문</dt><dd>${num(s.today_orders)}건<small>${esc(won(s.today_sales))}</small></dd></div>
-      <div><dt>최근 ${num(stats.days)}일 매출</dt><dd>${esc(won(s.period_sales))}<small>${num(s.period_orders)}건 · 회원 ${num(s.period_members)}건${s.period_canceled ? ` · 취소 ${num(s.period_canceled)}건` : ''}</small><small>면세 ${esc(won(s.period_tax_free || 0))} · 과세 ${esc(won(s.period_taxable || 0))} (부가세 ${esc(won(s.period_vat || 0))})</small></dd></div>
+      <div><dt>최근 ${num(stats.days)}일 매출</dt><dd>${esc(won(s.period_sales))}<small>${num(s.period_orders)}건 · 회원 ${num(s.period_members)}건${s.period_canceled ? ` · 취소 ${num(s.period_canceled)}건` : ''}</small><small>면세 ${esc(won(s.period_tax_free || 0))} · 과세 ${esc(won(s.period_taxable || 0))}</small></dd></div>
       <div class="${s.to_ship ? 'is-alert' : ''}"><dt>발송 대기</dt><dd>${num(s.to_ship)}건<small>${s.to_confirm ? `결제 확인 전 ${num(s.to_confirm)}건` : '결제 완료 · 발송 전'}</small></dd></div>
       <div class="${s.cancel_requests ? 'is-alert' : ''}"><dt>취소 요청</dt><dd>${num(s.cancel_requests)}건<small>입금 대기 ${num(s.waiting)}건</small></dd></div>`;
   };
@@ -542,24 +542,26 @@
       </details>`;
   };
 
-  /* ---------- 세금 = 부가세 신고 준비표 (사장님 지시 2026-12-31 · 시안 B) ----------
-     신고 기간(1기 1~6월 · 2기 7~12월)마다: 매출 부가세 → 과세 매출(공급가액 · 세액) → 면세 매출 → 월별 → 취소 · 환불 → 세무사 전달용 엑셀
+  /* ---------- 세금 = 부가세 신고 준비표 (사장님 지시 2026-12-31 · 시안 B · 같은 날 '간이과세자' 확인 → 1년 단위) ----------
+     간이과세자: 1월 1일 ~ 12월 31일 → 다음 해 1월 25일까지 한 번 신고
+     부가세 = 과세 매출(공급대가 · 부가세 포함) × 업종별 부가가치율(소매업 15%) × 10% − 공제 · 한 해 과세 공급대가가 4,800만원 미만이면 납부 면제(신고는 해야 함 · 그해 개업했으면 12개월로 환산 · 부가가치세법 제69조 · 시행령 제111조 ②)
      · 날짜 = 결제가 끝난 날(approved_at · 가상계좌는 입금된 날) · 한국 시간 · 테스트 결제와 적립금만으로 낸 주문(0원)은 뺌
-     · 취소 · 환불은 취소한 날의 기간에서 뺌(음수) → 이미 신고한 기간의 숫자가 나중에 바뀌지 않음
-     · 면세 · 과세 · 부가세 = 주문할 때 결제 서버가 저장한 값 (web38 taxSplit · 배송비 · 적립금은 상품 비율대로)
-     · 받은 방법 = 카드 또는 현금영수증이 나간 결제 / 그 밖의 입금(현금영수증 없는 계좌이체 · 가상계좌) — 신고서의 두 칸과 같게
-     읽기 = shop_orders 를 바로 (관리자만 읽힘 · RLS) — 숫자는 파일에 남지 않음 · 엑셀에는 이름 · 연락처를 넣지 않음 */
-  const TAX_FIRST = 2026 * 2 + 1;   // 2026년 2기 (홈페이지 문을 연 기간)
+     · 취소 · 환불은 취소한 날의 해에서 뺌(음수) → 이미 신고한 해의 숫자가 나중에 바뀌지 않음
+     · 면세 · 과세 = 주문할 때 결제 서버가 저장한 값 (web38 taxSplit · 배송비 · 적립금은 상품 비율대로)
+     · 받은 방법 = 카드 또는 현금영수증이 나간 결제 / 그 밖의 입금(현금영수증 없는 계좌이체 · 가상계좌)
+     읽기 = shop_orders 를 바로 (관리자만 읽힘 · RLS) — 숫자는 파일에 남지 않음 · 엑셀에는 이름 · 연락처를 넣지 않음
+     일반과세자로 바뀌면 반기 단위 · 공급가액/세액 표로 (2026-12-31 커밋 '주문 관리 › 세금'에 그 모양이 있음) */
+  const TAX_FIRST = 2026;     // 홈페이지 문을 연 해
+  const TAX_RATE = 0.15;      // 부가가치율 — 소매업
+  const TAX_EXEMPT = 48e6;    // 납부 면제 기준 (한 해 과세 공급대가)
   const taxKst = (iso) => new Date(new Date(iso).getTime() + 9 * 3600e3);   // getUTC… 로 읽으면 한국 시간
-  const taxP = (k) => {
-    const y = Math.floor(k / 2);
-    const h = k % 2 + 1;
-    const due = new Date(h === 1 ? Date.UTC(y, 6, 25) : Date.UTC(y + 1, 0, 25));
-    if (due.getUTCDay() === 6) due.setUTCDate(due.getUTCDate() + 2); else if (due.getUTCDay() === 0) due.setUTCDate(due.getUTCDate() + 1);   // 주말이면 월요일
-    return { k, y, h, due, label: `${y}년 ${h}기 (${h === 1 ? '1~6월' : '7~12월'})`, from: new Date(Date.UTC(y, h === 1 ? 0 : 6, 1) - 9 * 3600e3), to: new Date(Date.UTC(y, h === 1 ? 6 : 12, 1) - 9 * 3600e3) };
+  const taxP = (y) => {
+    const due = new Date(Date.UTC(y + 1, 0, 25));
+    if (due.getUTCDay() === 6) due.setUTCDate(27); else if (due.getUTCDay() === 0) due.setUTCDate(26);   // 주말이면 월요일
+    return { k: y, y, due, label: `${y}년 (1~12월)`, from: new Date(Date.UTC(y, 0, 1) - 9 * 3600e3), to: new Date(Date.UTC(y + 1, 0, 1) - 9 * 3600e3) };
   };
   const today = () => { const d = taxKst(new Date()); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); };
-  const taxNow = () => { const d = today(); return d.getUTCFullYear() * 2 + (d.getUTCMonth() < 6 ? 0 : 1); };
+  const taxNow = () => today().getUTCFullYear();
   let taxK = null;
   let taxRun = 0;
   let taxData = null;
@@ -570,7 +572,7 @@
     const rows = [];
     for (let i = 0; ; i += 1000) {
       const { data, error } = await db().from('shop_orders')
-        .select('id,order_name,amount,amount_tax_free,amount_taxable,vat,method,status,approved_at,canceled_at,updated_at,kind:pay_info->>type,cash:pay_info->cashReceipt->>type')
+        .select('id,order_name,amount,amount_tax_free,amount_taxable,method,status,approved_at,canceled_at,updated_at,kind:pay_info->>type,cash:pay_info->cashReceipt->>type')
         .eq('test', false).gt('amount', 0).not('approved_at', 'is', null).in('status', ['paid', 'shipped', 'delivered', 'canceled'])
         .or(`and(approved_at.gte."${a}",approved_at.lt."${b}"),and(status.eq.canceled,canceled_at.gte."${a}",canceled_at.lt."${b}")`)
         .order('approved_at', { ascending: true }).order('id', { ascending: true }).range(i, i + 999);
@@ -585,21 +587,22 @@
     rows.forEach((o) => {
       const free = Number(o.amount_tax_free || 0);
       const taxable = o.amount_taxable == null ? o.amount - free : Number(o.amount_taxable);
-      const vat = o.vat == null ? Math.round(taxable / 11) : Number(o.vat);
       const card = o.kind === 'CARD' || /^카드/.test(o.method || '');
-      const line = (at, s) => ({ o, at, sign: s, slip: card || Boolean(o.cash), doc: card ? '카드' : o.cash ? '현금영수증' : '없음', free: s * free, net: s * (taxable - vat), vat: s * vat, all: s * (free + taxable) });
+      const line = (at, s) => ({ o, at, sign: s, slip: card || Boolean(o.cash), doc: card ? '카드' : o.cash ? '현금영수증' : '없음', free: s * free, tax: s * taxable, all: s * (free + taxable) });
       if (inP(o.approved_at)) lines.push(line(o.approved_at, 1));
       const off = o.status === 'canceled' ? o.canceled_at || o.updated_at : null;
       if (off && inP(off)) lines.push(line(off, -1));
     });
     lines.sort((x, y) => new Date(x.at) - new Date(y.at));
-    const add = (list) => list.reduce((t, l) => ({ n: t.n + (l.sign > 0 ? 1 : 0), free: t.free + l.free, net: t.net + l.net, vat: t.vat + l.vat, all: t.all + l.all }), { n: 0, free: 0, net: 0, vat: 0, all: 0 });
+    const add = (list) => list.reduce((t, l) => ({ n: t.n + (l.sign > 0 ? 1 : 0), free: t.free + l.free, tax: t.tax + l.tax, all: t.all + l.all }), { n: 0, free: 0, tax: 0, all: 0 });
     const now = taxKst(new Date());
-    const months = Array.from({ length: 6 }, (_, i) => (P.h === 1 ? 1 : 7) + i)
-      .filter((m) => P.y < now.getUTCFullYear() || m <= now.getUTCMonth() + 1)
+    const first = P.y > TAX_FIRST ? 1 : lines.length ? taxKst(lines[0].at).getUTCMonth() + 1 : 12;   // 문을 연 해는 첫 주문이 있는 달부터
+    const months = Array.from({ length: 12 }, (_, i) => i + 1)
+      .filter((m) => m >= first && (P.y < now.getUTCFullYear() || m <= now.getUTCMonth() + 1))
       .map((m) => ({ m, ...add(lines.filter((l) => taxKst(l.at).getUTCMonth() + 1 === m)) }));
     const off = lines.filter((l) => l.sign < 0);
-    return { P, lines, months, all: add(lines), slip: add(lines.filter((l) => l.slip)), etc: add(lines.filter((l) => !l.slip)), offN: off.length, offSum: -add(off).all };
+    const all = add(lines);
+    return { P, lines, months, all, due: Math.max(0, Math.floor(all.tax * TAX_RATE * 0.1)), left: TAX_EXEMPT - all.tax, slip: add(lines.filter((l) => l.slip)), etc: add(lines.filter((l) => !l.slip)), offN: off.length, offSum: -add(off).all };
   };
   const renderTax = (msg) => {
     const el = body.querySelector('[data-ado-sec="tax"]');
@@ -607,32 +610,33 @@
     const P = taxP(taxK);
     const past = today() > P.due;
     const top = `<div class="adt__top">
-        <p class="adt__per"><button type="button" data-adt-go="-1" aria-label="앞 신고 기간"${taxK <= TAX_FIRST ? ' disabled' : ''}>‹</button><span>${P.label}</span><button type="button" data-adt-go="1" aria-label="다음 신고 기간"${taxK >= taxNow() ? ' disabled' : ''}>›</button></p>
+        <p class="adt__per"><button type="button" data-adt-go="-1" aria-label="앞 해"${taxK <= TAX_FIRST ? ' disabled' : ''}>‹</button><span>${P.label}</span><button type="button" data-adt-go="1" aria-label="다음 해"${taxK >= taxNow() ? ' disabled' : ''}>›</button></p>
         <p class="adt__due${past ? ' is-past' : ''}">신고 기한 ${P.due.getUTCMonth() + 1}월 ${P.due.getUTCDate()}일${past ? ' 지남' : ''}</p>
       </div>`;
     if (!taxData) { el.innerHTML = `${top}<p class="adu__msg">${esc(msg || '불러오는 중…')}</p>`; return; }
     const D = taxData;
     const opened = Boolean(el.querySelector('.adt__more[open]'));
     el.innerHTML = `${top}
-      <div class="adt__sum"><span>매출 부가세<small>매입 부가세를 빼기 전 금액</small></span><b>${D.all.vat < 0 ? '−' : ''}${esc(won(Math.abs(D.all.vat)))}</b></div>
+      <div class="adt__sum"><span>예상 부가세<small>과세 매출 × 15% × 10% · 공제 전</small></span><b>${esc(won(D.due))}</b></div>
       <div class="adt__sec"><h3>과세 매출<small>화분 등 제품</small></h3>
-        <table><thead><tr><th>받은 방법</th><th>공급가액</th><th>세액</th></tr></thead>
-          <tbody><tr><td>카드 · 현금영수증</td><td>${minus(D.slip.net)}</td><td>${minus(D.slip.vat)}</td></tr><tr><td>그 밖의 입금</td><td>${minus(D.etc.net)}</td><td>${minus(D.etc.vat)}</td></tr></tbody>
-          <tfoot><tr><td>합계</td><td>${minus(D.all.net)}</td><td>${minus(D.all.vat)}</td></tr></tfoot></table></div>
+        <table><thead><tr><th>받은 방법</th><th>공급대가 (부가세 포함)</th></tr></thead>
+          <tbody><tr><td>카드 · 현금영수증</td><td>${minus(D.slip.tax)}</td></tr><tr><td>그 밖의 입금</td><td>${minus(D.etc.tax)}</td></tr></tbody>
+          <tfoot><tr><td>합계</td><td>${minus(D.all.tax)}</td></tr></tfoot></table></div>
       <div class="adt__sec"><h3>면세 매출<small>식물</small></h3>
         <table><thead><tr><th>받은 방법</th><th>수입 금액</th></tr></thead>
           <tbody><tr><td>카드 · 현금영수증</td><td>${minus(D.slip.free)}</td></tr><tr><td>그 밖의 입금</td><td>${minus(D.etc.free)}</td></tr></tbody>
           <tfoot><tr><td>합계</td><td>${minus(D.all.free)}</td></tr></tfoot></table></div>
       <details class="adt__more"${opened ? ' open' : ''}><summary>월별로 보기</summary>
-        <table><thead><tr><th>월</th><th>매출</th><th>면세</th><th>과세</th><th>부가세</th></tr></thead>
-          <tbody>${D.months.slice().reverse().map((r) => `<tr><td>${r.m}월</td><td>${minus(r.all)}</td><td>${minus(r.free)}</td><td>${minus(r.net + r.vat)}</td><td>${minus(r.vat)}</td></tr>`).join('')}</tbody>
-          <tfoot><tr><td>합계</td><td>${minus(D.all.all)}</td><td>${minus(D.all.free)}</td><td>${minus(D.all.net + D.all.vat)}</td><td>${minus(D.all.vat)}</td></tr></tfoot></table></details>
+        <table><thead><tr><th>월</th><th>매출</th><th>면세</th><th>과세</th></tr></thead>
+          <tbody>${D.months.slice().reverse().map((r) => `<tr><td>${r.m}월</td><td>${minus(r.all)}</td><td>${minus(r.free)}</td><td>${minus(r.tax)}</td></tr>`).join('')}</tbody>
+          <tfoot><tr><td>합계</td><td>${minus(D.all.all)}</td><td>${minus(D.all.free)}</td><td>${minus(D.all.tax)}</td></tr></tfoot></table></details>
       <p class="adt__off"><span>취소 · 환불로 뺀 주문 ${num(D.offN)}건</span><span>${num(D.offSum)}</span></p>
+      <p class="adt__off"><span>납부 면제 기준 4,800만원까지</span><span>${D.left > 0 ? `${num(D.left)} 남음` : '넘음 · 납부 대상'}</span></p>
       <button class="btn-buy adt__xls" type="button" data-adt-xls${D.lines.length ? '' : ' disabled'}>세무사 전달용 엑셀 받기</button>
-      <p class="adt__note">${D.lines.length ? '' : '이 기간에 결제된 주문이 아직 없습니다. '}홈페이지 주문만 · 결제일 기준 · 테스트 결제 제외</p>`;
+      <p class="adt__note">${D.lines.length ? '' : '이 해에 결제된 주문이 아직 없습니다. '}홈페이지 주문만 · 결제일 기준 · 납부 면제여도 신고는 해야 합니다${P.y === TAX_FIRST ? `<br>${P.y}년에 개업했다면 면제 기준은 12개월로 환산한 매출로 봅니다` : ''}</p>`;
   };
   const loadTax = async () => {
-    if (taxK == null) { const k = taxNow(); taxK = k > TAX_FIRST && today() <= taxP(k - 1).due ? k - 1 : k; }   // 신고하는 달(1월 · 7월)에는 지난 기간부터
+    if (taxK == null) { const k = taxNow(); taxK = k > TAX_FIRST && today() <= taxP(k - 1).due ? k - 1 : k; }   // 1월 신고 기간에는 지난해부터
     const run = ++taxRun;
     const P = taxP(taxK);
     if (!taxData || taxData.P.k !== taxK) taxData = null;
@@ -692,44 +696,46 @@
     if (!D || !D.lines.length) return;
     const { P } = D;
     const day = (iso) => taxKst(iso).toISOString().slice(0, 10);
-    const last = P.h === 1 ? '06-30' : '12-31';
     const blob = xlsx([
-      { name: '요약', widths: [26, 16, 16, 16], head: [0, 4, 7, 9, 12], rows: [
-        [`플랜트매터 부가가치세 자료 — ${P.label}`],
+      { name: '요약', widths: [34, 22], head: [0, 4, 7, 9, 12, 14], rows: [
+        [`플랜트매터 부가가치세 자료 — ${P.y}년 · 간이과세자`],
         ['사업자등록번호', '740-10-03079'],
-        ['기간', `${P.y}-${P.h === 1 ? '01-01' : '07-01'} ~ ${P.y}-${last}`],
+        ['기간', `${P.y}-01-01 ~ ${P.y}-12-31`],
         ['자료 받은 날', day(new Date().toISOString())],
-        ['과세 매출', '공급가액', '세액', '합계'],
-        ['카드 · 현금영수증', D.slip.net, D.slip.vat, D.slip.net + D.slip.vat],
-        ['그 밖의 입금', D.etc.net, D.etc.vat, D.etc.net + D.etc.vat],
-        ['합계', D.all.net, D.all.vat, D.all.net + D.all.vat],
+        ['과세 매출', '공급대가 (부가세 포함)'],
+        ['카드 · 현금영수증', D.slip.tax],
+        ['그 밖의 입금', D.etc.tax],
+        ['합계', D.all.tax],
         [],
         ['면세 매출', '수입 금액'],
         ['카드 · 현금영수증', D.slip.free],
         ['그 밖의 입금', D.etc.free],
         ['합계', D.all.free],
         [],
+        ['예상 부가세 (공제 전)', D.due],
         [`취소 · 환불로 뺀 주문 ${D.offN}건`, D.offSum],
         [],
+        ['예상 부가세 = 과세 공급대가 × 부가가치율 15%(소매업) × 10% — 한 해 과세 공급대가가 4,800만원 미만이면 납부가 면제되고, 신고는 해야 합니다.'],
+        ['그해에 새로 개업했으면 4,800만원은 개업한 달부터의 매출을 12개월로 환산해서 봅니다.'],
         ['홈페이지(plantmatter.kr) 주문만 들어 있습니다. 매장 · 행사 · 다른 쇼핑몰 매출은 따로 더해 주세요.'],
         ['결제가 끝난 날(가상계좌는 입금된 날) 기준이며, 취소 · 환불은 취소한 날에 음수로 넣었습니다.'],
         ['배송비와 적립금은 상품 금액 비율대로 면세 · 과세에 나누었습니다.'],
         ['그 밖의 입금 = 결제 때 현금영수증이 발급되지 않은 계좌이체 · 가상계좌입니다.'],
         ['발송한 뒤 이니시스에서 따로 환불한 금액은 들어 있지 않습니다.'],
       ] },
-      { name: '월별', widths: [10, 10, 16, 16, 16, 16], head: [0, D.months.length + 1], rows: [
-        ['월', '결제 건수', '매출', '면세', '과세 공급가액', '부가세'],
-        ...D.months.map((r) => [`${r.m}월`, r.n, r.all, r.free, r.net, r.vat]),
-        ['합계', D.all.n, D.all.all, D.all.free, D.all.net, D.all.vat],
+      { name: '월별', widths: [10, 10, 16, 16, 22], head: [0, D.months.length + 1], rows: [
+        ['월', '결제 건수', '매출', '면세', '과세 (부가세 포함)'],
+        ...D.months.map((r) => [`${r.m}월`, r.n, r.all, r.free, r.tax]),
+        ['합계', D.all.n, D.all.all, D.all.free, D.all.tax],
       ] },
-      { name: '주문별', widths: [12, 8, 24, 40, 20, 12, 14, 14, 14, 14], head: [0], rows: [
-        ['날짜', '구분', '주문번호', '상품', '결제 수단', '증빙', '면세', '과세 공급가액', '부가세', '합계'],
-        ...D.lines.map((l) => [day(l.at), l.sign > 0 ? '매출' : '취소', l.o.id, l.o.order_name || '', methodName(l.o.method), l.doc, l.free, l.net, l.vat, l.all]),
+      { name: '주문별', widths: [12, 8, 24, 40, 20, 12, 14, 20, 14], head: [0], rows: [
+        ['날짜', '구분', '주문번호', '상품', '결제 수단', '증빙', '면세', '과세 (부가세 포함)', '합계'],
+        ...D.lines.map((l) => [day(l.at), l.sign > 0 ? '매출' : '취소', l.o.id, l.o.order_name || '', methodName(l.o.method), l.doc, l.free, l.tax, l.all]),
       ] },
     ]);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `플랜트매터_부가세_${P.y}년${P.h}기.xlsx`;
+    a.download = `플랜트매터_부가세_${P.y}년.xlsx`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -740,7 +746,7 @@
   body.addEventListener('click', (e) => {
     const t = e.target.closest('[data-ado-tab]');
     if (t) { slideTab(t.dataset.adoTab); return; }
-    const go = e.target.closest('[data-adt-go]');   // 세금: 앞 · 뒤 신고 기간
+    const go = e.target.closest('[data-adt-go]');   // 세금: 앞 · 뒤 해
     if (go) { taxK = Math.max(TAX_FIRST, Math.min(taxNow(), taxK + Number(go.dataset.adtGo))); loadTax(); return; }
     if (e.target.closest('[data-adt-xls]')) { taxExcel(); return; }
     const f = e.target.closest('[data-ado-filter-k]');
