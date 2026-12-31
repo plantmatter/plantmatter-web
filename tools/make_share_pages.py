@@ -9,10 +9,17 @@
                                (휴대폰이면 m.plantmatter.kr/product/?id=… · 아니면 /product/?id=…)
   assets/img/share/<id>.jpg    1200×630 공유 이미지 = 목록 썸네일(3:4) 전체를 가운데에, 양옆은 사진 가장자리 색
 
+그리고 검색엔진(구글 · 네이버)이 상품을 하나씩 찾도록 (사장님 지시 2026-12-31 '검색 등록'):
+
+  product/<id>/index.html      검색엔진용 상품 주소 — product/index.html 과 같은 상품 화면 + 상품 이름 · 학명 · 설명 · 사진이 HTML 에 적혀 있음
+                               (사람이 열면 주소만 /product/?id=<id> 로 바뀌고 그대로 상품 화면 · 휴대폰은 모바일 사이트로)
+  sitemap.xml                  주요 페이지(한국어 · 일본어) + 모든 상품 주소 — 구글 서치 콘솔 · 네이버 서치어드바이저에 제출하는 목록
+
 상품 화면의 [공유하기](product.js)가 https://plantmatter.kr/p/<id>/ 를 보냄 · 아직 페이지가 없는 상품은
 404.html 이 상품 화면으로 넘겨 줌 (미리보기만 기본 로고).
 
 ** 상품 썸네일(image)을 바꾸거나, 상품을 새로 올리거나, 이름을 바꾸면 이 도구를 다시 돌릴 것 ** (CLAUDE.md)
+** product/index.html 을 고치거나 배포 버전(?v=)을 올린 뒤에도 돌릴 것 ** (product/<id>/ 가 그 파일을 틀로 씀)
   python3 tools/make_share_pages.py            # Supabase 에서 상품을 읽어 만들고, 없어진 상품의 페이지 · 이미지는 지움
   python3 tools/make_share_pages.py --check    # 바꿀 것이 있는지만 (있으면 종료 코드 1)
 이미지 주소 끝 ?v= 는 이미지 내용의 해시 — 같은 사진이면 다시 돌려도 파일이 바뀌지 않음.
@@ -38,12 +45,15 @@ SB_URL = 'https://qssrtzvipwvxcfszxomo.supabase.co'
 SB_KEY = 'sb_publishable_qJhjHRcc95Ew7bYRs3Qt4A_N0nQw9hu'   # 공개 키 (사이트 auth.js 와 같음)
 W, H = 1200, 630
 PAGE_DIR = os.path.join(ROOT, 'p')
+PROD_DIR = os.path.join(ROOT, 'product')
+SITEMAP = os.path.join(ROOT, 'sitemap.xml')
+MAIN_PAGES = ['/', '/plant/', '/products/', '/collaboration/', '/matter/', '/notice/', '/contact/', '/guide/']   # sitemap.xml 에 넣는 주요 페이지 (한국어 · 일본어 /ja)
 IMG_DIR = os.path.join(ROOT, 'assets', 'img', 'share')
 TAGLINE = 'Different Plants and Matter'
 
 
 def fetch_products():
-    q = 'select=id,name,code,sci,status,image,category&order=id'
+    q = 'select=id,name,sub,code,sci,status,image,images,category,description,spec,plain&order=id'
     req = urllib.request.Request(f'{SB_URL}/rest/v1/shop_products?{q}', headers={'apikey': SB_KEY, 'Authorization': f'Bearer {SB_KEY}'})
     with urllib.request.urlopen(req, timeout=30) as r:
         rows = json.load(r)
@@ -151,12 +161,18 @@ def sci_text(p):
     return ''
 
 
-def page_html(p, img_url):
+def display_name(p):
     pid = p['id']
     name = ((p.get('name') or {}).get('ko') or (p.get('name') or {}).get('en') or pid).strip()
     tag = re.match(r'[A-Za-z]+', str(p.get('code') or '').strip())   # 계통 번호의 앞 영어 → [LA] 이름 (사이트 shop.js codeTag 와 같게)
     if tag:
         name = f'[{tag.group(0).upper()}] {name}'
+    return name
+
+
+def page_html(p, img_url):
+    pid = p['id']
+    name = display_name(p)
     sci = sci_text(p)
     title = f'{name} — PLANT MATTER'
     desc = sci if sci and sci != name else TAGLINE
@@ -207,6 +223,76 @@ def page_html(p, img_url):
 '''
 
 
+def product_html(p, img_url, template):
+    """검색엔진용 상품 페이지 = product/index.html + 이 상품의 제목 · 소개 · 대표 주소 · 공유 이미지 · 본문(사진 · 이름 · 학명 · 설명)
+       가격 · 품절은 적지 않음 (자주 바뀜 — 화면에는 product.js 가 지금 값을 보여 줌)"""
+    pid = p['id']
+    qid = urllib.request.quote(pid, safe='')
+    e = lambda s: html.escape(str(s), quote=True)
+    name = display_name(p)
+    sub = str(p.get('sub') or '').strip()
+    sci = sub or sci_text(p)
+    title = f'{name}{" " + sub if sub else ""} — PLANT MATTER'   # product.js 의 document.title 과 같게
+    desc = str((p.get('description') or {}).get('ko') or '').strip()
+    if not desc:   # 화분 등 제품: 제품 정보 표
+        rows = ((p.get('spec') or {}).get('rows')) or []
+        desc = ' · '.join(f"{r['k']['ko']} {r['v']['ko']}" for r in rows if (r.get('k') or {}).get('ko') and (r.get('v') or {}).get('ko'))
+    flat = re.sub(r'\s+', ' ', desc) or f'{name} — {sci or TAGLINE}'
+    short = flat[:149] + '…' if len(flat) > 150 else flat
+    url = f'{SITE}/product/{qid}/'
+    t = template
+
+    def put(pattern, repl):
+        nonlocal t
+        t, n = re.subn(pattern, lambda m: repl, t, count=1)
+        if n != 1:
+            raise SystemExit(f'product/index.html 에서 찾지 못함: {pattern}')
+    # 사람이 열면 주소를 /product/?id=<id> 로 (나머지는 원래 상품 화면과 똑같이 동작) · PC 검색 로봇은 이 주소 그대로 읽음
+    put(r'  <script>\n', f'''  <!-- 검색엔진용 상품 페이지 — tools/make_share_pages.py 가 product/index.html 로 만듦 (직접 고치지 말 것) -->
+  <script>
+    window.PM_PID = {json.dumps(pid)};
+    (function () {{
+      var ua = navigator.userAgent;
+      if (/Googlebot|Google-InspectionTool|GoogleOther|bingbot|Yeti|Daumoa/i.test(ua) && !/iPhone|Android.+Mobile/i.test(ua)) return;
+      var q = new URLSearchParams(location.search);
+      q.delete('id');
+      var rest = q.toString();
+      history.replaceState(history.state, '', '/product/?id={qid}' + (rest ? '&' + rest : '') + location.hash);
+    }})();
+  </script>
+  <script>
+''')
+    put(r'<title>[^<]*</title>', f'<title>{e(title)}</title>')
+    put(r'<meta name="description" content="[^"]*">', f'<meta name="description" content="{e(short)}">')
+    put(r'  <!-- 대표 주소\(canonical\)[^\n]*\n', f'''  <link rel="canonical" href="{url}">
+  <link rel="alternate" hreflang="ko" href="{url}">
+  <link rel="alternate" hreflang="en" href="{url}">
+  <link rel="alternate" hreflang="ja" href="{SITE}/ja/product/?id={qid}">
+  <link rel="alternate" hreflang="x-default" href="{url}">
+  <link rel="alternate" media="only screen and (max-width: 640px)" href="{MOBILE}/product/?id={qid}">
+''')
+    put(r'<meta property="og:title" content="[^"]*">', f'<meta property="og:title" content="{e(title)}">')
+    put(r'<meta property="og:description" content="[^"]*">', f'<meta property="og:description" content="{e(short)}">')
+    put(r'<meta property="og:url" content="[^"]*">', f'<meta property="og:url" content="{url}">')
+    put(r'<meta property="og:image" content="[^"]*">', f'<meta property="og:image" content="{e(img_url)}">')
+    # 본문 — 상품 화면과 같은 틀 (곧 product.js 가 지금 내용으로 다시 그림)
+    first = re.sub(r'(#(?:white|grad|tall|[xy]\d{1,3}))+$', '', str((p.get('images') or [p['image']])[0]))
+    paras = f'<p class="pd__desc">{e(desc)}</p>' if desc else ''
+    plain = ' is-plain' if p.get('plain') else ''
+    body = (f'<div class="pd__media"><figure class="pd__img{plain} is-main"><img src="{e(first)}" alt="{e(name)}" width="750" height="1000"></figure></div>'
+            f'<div class="pd__info"><div class="pd__inner"><div class="pd__head"><div class="pd__head-text"><h1 class="pd__name">{e(name)}</h1>'
+            f'<p class="pd__sci">{e(sci)}</p></div></div>{paras}</div></div>')
+    put(r'<main class="pd" id="main" data-product></main>', f'<main class="pd" id="main" data-product>{body}</main>')
+    return t
+
+
+def sitemap_xml(ids):
+    urls = [SITE + x for x in MAIN_PAGES] + [f'{SITE}/ja{x}' for x in MAIN_PAGES] \
+        + [f'{SITE}/product/{urllib.request.quote(i, safe="")}/' for i in ids]
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+            + ''.join(f'  <url>\n    <loc>{html.escape(u)}</loc>\n  </url>\n' for u in urls) + '</urlset>\n')
+
+
 def write_if_changed(path, data, changed):
     mode = 'wb' if isinstance(data, bytes) else 'w'
     old = None
@@ -228,6 +314,8 @@ def main():
     CHECK = ap.parse_args().check
     products = fetch_products()
     changed, keep = [], set()
+    with open(os.path.join(PROD_DIR, 'index.html'), encoding='utf-8') as f:
+        template = f.read()
     for p in products:
         pid = p['id']
         if not re.fullmatch(r'[A-Za-z0-9._-]+', pid):
@@ -242,12 +330,15 @@ def main():
         img_url = f'{SITE}/assets/img/share/{pid}.jpg?v={hashlib.sha1(jpg).hexdigest()[:10]}'
         write_if_changed(os.path.join(IMG_DIR, f'{pid}.jpg'), jpg, changed)
         write_if_changed(os.path.join(PAGE_DIR, pid, 'index.html'), page_html(p, img_url), changed)
+        write_if_changed(os.path.join(PROD_DIR, pid, 'index.html'), product_html(p, img_url, template), changed)
+    write_if_changed(SITEMAP, sitemap_xml(sorted(keep)), changed)
     # 없어진 · 숨긴 상품의 페이지 · 이미지 정리
-    for d in (sorted(os.listdir(PAGE_DIR)) if os.path.isdir(PAGE_DIR) else []):
-        if d not in keep and os.path.isdir(os.path.join(PAGE_DIR, d)):
-            changed.append(f'p/{d}/ (삭제)')
-            if not CHECK:
-                shutil.rmtree(os.path.join(PAGE_DIR, d))
+    for base in (PAGE_DIR, PROD_DIR):
+        for d in (sorted(os.listdir(base)) if os.path.isdir(base) else []):
+            if d not in keep and os.path.isdir(os.path.join(base, d)):
+                changed.append(f'{os.path.basename(base)}/{d}/ (삭제)')
+                if not CHECK:
+                    shutil.rmtree(os.path.join(base, d))
     for f in (sorted(os.listdir(IMG_DIR)) if os.path.isdir(IMG_DIR) else []):
         if f.endswith('.jpg') and f[:-4] not in keep:
             changed.append(f'assets/img/share/{f} (삭제)')

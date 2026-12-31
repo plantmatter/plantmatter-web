@@ -21,7 +21,7 @@
 
   const main = document.querySelector('[data-product]');
   const crumb = document.querySelector('[data-pd-crumb]');
-  let p = S.find(new URLSearchParams(location.search).get('id'));
+  let p = S.find(new URLSearchParams(location.search).get('id') || window.PM_PID);   // PM_PID = 검색엔진용 상품 주소 /product/<id>/ (tools/make_share_pages.py)
   let max = S.maxQty(p);
   let qty = 1;
 
@@ -160,7 +160,7 @@
   };
 
   /* 줄이 칸보다 길 때 (사장님 지시 2026-12-29 '가지수가 많아지면 짤리는데' · 시안 B '한 줄 + 화살표')
-     PC: 칸이 반쯤 잘리지 않게 딱 맞는 개수(--n)만 보이고 ‹ › 로 한 화면씩 · 모바일: 밀기 + 아래 위치 선 (어느 쪽이 보일지는 사이트마다 style.css)
+     PC: 칸이 반쯤 잘리지 않게 딱 맞는 개수(--n)만 보이고 ‹ › 로 한 화면씩 · 모바일: 밀기만 (화살표 · 위치 선을 보일지는 사이트마다 style.css)
      지금 식물이 안 보이면 보이는 곳으로 — 이 줄에서 다른 식물을 눌러 넘어가도 보던 자리 그대로 */
   const sibParts = (nav) => {
     const list = nav.querySelector('.pd-sib__list');
@@ -712,9 +712,34 @@
     if (p && p.id === id) paintRestock();
   });
 
+  /* 검색엔진에 알리는 이 상품의 대표 주소 · 소개 (사장님 지시 2026-12-31 '검색 등록') — 상품마다 다른 주소로 알려야 하나씩 검색됨
+     한국어 · 영어 = https://plantmatter.kr/product/<id>/ (tools/make_share_pages.py 가 만든 페이지) · 일본어 = /ja/product/?id=<id> · 모바일도 PC 주소를 대표로
+     product/index.html 에는 대표 주소를 적어 두지 않음 (모든 상품이 같은 HTML 이라 여기서 하나만 넣음) */
+  const SITE = 'https://plantmatter.kr';
+  const headLink = (rel, attr, value, href) => {
+    let el = document.head.querySelector(`link[rel="${rel}"]${attr ? `[${attr}="${value}"]` : ''}`);
+    if (!el) { el = document.createElement('link'); el.rel = rel; if (attr) el.setAttribute(attr, value); document.head.appendChild(el); }
+    if (el.getAttribute('href') !== href) el.setAttribute('href', href);
+  };
+  const seoHead = (lang, desc) => {
+    const id = encodeURIComponent(p.id);
+    const base = `${SITE}/product/${id}/`;
+    const ja = `${SITE}/ja/product/?id=${id}`;
+    headLink('canonical', '', '', /^\/ja\//.test(location.pathname) ? ja : base);
+    if (rsSite() === 'pc') {
+      ['ko', 'en', 'x-default'].forEach((l) => headLink('alternate', 'hreflang', l, base));
+      headLink('alternate', 'hreflang', 'ja', ja);
+      headLink('alternate', 'media', 'only screen and (max-width: 640px)', `https://m.plantmatter.kr/product/?id=${id}`);
+    }
+    const text = String(desc || '').replace(/\s+/g, ' ').trim();
+    const meta = document.head.querySelector('meta[name="description"]');
+    if (meta) meta.setAttribute('content', text ? (text.length > 150 ? `${text.slice(0, 149)}…` : text) : [S.textOf(p.name, lang), p.sub, 'PLANT MATTER'].filter(Boolean).join(' — '));
+  };
+
   const render = () => {
     const lang = PM.getLang();
     if (!p) {
+      if (window.PM_PID && main.children.length) return;   // 상품을 못 읽었으면 페이지에 적혀 있는 내용 그대로
       document.title = 'PLANT MATTER';
       main.innerHTML = `<div class="pd-none"><p>${esc(t('notFound'))}</p><a class="btn-line" href="/plant/">${esc(t('backToList'))}</a></div>`;
       crumb.hidden = true;
@@ -727,7 +752,8 @@
     const canBuy = !sold && p.price != null;
     const images = (p.images && p.images.length ? p.images : [p.image]).filter(Boolean);
     const desc = p.desc && (p.desc[lang] || p.desc.ko);
-    document.title = `${name} — PLANT MATTER`;
+    document.title = `${name}${p.sub ? ` ${p.sub}` : ''} — PLANT MATTER`;
+    seoHead(lang, desc);
 
     main.innerHTML = `
       ${mediaHtml(images, name)}

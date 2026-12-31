@@ -46,6 +46,11 @@
 const ORIGINS = ['https://plantmatter.kr', 'https://www.plantmatter.kr', 'https://m.plantmatter.kr'];
 const FROM = 'PLANT MATTER <noreply@plantmatter.kr>';
 const SHIPPING = { fee: 4500, freeOver: 50000 as number | null };   // shop.js 의 shippingFee · freeShippingOver 와 같게
+/* 정식 오픈 전 결제 막기 (사장님 지시 2026-12-31 '정식 오픈 전에는 결제는 불가능하게') — 사이트 assets/js/shop.js 의 config.payOpen 과 같게
+   false 면 새 주문을 만들지 않고(create → 503 closed), 이미 띄워 둔 결제창의 승인도 하지 않음(hook=next → 돈이 빠지지 않음) · 결제 테스트 상품(pm-test-…)만 든 주문은 그대로
+   가상계좌 입금통보 · 주문 조회 · 취소 · 발송 · 재입고 알림은 막지 않음. 오픈할 때 true 로 바꾸고 다시 배포 */
+const PAY_OPEN = false;
+const payClosed = (ids: string[]) => !PAY_OPEN && ids.some((id) => !/^pm-test/.test(id));
 const MAX_LINES = 20;
 const MAX_QTY = 99;
 const CREATE_PER_HOUR = 30;   // 같은 곳(IP)에서 1시간에 만들 수 있는 주문 수
@@ -96,6 +101,9 @@ const APIKEY = (Deno.env.get('INICIS_API_KEY') ?? '').trim();
    상품 tax_free 가 비어 있으면 식물(category)이면 면세. 배송비 · 적립금은 상품 금액 비율대로 나눔 (SHIP_TAX 로 바꿀 수 있음 · 세무사 확인)
    이니시스에 면세 금액(P_TAXFREE) · 부가세(P_TAX)를 넘기는 것은 '부가세 업체정함' 계약 뒤에만 → Supabase 비밀값 INICIS_TAX_SPLIT=1 */
 const TAX_SPLIT = (Deno.env.get('INICIS_TAX_SPLIT') ?? '').trim() === '1';
+/* 구매 영수증 메일의 '(부가세 포함 ₩ …)' — 간이과세자라 1/11 금액이 실제 부가세가 아니어서 숨겨 둠 (사장님 지시 2026-12-31)
+   다시 보이게 하려면 Supabase 비밀값 RECEIPT_VAT=1 (일반과세자로 바뀌었을 때 등 · 파일은 고치지 않아도 됨) */
+const RECEIPT_VAT = (Deno.env.get('RECEIPT_VAT') ?? '').trim() === '1';
 const SHIP_TAX: 'follow' | 'taxable' = 'follow';   // follow = 배송비도 상품 비율대로 면세 · 과세 · taxable = 배송비는 모두 과세
 const taxFreeOf = (p: Record<string, unknown> | null | undefined) => (p?.tax_free == null ? Boolean(p?.category) : p.tax_free === true);
 const taxSplit = (items: { price: number; qty: number; tax_free?: boolean }[], amount: number, shipping = 0) => {
@@ -190,6 +198,7 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
     if (!ID_RE.test(id) || !Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) return json(req, 400, { error: 'invalid', fields: ['items'] });
     want.set(id, (want.get(id) ?? 0) + qty);
   }
+  if (payClosed([...want.keys()])) return json(req, 503, { error: 'closed' });   // 정식 오픈 전
   // 주문자 · 받는 분
   const buyerIn = (b.buyer ?? {}) as Record<string, unknown>;
   const shipIn = (b.ship ?? {}) as Record<string, unknown>;
@@ -544,7 +553,7 @@ const mailMark = async (id: string, key: string, val: string, onlyNew: boolean) 
 };
 
 /* 구매 영수증 칸 (결제 완료 · 입금 확인 메일) — 판매자 · 주문번호 · 결제 일시 · 결제 수단(카드 · 할부 · 승인 번호) · 품목(단가 × 수량) · 합계
-   + 면세 금액 · 과세 금액(부가세 포함) · 부가세 (주문의 amount_tax_free · amount_taxable · vat — web38 · 예전 주문은 없음) */
+   + 면세 금액 · 과세 금액 (부가세 금액은 RECEIPT_VAT=1 일 때만 · 주문의 amount_tax_free · amount_taxable · vat — web38 · 예전 주문은 없음) */
 const receiptBlock = async (o: Record<string, any>, lang: Lang) => {
   const L = M[lang];
   const labels = await itemLabels(o, lang);
@@ -588,7 +597,7 @@ const receiptBlock = async (o: Record<string, any>, lang: Lang) => {
   const card = pi.type === 'CARD' && o.receipt_url;
   const taxRows: [string, string][] = o.amount_tax_free == null || Number(o.amount) <= 0 ? [] : [
     ...(Number(o.amount_tax_free) > 0 ? [[L.taxFreeAmt, won(o.amount_tax_free)] as [string, string]] : []),
-    ...(Number(o.amount_taxable) > 0 ? [[L.taxableAmt, `${won(o.amount_taxable)} (${L.vatIncl} ${won(o.vat ?? 0)})`] as [string, string]] : []),
+    ...(Number(o.amount_taxable) > 0 ? [[L.taxableAmt, `${won(o.amount_taxable)}${RECEIPT_VAT ? ` (${L.vatIncl} ${won(o.vat ?? 0)})` : ''}`] as [string, string]] : []),
   ];
   const cell = 'padding:5px 0;font-size:13px;vertical-align:top';
   const line = 'border-top:1px solid #e8e8e8';
@@ -777,6 +786,11 @@ const handleNext = async (req: Request) => {
   if (p.get('P_MID') !== MID || !IDC.has(idc) || !authTid || Number(p.get('P_AMT')) !== o.amount) {
     await rpc('shop_order_release', { p_id: oid, p_status: 'failed', p_reason: `inicis mismatch ${p.get('P_MID')} ${idc} ${p.get('P_AMT')}` });
     return fail('amount');
+  }
+
+  if (payClosed((Array.isArray(o.items) ? o.items : []).map((i: { id?: unknown }) => String(i?.id ?? '')))) {   // 정식 오픈 전 — 막기 전에 띄워 둔 결제창
+    await rpc('shop_order_release', { p_id: oid, p_status: 'failed', p_reason: 'closed (before opening)' });
+    return fail('closed');
   }
 
   // 재고 잡기 (모자라면 승인하지 않음 → 결제되지 않음)

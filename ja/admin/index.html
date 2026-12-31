@@ -21,6 +21,7 @@
       } catch (e) {}
       /* 언어: 직접 고른 언어 → 브라우저 언어(한국어·일본어) → 영어 */
       var nav = (navigator.language || '').toLowerCase();
+      if (/Googlebot|Google-InspectionTool|GoogleOther|bingbot|Yeti|Daumoa/i.test(navigator.userAgent)) nav = 'ko';   /* 검색 로봇은 영어 브라우저로 들어와서 — 한국어 화면을 읽게 */
       var hasSaved = LANGS.indexOf(saved) > -1;
       document.documentElement.lang = hasSaved ? saved : nav.indexOf('ko') === 0 ? 'ko' : nav.indexOf('ja') === 0 ? 'ja' : 'en';
       var phone = /iPhone|iPod|Android.+Mobile|Windows Phone|Mobile.+Firefox|Opera Mini/i.test(navigator.userAgent);
@@ -63,11 +64,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://qssrtzvipwvxcfszxomo.supabase.co" crossorigin>   <!-- 제품 목록(Supabase)을 빨리 읽도록 미리 연결 -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;0,700;0,800;1,300;1,700&family=Noto+Sans+KR:wght@300;700&family=Noto+Sans+JP:wght@300;700&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261230c2">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261231i">
 </head>
 <body class="page-sub page-adm">
   <!-- 상단 바 · PLANT 메뉴 (공통: assets/js/layout.js) -->
-  <script src="/assets/js/layout.js?v=20261230c2"></script>
+  <script src="/assets/js/layout.js?v=20261231i"></script>
   <script>PM_LAYOUT.top()</script>
 
   <!-- ───────── 관리자 페이지 — assets/js/admin.js (관리자 명단 public.app_admins 의 계정만) ───────── -->
@@ -132,10 +133,19 @@
         <button class="icon-btn drawer__close" type="button" data-adm-close aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
       </header>
       <form class="adm-editor__body" data-adm-form novalidate>
-        <div class="adm-editor__photo">
-          <span class="adm-editor__img" data-adm-img><span>사진 없음</span></span>
-          <label class="btn-line adm-editor__pick">사진 고르기<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
-          <p class="field__hint">세로 3:4 (750×1000) 로 가운데를 기준으로 맞춰 올립니다. 배경 정리 · 톤 보정은 되지 않으니 보정한 사진을 올려 주세요.</p>
+        <!-- 사진 — 대표 크게 · 최대 5장 · 끌어서 순서 바꾸기 (사장님 지시 2026-12-31 · 시안 B · admin.js '상품 사진') -->
+        <div class="ph" data-ph-box>
+          <p class="ph__head"><b>사진</b><span data-ph-n>0 / 5</span></p>
+          <div class="ph__grid">
+            <button class="ph__c is-empty" type="button" data-ph="0" disabled><i></i><em></em></button>
+            <button class="ph__c is-empty" type="button" data-ph="1" disabled><i></i><em></em></button>
+            <button class="ph__c is-empty" type="button" data-ph="2" disabled><i></i><em></em></button>
+            <button class="ph__c is-empty" type="button" data-ph="3" disabled><i></i><em></em></button>
+            <button class="ph__c is-empty" type="button" data-ph="4" disabled><i></i><em></em></button>
+          </div>
+          <input class="ph__file" type="file" name="photo" accept="image/jpeg,image/png,image/webp" multiple tabindex="-1" aria-hidden="true">
+          <div class="ph__bar" data-ph-bar hidden><span></span><button type="button" data-ph-do="prev">‹ 앞으로</button><button type="button" data-ph-do="next">뒤로 ›</button><button type="button" data-ph-do="first">대표로</button><button class="is-del" type="button" data-ph-do="del">빼기</button></div>
+          <p class="field__hint">사진을 끌어서(휴대폰은 잠깐 누른 뒤) 순서를 바꿉니다. 첫 번째가 대표 사진입니다. 여러 장을 한 번에 골라도 됩니다. 세로 3:4 로 가운데를 맞춰 올리며, 배경 정리 · 톤 보정은 되지 않으니 보정한 사진을 올려 주세요.</p>
         </div>
         <div class="field"><label for="a-id">ID (주소에 쓰임 · 영문 소문자 · 숫자 · -)</label><input id="a-id" name="id" maxlength="80" autocomplete="off" placeholder="예: ficus-punctata"></div>
         <div class="field"><label for="a-ko">이름 (한국어)</label><input id="a-ko" name="name_ko" maxlength="120" placeholder="예: 피커스 푼타타 · 같은 종 여러 개체는 끝에 #1, #2"></div>
@@ -311,14 +321,14 @@
   <!-- 하단 · 검색 · 언어 창 (공통: assets/js/layout.js) -->
   <script>PM_LAYOUT.bottom()</script>
 
-  <script src="/assets/js/i18n.js?v=20261230c2" defer></script>
-  <script src="/assets/js/main.js?v=20261230c2" defer></script>
-  <script src="/assets/js/products.js?v=20261230c2" defer></script>
-  <script src="/assets/js/shop.js?v=20261230c2" defer></script>
-  <script src="/assets/js/cart.js?v=20261230c2" defer></script>
+  <script src="/assets/js/i18n.js?v=20261231i" defer></script>
+  <script src="/assets/js/main.js?v=20261231i" defer></script>
+  <script src="/assets/js/products.js?v=20261231i" defer></script>
+  <script src="/assets/js/shop.js?v=20261231i" defer></script>
+  <script src="/assets/js/cart.js?v=20261231i" defer></script>
   <script src="/assets/vendor/supabase-2.118.0.js" defer></script>
-  <script src="/assets/js/auth.js?v=20261230c2" defer></script>
-  <script src="/assets/js/events.js?v=20261230c2" defer></script>
-  <script src="/assets/js/admin.js?v=20261230c2" defer></script>
+  <script src="/assets/js/auth.js?v=20261231i" defer></script>
+  <script src="/assets/js/events.js?v=20261231i" defer></script>
+  <script src="/assets/js/admin.js?v=20261231i" defer></script>
 </body>
 </html>

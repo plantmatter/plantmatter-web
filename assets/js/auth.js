@@ -200,6 +200,8 @@
       if (/id_taken|shop_customers_id_unique/.test(msg)) return 'errIdTaken';
       if (/id_invalid/.test(msg)) return 'errIdFormat';
       if (/phone_taken|shop_customers_phone_one/.test(msg)) return 'errPhoneTaken';   /* 휴대폰 번호 하나당 한 계정 (supabase/web45) */
+      if (/phone_required/.test(msg)) return 'errPhone';   /* 휴대폰 번호 필수 (supabase/web50) */
+      if (/signup_closed/.test(msg)) return 'errSignupClosed';   /* 정식 오픈 전 (supabase/web49) */
       if (/name_required/.test(msg)) return 'errRealName';
       if (/address_limit/.test(msg)) return 'addrLimit';
       if (code === '42P01' || code === 'PGRST202' || code === 'PGRST205' || /shop_customers|shop_addresses|save_shop_customer|schema cache/i.test(msg)) return 'errSetup';
