@@ -96,6 +96,9 @@ const APIKEY = (Deno.env.get('INICIS_API_KEY') ?? '').trim();
    상품 tax_free 가 비어 있으면 식물(category)이면 면세. 배송비 · 적립금은 상품 금액 비율대로 나눔 (SHIP_TAX 로 바꿀 수 있음 · 세무사 확인)
    이니시스에 면세 금액(P_TAXFREE) · 부가세(P_TAX)를 넘기는 것은 '부가세 업체정함' 계약 뒤에만 → Supabase 비밀값 INICIS_TAX_SPLIT=1 */
 const TAX_SPLIT = (Deno.env.get('INICIS_TAX_SPLIT') ?? '').trim() === '1';
+/* 구매 영수증 메일의 '(부가세 포함 ₩ …)' — 간이과세자라 1/11 금액이 실제 부가세가 아니어서 숨겨 둠 (사장님 지시 2026-12-31)
+   다시 보이게 하려면 Supabase 비밀값 RECEIPT_VAT=1 (일반과세자로 바뀌었을 때 등 · 파일은 고치지 않아도 됨) */
+const RECEIPT_VAT = (Deno.env.get('RECEIPT_VAT') ?? '').trim() === '1';
 const SHIP_TAX: 'follow' | 'taxable' = 'follow';   // follow = 배송비도 상품 비율대로 면세 · 과세 · taxable = 배송비는 모두 과세
 const taxFreeOf = (p: Record<string, unknown> | null | undefined) => (p?.tax_free == null ? Boolean(p?.category) : p.tax_free === true);
 const taxSplit = (items: { price: number; qty: number; tax_free?: boolean }[], amount: number, shipping = 0) => {
@@ -544,7 +547,7 @@ const mailMark = async (id: string, key: string, val: string, onlyNew: boolean) 
 };
 
 /* 구매 영수증 칸 (결제 완료 · 입금 확인 메일) — 판매자 · 주문번호 · 결제 일시 · 결제 수단(카드 · 할부 · 승인 번호) · 품목(단가 × 수량) · 합계
-   + 면세 금액 · 과세 금액(부가세 포함) · 부가세 (주문의 amount_tax_free · amount_taxable · vat — web38 · 예전 주문은 없음) */
+   + 면세 금액 · 과세 금액 (부가세 금액은 RECEIPT_VAT=1 일 때만 · 주문의 amount_tax_free · amount_taxable · vat — web38 · 예전 주문은 없음) */
 const receiptBlock = async (o: Record<string, any>, lang: Lang) => {
   const L = M[lang];
   const labels = await itemLabels(o, lang);
@@ -588,7 +591,7 @@ const receiptBlock = async (o: Record<string, any>, lang: Lang) => {
   const card = pi.type === 'CARD' && o.receipt_url;
   const taxRows: [string, string][] = o.amount_tax_free == null || Number(o.amount) <= 0 ? [] : [
     ...(Number(o.amount_tax_free) > 0 ? [[L.taxFreeAmt, won(o.amount_tax_free)] as [string, string]] : []),
-    ...(Number(o.amount_taxable) > 0 ? [[L.taxableAmt, `${won(o.amount_taxable)} (${L.vatIncl} ${won(o.vat ?? 0)})`] as [string, string]] : []),
+    ...(Number(o.amount_taxable) > 0 ? [[L.taxableAmt, `${won(o.amount_taxable)}${RECEIPT_VAT ? ` (${L.vatIncl} ${won(o.vat ?? 0)})` : ''}`] as [string, string]] : []),
   ];
   const cell = 'padding:5px 0;font-size:13px;vertical-align:top';
   const line = 'border-top:1px solid #e8e8e8';

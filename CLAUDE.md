@@ -222,7 +222,8 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - **면세 상품** (사장님 지시 2026-12-15 · 네이버 스마트스토어의 상품별 '부가세: 면세'처럼): 식물 = 면세(국내에서 기르거나 증식한 관상용 식물 · 미가공 농산물 · 부가가치세법 제26조) · 화분 · 비바리움 등 제품 = 과세
   `shop_products.tax_free` (supabase/web38 · 비어 있으면 식물이면 면세) · 관리자 제품 편집 '면세 상품' 칸 (새 식물은 켜짐) · 목록 줄에 '면세'
   주문마다 결제 서버(shop-payment `taxSplit`)가 `amount_tax_free` · `amount_taxable`(부가세 포함) · `vat` 저장 — 배송비 · 적립금은 상품 금액 비율대로 (`SHIP_TAX` = follow · 세무사 확인 후 'taxable' 로 바꿀 수 있음)
-  구매 영수증 메일에 면세 금액 · 과세 금액(부가세 포함) · 주문 관리 › 한눈에 매출에 면세 · 과세 · 부가세 합계 (admin_sales_stats)
+  **구매 영수증 메일의 '(부가세 포함 ₩ …)' 는 숨겨 둠 · 필요하면 다시 보이게** (사장님 지시 2026-12-31 '뺏다가 필요하면 보이게' — 간이과세자라 1/11 금액이 실제 부가세가 아님): 다시 보이려면 Supabase Edge Function 비밀값 `RECEIPT_VAT=1` (지우면 다시 숨김 · 코드 수정 · 재배포 필요 없음 · shop-payment `receiptBlock`) · 주문마다 저장하는 `vat` 값은 그대로 저장
+  구매 영수증 메일에 면세 금액 · 과세 금액 · 주문 관리 › 한눈에 매출에 면세 · 과세 합계 (admin_sales_stats)
   **이니시스로 면세 금액(P_TAXFREE) · 부가세(P_TAX)를 넘기는 것은 '부가세 업체정함' 계약 뒤에만** — 실제 상점 아이디 받을 때 함께 신청 → 켜지면 Supabase 비밀값 `INICIS_TAX_SPLIT=1` (그 전엔 카드 전표가 전부 과세)
 - **실제 결제 시작 (2026-12-21)**: Supabase Secrets `INICIS_MID`(plantmat46) · `INICIS_HASHKEY` · `INICIS_API_KEY` 넣음 → 서버가 실제 상점으로 결제 (test = false · 재고 실제로 줄어듦) · 사이트 shop.js `payTest: false` ('테스트 결제 모드' 표시 끔) · `INICIS_TAX_SPLIT` 은 부가세 업체정함 승인 뒤
   **첫 실결제 성공 (2026-12-28)**: pm-test-1000 · 신한카드 1,000원 승인(승인 번호 있음) → 주문 완료 메일 → 관리자 [주문 취소]로 취소 · 취소 메일까지 정상 (PM20261228EDS7SVL5SX) — 2026-12-21 엔 코드 01 '상점 서비스가 개시 상태가 아닙니다'였음 → 이니시스 상점 개시됨
