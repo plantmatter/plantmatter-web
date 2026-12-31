@@ -2044,3 +2044,35 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 .ph .field__hint { margin: 12px 0 0; }
 .ph-ghost { position: fixed; top: 0; left: 0; z-index: 60; aspect-ratio: 3 / 4; overflow: hidden; background: #fff; box-shadow: 0 12px 28px rgba(0, 0, 0, .22); outline: 1.5px solid var(--text); pointer-events: none; }
 .ph-ghost img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* ---------- 주문 관리 › 세금 = 시안 B '부가세 신고 준비표' (사장님 지시 2026-12-31 · admin-orders.js '세금') ---------- */
+.adt { font-variant-numeric: tabular-nums; }
+.adt p { margin: 0; }
+.adt__top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin: 0 0 24px; }
+.adt__per { display: flex; align-items: baseline; gap: 8px; margin-left: -8px !important; font-size: 18px; }
+.adt__per button { padding: 4px 8px; border: 0; background: none; font: inherit; color: var(--muted); cursor: pointer; }
+.adt__per button:hover { color: var(--text); }
+.adt__per button:disabled { color: #d4d4d0; cursor: default; }
+.adt__due { font-size: 13px; color: #c0661c; }
+.adt__due.is-past { color: var(--muted); }
+.adt__sum { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 0 0 32px; padding: 20px 22px; border-radius: 14px; background: #f6f6f4; font-size: 14px; }
+.adt__sum small { display: block; margin-top: 5px; font-size: 12px; color: var(--muted); }
+.adt__sum b { font-size: 22px; font-weight: 400; white-space: nowrap; }
+.adt__sec { margin: 0 0 30px; }
+.adt__sec h3 { margin: 0 0 12px; font-size: 14px; font-weight: 500; }
+.adt__sec h3 small { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--muted); }
+.adt table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.adt th, .adt td { padding: 12px 0; border-bottom: 1px solid var(--line); text-align: right; font-weight: 400; white-space: nowrap; }
+.adt th:first-child, .adt td:first-child { text-align: left; }
+.adt thead th { padding-top: 0; font-size: 12px; color: var(--muted); border-bottom-color: #cfcfcb; }
+.adt tfoot td { font-weight: 500; border-bottom-color: var(--text); }
+.adt__more { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 13px; }
+.adt__more summary { display: flex; justify-content: space-between; padding: 14px 0; list-style: none; cursor: pointer; }
+.adt__more summary::-webkit-details-marker { display: none; }
+.adt__more summary::after { content: '+'; font-weight: 300; }
+.adt__more[open] summary::after { content: '−'; }
+.adt__more table { margin: 6px 0 18px; }
+.adt__off { display: flex; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.adt .adt__xls { width: auto; height: 46px; margin: 26px 0 0; padding: 0 26px; border-radius: 999px; font-size: 13px; }
+.adt .adt__xls:disabled { cursor: default; }
+.adt .adt__note { margin: 14px 0 0; font-size: 12px; line-height: 1.7; color: var(--muted); }
