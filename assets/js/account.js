@@ -1145,7 +1145,7 @@
         if (idKey === 'errIdTaken' || idKey === 'errIdFormat') {
           infoCheck.setErr(nameInput, idKey);
           nameInput.focus();
-        } else if (idKey === 'errPhoneTaken') {
+        } else if (idKey === 'errPhoneTaken' || idKey === 'errPhone') {
           infoCheck.setErr(infoForm.elements.phone, idKey);
           infoForm.elements.phone.focus();
         } else if (locked) {
@@ -1225,7 +1225,10 @@
         else { PM.toast(t('welcome')); done(); }
       } catch (err) {
         /* 휴대폰 번호 하나당 한 계정 (supabase/web45): 가입 트리거가 막으면 Supabase 는 'phone_taken' (예전 방식이면 'Database error saving new user' — auth.users 트리거는 그것 하나) */
-        if (A.errorKey(err) === 'errPhoneTaken' || /database error saving new user/i.test(String((err && err.message) || ''))) {
+        if (A.errorKey(err) === 'errPhone') {   // 휴대폰 번호 필수 (supabase/web50)
+          check.setErr(form.elements.phone, 'errPhone');
+          form.elements.phone.focus();
+        } else if (A.errorKey(err) === 'errPhoneTaken' || /database error saving new user/i.test(String((err && err.message) || ''))) {
           check.setErr(form.elements.phone, 'errPhoneTaken');
           form.elements.phone.focus();
         } else showErr(form, err);

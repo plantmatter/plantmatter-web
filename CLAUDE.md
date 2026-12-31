@@ -232,7 +232,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - **정식 오픈 전 — 결제를 막아 둠 (지금)** (사장님 지시 2026-12-31 '정식 오픈 전에는 결제는 불가능하게'): 사이트 shop.js `config.payOpen: false` + 결제 서버 shop-payment `PAY_OPEN = false` (둘 다 — 화면을 거치지 않은 주문도 503 `closed` · 막기 전에 띄워 둔 결제창도 승인하지 않아 돈이 빠지지 않음)
   **오픈할 때**: 서버 `PAY_OPEN = true` → shop-payment 다시 배포(verify_jwt=false) → 두 저장소 shop.js `payOpen: true` · 배포 버전 올림 · make_ja_pages · make_share_pages → 적은 금액으로 실결제 한 번 확인 · 가상계좌 입금통보 · 주문 조회 · 취소 · 발송 · 재입고 알림은 막혀 있는 동안에도 됨
 - **정식 오픈 전 — 회원가입도 막아 둠 (지금) = 시안 B '버튼 잠금형'** (사장님 지시 2026-12-31 '당장은 가입이랑 결제를 막아둘 수 있어?' → 시안 A 안내 화면 · B · C 숨김 중 B): 로그인 화면 [회원가입]이 회색 '회원가입 오픈 준비 중' + 위 글씨 '정식 오픈 후 가입하실 수 있습니다' · 비회원 주문 조회 화면의 [회원가입]도 같게 · /account/signup/ 으로 바로 오면 로그인 화면으로
-  사이트 shop.js `config.joinOpen: false`(`joinClosed`) + DB `private.shop_signup_open()` = false (supabase/web49_signup_open.sql · 화면을 거치지 않은 쇼핑몰 가입도 `signup_closed` 로 거절 → 계정 · 메일 안 생김) · **앱 가입 · 기존 회원 로그인 · 비밀번호 찾기는 그대로** (Supabase 전체 가입 끄기는 앱까지 막으므로 쓰지 않음)
+  사이트 shop.js `config.joinOpen: false`(`joinClosed`) + DB `private.shop_signup_open()` = false (supabase/web49_signup_open.sql · 화면을 거치지 않은 쇼핑몰 가입도 `signup_closed` 로 거절 → 계정 · 메일 안 생김) · web49 파일 전체를 다시 실행하지 말 것(가입 함수는 web50 이 다시 고침 · `shop_signup_open` 만 바꿈) · **앱 가입 · 기존 회원 로그인 · 비밀번호 찾기는 그대로** (Supabase 전체 가입 끄기는 앱까지 막으므로 쓰지 않음)
   **오픈할 때**: `private.shop_signup_open()` 을 `select true` 로 + 두 저장소 shop.js `joinOpen: true` (위 결제 열기와 함께)
 - 결제 막기 내력: 2026-12-23 '지금은 결제할 수 없다는 문구 띄워줘'로 막았다가 같은 날 '결제 다시 열기'로 되돌림 (카드사 심사는 상점이 운영 중인 상태에서 결제창이 열리는지 봄 · 막아 두면 '준비 중' 사이트로 보여 심사가 늦어지거나 반려될 수 있음 → 심사 · 간편결제 신청이 들어가 있으면 그동안은 열어 둘지 사장님께 여쭐 것)
   false 로 바꾸면: 장바구니 합계 아래 · 주문/결제 화면 제목 아래에 '지금은 결제할 수 없습니다' 안내 + [1:1 문의하기] · 장바구니 [주문하기]와 결제 버튼('오픈 준비 중')을 막음 · 결제 화면의 '비회원으로도 바로 주문할 수 있습니다' 줄은 숨김 — checkout.js `syncClosed` · cart.js · shop.js `payClosed` · i18n `payClosed*` · style.css `.co__closed` `.cart__closed` · 결제 테스트 상품(pm-test-…)만 든 주문은 막지 않음 (두 저장소 shop.js 같게)
@@ -294,6 +294,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - 회원 주문이 '배송 완료'가 되면 상품 금액(배송비 · 적립금 사용분 제외)의 **1%** 적립 (원 단위 버림) · '배송 완료'에서 되돌리면 자동 회수 — DB 트리거 (supabase/web26_points.sql · 표 `shop_points`)
 - 테스트 결제(test) · 비회원 주문은 적립 안 함 · 유효기간 없음 · 탈퇴 시 삭제
 - **회원가입 축하 적립금 5,000P** (사장님 지시 2026-12-28 '첫 가입 고객 전원 5000 적립금 증정' · supabase/web46): 쇼핑몰 회원이 **이메일 인증을 마치는 순간** 한 번 (auth.users 트리거 `zz_shop_signup_bonus_ins/upd` → `private.grant_signup_bonus`) · 적립금 종류 `bonus`(화면 이름 i18n `ptsBonus` '회원가입 축하 적립금' · 관리자 내역 '가입 축하 적립금') · 금액 = SQL `signup_bonus_amount()`
+  **휴대폰 번호 하나에 한 번만 · 번호가 없으면 주지 않음** (2026-12-31 · web50 · 아래 '회원가입 이름 · 휴대폰 번호')
   **사용 조건 없음 · 유효기간 없음**(다른 적립금과 같음 · 사장님 결정) · 2026-12-28 기존 회원 4명에게도 한 번 지급 · **탈퇴 후 같은 휴대폰 번호로 재가입하면 다시 주지 않음** — 번호는 되돌릴 수 없는 값(HMAC-SHA256 · 비밀 키 `private.app_secret`)으로만 `private.signup_bonus_phones` 에 · 받은 회원이 번호를 바꾸면 새 번호도 · 탈퇴 후 1년 보관(cron `signup-bonus-cleanup`) · 개인정보처리방침 2027-01-04 시행 → 그 전 탈퇴는 바로 지움
   이용약관 제16조의2 ⑧ · 부칙 ⑤ · 개인정보처리방침(처리 항목 · 보유 기간 · 13. 변경) · i18n `ptsRule2` · help.js 적립금 답 · 공지 '회원가입 축하 적립금 지급 및 개인정보처리방침 개정 안내' — 금액을 바꾸면 이곳 모두와 SQL 함수를 같게
   휴대폰 번호는 인증하지 않으므로(PASS 안 씀) 새 이메일 + 다른 번호로 계정을 여러 개 만들면 여러 번 받을 수 있음 — 늘면 사용 조건(일정 금액 이상 주문 등)을 다시 정할 것
@@ -423,6 +424,8 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 
 - **가입 화면 '이름' 칸 (필수 · 아이디 바로 위)** = `shop_customers.real_name` (40자 · 글자로 시작 · 숫자 · 기호 없이 · form.js `realname`) — 가입 metadata `shop.real_name` → 트리거 `create_shop_customer` 가 복사 (supabase/web45)
   마이페이지 › 회원 정보: 보기 둘째 줄 '이름' · 고치기 칸은 **선택**(예전 가입자에게 새로 받도록 강요하지 않음) · 저장 = `set_my_real_name` (본인인증한 계정은 고정) · 결제 화면 주문자 이름에 미리 채움 (checkout.js)
+- **휴대폰 번호 필수 · 가입 축하 적립금은 번호 하나에 한 번** (사장님 지시 2026-12-31 '가입시 포인트 중복 방지를 위해서 핸드폰 번호를 필수로 넣게 하자' · supabase/web50): 가입 · 회원 정보 저장 모두 휴대폰 번호(010 · 011 · 016~019)가 없으면 서버가 `phone_required` 로 거절 (화면은 form.js `mobile` 규칙 · 서버 `private.is_mobile` — 두 곳 같게 · 배송지 · 결제 · 문의 연락처는 예전 `phone` 규칙 그대로)
+  번호가 없는 계정에는 적립금을 주지 않음 (확인 메일을 안 끝낸 계정이 같은 번호로 새로 가입해 번호를 내준 뒤 나중에 인증을 마치면 한 번 더 받던 것을 막음) · 그 계정이 회원 정보에 처음 쓰는 번호를 넣으면 그때 지급 · 문자 인증은 안 하므로 지어낸 번호까지는 못 막음
 - **휴대폰 번호 하나 = 계정 하나** — 고유 색인 `shop_customers_phone_one` · 가입 트리거가 가입 자체를 막음(계정 · 메일 안 생김 · Supabase 응답 500 `phone_taken`) → 가입 화면 휴대폰 칸에 i18n `errPhoneTaken` · 회원 정보에서 남의 번호로 바꾸면 `save_shop_customer` 가 막음
   확인 메일(코드)을 끝내지 않은 계정은 번호를 차지하지 않음 (같은 번호로 새로 가입하면 그 계정 번호를 비움 · `shop_phone_release`) · **번호 가입 여부를 미리 묻는 공개 함수는 두지 않음** (아무 번호나 가입 여부를 알아볼 수 있게 되므로 — 가입 요청은 Supabase 가 횟수 제한)
 - 개인정보처리방침 회원가입 수집 항목에 '이름' (2026-12-22 · 가입 동의 문구 i18n `privacyText`) · 공지 '개인정보처리방침 개정 안내 — 재입고 알림 반복 · 회원가입 이름' 4번 항목

@@ -1,7 +1,8 @@
 -- PLANT MATTER — 정식 오픈 전 쇼핑몰 회원가입 막기 (사장님 지시 2026-12-31 '당장은 가입이랑 결제를 막아둘 수 있어?' → 시안 B 버튼 잠금형)
 -- 사이트 화면은 assets/js/shop.js 의 config.joinOpen 이 막고, 이 파일은 화면을 거치지 않은 가입까지 막습니다.
 -- 가입 정보에 shop 이 들어 있는 가입(= 쇼핑몰 회원가입)만 막음 → 계정 · 확인 메일이 생기지 않음 · 앱 가입 · 기존 회원 로그인 · 비밀번호 찾기는 그대로
--- 오픈할 때: 아래 함수를 select true 로 바꿔 다시 실행 + 두 저장소 shop.js 의 joinOpen: true
+-- 오픈할 때: 아래 private.shop_signup_open() 만 select true 로 바꿔 실행 + 두 저장소 shop.js 의 joinOpen: true
+--   ※ 이 파일 전체를 다시 실행하지 말 것 — create_shop_customer 는 web50(휴대폰 번호 필수)이 다시 고침
 create or replace function private.shop_signup_open() returns boolean
 language sql stable set search_path = ''
 as $$ select false $$;
