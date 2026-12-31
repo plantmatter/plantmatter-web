@@ -526,7 +526,7 @@
     if (i.claim) return 'claimed';
     return i.dlv && ['shipped', 'delivered'].includes(o.status) ? 'ready' : 'hold';
   };
-  /* 자동 확정인지 (손님이 직접 누른 것이 아닌지) — 이니시스 통보 auto · 통보가 없으면 우리 홈페이지의 자동 확정(site_auto · 배송 완료 후 7일 · 사장님 지시 2026-12-31 '네이버처럼 우리 홈페이지에서') */
+  /* 자동 확정인지 (손님이 직접 누른 것이 아닌지) — 이니시스 통보 auto · 통보가 없으면 우리 홈페이지의 자동 확정(site_auto · 배송 완료 후 3일 · 사장님 지시 2026-12-31 '네이버처럼 우리 홈페이지에서' · '3일후 자동 확정으로') */
   const escrowAuto = (o) => {
     const i = (o && o.escrow_info) || {};
     return i.state === 'auto' || (!['confirm', 'forced'].includes(i.state) && Boolean(i.site_auto) && i.claim !== 'confirm');

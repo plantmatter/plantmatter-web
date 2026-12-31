@@ -197,12 +197,12 @@
     const warn = (x) => `<span class="adm-card__warn">${x}</span>`;
     const m = escAt(o);
     const at = m ? ` (${m[1]}.${m[2]}.${m[3]}${m[4] ? ` ${m[4]}:${m[5]}` : ''})` : '';
-    const text = step === 'confirm' && !escFinal(i) ? `${window.PM_SHOP.escrowAuto(o) ? '자동 구매 확정' : '구매 확정'}${at} — 배송 완료 후 7일이 지나 홈페이지에서 확정\n정산은 이니시스가 확정한 뒤에 됩니다. 이니시스의 확정 통보는 아직 오지 않았습니다.`
+    const text = step === 'confirm' && !escFinal(i) ? `${window.PM_SHOP.escrowAuto(o) ? '자동 구매 확정' : '구매 확정'}${at} — 배송 완료 후 3일이 지나 홈페이지에서 확정\n정산은 이니시스가 확정한 뒤에 됩니다. 이니시스의 확정 통보는 아직 오지 않았습니다.`
       : step === 'confirm' ? `${{ confirm: '구매 확정', auto: '자동 구매 확정', forced: '강제 구매 확정' }[i.state]}${at}`
       : step === 'refund' ? (i.state === 'dncf' ? '구매 거절 확인' : '거래 취소')
       : step === 'deny' ? `${warn(`구매 거절${i.deny_msg ? ` — ${esc(i.deny_msg)}` : ''}`)}\n고객에게 연락해 상품을 돌려받은 뒤, 이니시스 가맹점관리자에서 거절 확인(환불)을 해 주세요.`
       : step === 'claimed' ? `고객이 구매 확정을 눌렀습니다 (${esc(when(i.claim_at))}) — 이니시스 통보를 기다리는 중`
-      : step === 'ready' ? `이니시스 배송 등록 완료 — 고객의 구매 확정을 기다리는 중\n${o.status === 'delivered' ? `확정하지 않으면 ${escDue(o) ? `${escDue(o)}에` : '배송 완료 7일 뒤에'} 홈페이지에서 자동 확정됩니다.` : '[배송 완료]로 바꾸면 그날부터 7일이 지난 뒤 홈페이지에서 자동 확정됩니다.'}`
+      : step === 'ready' ? `이니시스 배송 등록 완료 — 고객의 구매 확정을 기다리는 중\n${o.status === 'delivered' ? `확정하지 않으면 ${escDue(o) ? `${escDue(o)}에` : '배송 완료 3일 뒤에'} 홈페이지에서 자동 확정됩니다.` : '[배송 완료]로 바꾸면 그날부터 3일이 지난 뒤 홈페이지에서 자동 확정됩니다.'}`
       : o.status === 'canceled' ? '취소된 주문' : o.delivery === 'pickup' ? '매장에서 드린 뒤 [수령 완료로 표시]를 누르면 이니시스에 배송 등록되고, 고객이 구매 확정할 수 있습니다' : '송장번호를 넣으면 이니시스에 배송 등록됩니다';
     const fail = escUnreg(o) ? `\n${warn(`이니시스 배송 등록 ${i.dlv_err ? `실패 — ${esc(i.dlv_err.msg || i.dlv_err.code || '')}` : '전'}`)}` : '';
     return `<div><dt>에스크로</dt><dd class="adm-card__msg">${text}${fail}</dd></div>`;
@@ -238,7 +238,7 @@
   const METHOD = { card: '카드', bank: '계좌이체', trans: '계좌이체', vbank: '가상계좌', points: '적립금', test: '테스트 결제' };
   const methodName = (m) => METHOD[String(m || '').toLowerCase()] || m || '';
   /* 에스크로 구매 확정 = 시안 B '두 줄형' (사장님 지시 2026-12-31 '확정된거 관리자도 볼 수 있게'): 배송 완료 아래 작은 글씨로 확정 대기 · 구매 확정 01.12 · 자동 확정 01.11
-     확정되는 때 = 이니시스 상태 통보(…/shop-payment/escrow-noti · state_at YYYYMMDDhhmmss) 또는 배송 완료 후 7일이 지나 우리 홈페이지가 자동 확정(site_auto · supabase/web48 · 사장님 지시 2026-12-31) */
+     확정되는 때 = 이니시스 상태 통보(…/shop-payment/escrow-noti · state_at YYYYMMDDhhmmss) 또는 배송 완료 후 3일이 지나 우리 홈페이지가 자동 확정(site_auto · supabase/web48 · 사장님 지시 2026-12-31) */
   const escFinal = (i) => ['confirm', 'auto', 'forced', 'dncf', 'cancel'].includes(i.state);
   const escAt = (o) => {
     const i = o.escrow_info || {};
@@ -246,8 +246,8 @@
     const v = escFinal(i) || !i.site_auto ? i.state_at : new Date(new Date(iso).getTime() + 9 * 3600e3).toISOString().replace(/\D/g, '');
     return /^(\d{4})(\d\d)(\d\d)(?:(\d\d)(\d\d))?/.exec(String(v || ''));
   };
-  /* 홈페이지가 자동 확정하는 날 = 배송 완료 날짜 + 8일째 0시 10분 (7일이 다 지난 다음 날 · 한국 시간) */
-  const escDue = (o) => { if (!o.delivered_at) return ''; const d = new Date(new Date(o.delivered_at).getTime() + 9 * 3600e3 + 8 * 86400e3); return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`; };
+  /* 홈페이지가 자동 확정하는 날 = 배송 완료 날짜 + 4일째 0시 10분 (3일이 다 지난 다음 날 · 한국 시간) */
+  const escDue = (o) => { if (!o.delivered_at) return ''; const d = new Date(new Date(o.delivered_at).getTime() + 9 * 3600e3 + 4 * 86400e3); return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`; };
   const escLine = (o) => {
     const step = window.PM_SHOP.escrowStep(o);
     const m = escAt(o);
