@@ -240,9 +240,11 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
   **첫 실결제 성공 (2026-12-28)**: pm-test-1000 · 신한카드 1,000원 승인(승인 번호 있음) → 주문 완료 메일 → 관리자 [주문 취소]로 취소 · 취소 메일까지 정상 (PM20261228EDS7SVL5SX) — 2026-12-21 엔 코드 01 '상점 서비스가 개시 상태가 아닙니다'였음 → 이니시스 상점 개시됨
   카드사 심사는 카드사마다 끝나는 날이 다를 수 있어 예전엔 다른 카드사 · 계좌이체 · 가상계좌를 '아직 확인 전'으로 적어 두었음 → **결제 확인 완료** (사장님 확인 2026-12-31 '결제는 확인 완료했어') · 실패하면 결과 화면에 이니시스 코드 · 메시지가 그대로 보임 (shop-payment `handleNext`)
 - **'결제 서비스 준비 중' 안내는 내림 (사장님 지시 2026-12-28 '이거 지우자' · 첫 실결제 확인 뒤)** — shop.js `config.payNotice: false` · 예전(2026-12-23 '안내만 올려두고 버튼은 열어놔')엔 true 로 장바구니 합계 아래 · 주문/결제 화면 제목 아래에 '결제 서비스 준비 중입니다 · 지금은 결제가 되지 않을 수 있습니다. 결제가 되지 않으면 알려 주세요. [1:1 문의하기]' (i18n `payNotice*` · `.co__closed--soft`) · 다시 띄우려면 true
-- **정식 오픈 전 — 결제를 막아 둠 (지금)** (사장님 지시 2026-12-31 '정식 오픈 전에는 결제는 불가능하게'): 사이트 shop.js `config.payOpen: false` + 결제 서버 shop-payment `PAY_OPEN = false` (둘 다 — 화면을 거치지 않은 주문도 503 `closed` · 막기 전에 띄워 둔 결제창도 승인하지 않아 돈이 빠지지 않음)
+- **결제 열림 (지금 · 2027-01-02)** (사장님 지시 2027-01-02 '아니 지금부터 우선은 다 열어두자'): 서버 `PAY_OPEN = true` · 두 저장소 shop.js `payOpen: true` — 다시 막으려면 아래처럼 둘 다 false
+- **(예전) 정식 오픈 전 — 결제를 막아 둠** (사장님 지시 2026-12-31 '정식 오픈 전에는 결제는 불가능하게'): 사이트 shop.js `config.payOpen: false` + 결제 서버 shop-payment `PAY_OPEN = false` (둘 다 — 화면을 거치지 않은 주문도 503 `closed` · 막기 전에 띄워 둔 결제창도 승인하지 않아 돈이 빠지지 않음)
   **오픈할 때**: 서버 `PAY_OPEN = true` → shop-payment 다시 배포(verify_jwt=false) → 두 저장소 shop.js `payOpen: true` · 배포 버전 올림 · make_ja_pages · make_share_pages → 적은 금액으로 실결제 한 번 확인 · 가상계좌 입금통보 · 주문 조회 · 취소 · 발송 · 재입고 알림은 막혀 있는 동안에도 됨
-- **정식 오픈 전 — 회원가입도 막아 둠 (지금) = 시안 B '버튼 잠금형'** (사장님 지시 2026-12-31 '당장은 가입이랑 결제를 막아둘 수 있어?' → 시안 A 안내 화면 · B · C 숨김 중 B): 로그인 화면 [회원가입]이 회색 '회원가입 오픈 준비 중' + 위 글씨 '정식 오픈 후 가입하실 수 있습니다' · 비회원 주문 조회 화면의 [회원가입]도 같게 · /account/signup/ 으로 바로 오면 로그인 화면으로
+- **회원가입 열림 (지금 · 2027-01-02 · 같은 지시)**: DB `private.shop_signup_open()` = true (supabase/web58_signup_open.sql) · 두 저장소 shop.js `joinOpen: true` — 다시 막으려면 둘 다 false
+- **(예전) 정식 오픈 전 — 회원가입도 막아 둠 = 시안 B '버튼 잠금형'** (사장님 지시 2026-12-31 '당장은 가입이랑 결제를 막아둘 수 있어?' → 시안 A 안내 화면 · B · C 숨김 중 B): 로그인 화면 [회원가입]이 회색 '회원가입 오픈 준비 중' + 위 글씨 '정식 오픈 후 가입하실 수 있습니다' · 비회원 주문 조회 화면의 [회원가입]도 같게 · /account/signup/ 으로 바로 오면 로그인 화면으로
   사이트 shop.js `config.joinOpen: false`(`joinClosed`) + DB `private.shop_signup_open()` = false (supabase/web49_signup_open.sql · 화면을 거치지 않은 쇼핑몰 가입도 `signup_closed` 로 거절 → 계정 · 메일 안 생김) · web49 파일 전체를 다시 실행하지 말 것(가입 함수는 web50 이 다시 고침 · `shop_signup_open` 만 바꿈) · **앱 가입 · 기존 회원 로그인 · 비밀번호 찾기는 그대로** (Supabase 전체 가입 끄기는 앱까지 막으므로 쓰지 않음)
   **오픈할 때**: `private.shop_signup_open()` 을 `select true` 로 + 두 저장소 shop.js `joinOpen: true` (위 결제 열기와 함께)
 - 결제 막기 내력: 2026-12-23 '지금은 결제할 수 없다는 문구 띄워줘'로 막았다가 같은 날 '결제 다시 열기'로 되돌림 (카드사 심사는 상점이 운영 중인 상태에서 결제창이 열리는지 봄 · 막아 두면 '준비 중' 사이트로 보여 심사가 늦어지거나 반려될 수 있음 → 심사 · 간편결제 신청이 들어가 있으면 그동안은 열어 둘지 사장님께 여쭐 것)
@@ -407,8 +409,8 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - **하단 사업자 정보 아래 한 줄** = 이니시스 인증마크(에스크로 60x60 gray · `image.inicis.com/mkt/certmark/escrow/escrow_60x60_gray.png`) + '구매안전서비스 …를 이용하실 수 있습니다.' + [가입 사실 확인] (`mark.inicis.com/mark/escrow_popup_v3.php?mid=plantmat46`)
   layout.js `BIZ.escrowMid` (비우면 줄이 사라짐) · `ESCROW` · 누르면 PC 는 이니시스 코드처럼 작은 창(565×683), 모바일은 새 탭 · **모바일은 사업자 정보를 접어도 이 줄은 늘 보임** · 마크 그림이 안 열리면 그림만 숨김 · i18n `footEscrow*` · style.css `.foot__escrow`
 - **다시 켬 (2026-12-28)**: 2026-12-23 배포 뒤 확인 창(escrow_popup_v3)이 '서비스 중지 및 해지 · 인증상태 중지 또는 해지'로 나와 `BIZ.escrowMid` 를 비워 숨겼다가, 2026-12-28 확인 창이 **'인증 (2026-12-23 ~ 2027-12-22) · 에스크로 결제수단 신용카드, 계좌이체, 가상계좌'** 로 정상이 되어 'plantmat46' 다시 넣음 · 인증 기간이 끝나기 전(2027-12)에 이니시스에서 갱신되는지 볼 것
-- **결제 화면의 에스크로 고르기 = 보이기만 하고 잠가 둠 (지금) · 시안 B '오픈 안내형'** (사장님 지시 2026-12-31 '우선 보이게 해두고 막아만 두자' → 시안 A 준비 중 표시 · B · C 안내 칸 중 B): 계좌이체 · 무통장입금을 고르면 흐린 체크 칸 + '정식 오픈 후 선택하실 수 있습니다' (카드에는 없음) — shop.js `config.escrowOpen: false` · checkout.js `syncEsc` · i18n `escOpt` · `escSoonNote` · style.css `.co-esc.is-locked`
-  에스크로 결제 기능(결제 서버 · 배송 등록 · 구매 확정 · 관리자 · 약관)은 두 저장소 `claude/escrow` 가지에 있음 → **2027-01-08 09:00 에 올리기로 예약** · 그때도 고르기는 잠긴 채 · **정식 오픈 때 결제와 함께 엶**(shop.js `escrowOpen: true` + 서버 `ESCROW_OPEN = true`)
+- **결제 화면의 에스크로 고르기 = 보이기만 하고 잠가 둠 (지금) · 시안 B '오픈 안내형'** (사장님 지시 2026-12-31 '우선 보이게 해두고 막아만 두자' → 시안 A 준비 중 표시 · B · C 안내 칸 중 B): 계좌이체 · 무통장입금을 고르면 흐린 체크 칸 + '2027년 1월 8일부터 선택하실 수 있습니다' (2027-01-02 결제를 먼저 열면서 '정식 오픈 후'에서 바꿈 · 카드에는 없음) — shop.js `config.escrowOpen: false` · checkout.js `syncEsc` · i18n `escOpt` · `escSoonNote` · style.css `.co-esc.is-locked`
+  에스크로 결제 기능(결제 서버 · 배송 등록 · 구매 확정 · 관리자 · 약관)은 두 저장소 `claude/escrow` 가지에 있음 → **2027-01-08 09:00 에 올리기로 예약** · **결제는 2027-01-02 에 이미 열었으므로 1월 8일에 올릴 때 고르기도 함께 엶**(shop.js `escrowOpen: true` + 서버 `ESCROW_OPEN = true`)
 
 ## 상품 공유 미리보기 (사장님 지시 2026-12-23 '앞으로 상품 썸네일 교체 시 맞춰서 교체')
 
@@ -460,7 +462,8 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - **처음 온 분은 '추가 정보' 한 번**(이름 · 아이디 · 휴대폰 번호 · 동의 · 주소는 주문할 때) — 휴대폰 번호 하나 = 계정 하나 · 가입 적립금 번호마다 한 번을 그대로 지키려고 · 끝내지 않고 나가면 다음에 로그인하거나 결제 화면으로 갈 때 다시 이 화면 (account.js `openExtra` · checkout.js)
   이미 가입된 번호면 '전에 가입하신 방법으로 로그인해 주세요' · 카카오 · 구글의 확인된 이메일이 기존 회원 이메일과 같으면 Supabase 가 그 계정에 이어 줌 · 네이버는 이메일을 받지 않음(확인된 이메일인지 알 수 없어 남의 계정에 이어질 위험) → 이어지지 않음
   간편 로그인으로만 쓰는 회원은 회원 정보에 '로그인 방법' 줄 · '비밀번호 변경' 메뉴는 숨김 · 이메일이 없으면 이메일 줄도 숨김 (auth.js `socialOnly`)
-- **지금 = 세 버튼이 흐리게 잠겨 보임 + '정식 오픈 후 이용하실 수 있습니다'** (결제 에스크로 · 회원가입 버튼과 같은 방식) — shop.js `config.social` (그 회사 키를 Supabase 에 넣은 곳만 true) · `socialState`
+- **지금 (2027-01-02 · 회원가입을 연 뒤) = 카카오만 준비됨 · `socialFrom` 전이라 손님에게는 버튼이 안 보임** · 카카오 디벨로퍼스의 카카오 로그인 사용 설정이 ON 인 것을 확인하면 `socialFrom` 을 2027-01-02 로 바꿔 엶
+- **(예전) 세 버튼이 흐리게 잠겨 보임 + '정식 오픈 후 이용하실 수 있습니다'** (결제 에스크로 · 회원가입 버튼과 같은 방식) — shop.js `config.social` (그 회사 키를 Supabase 에 넣은 곳만 true) · `socialState`
   **오픈할 때**: `joinOpen: true` 와 함께 저절로 열림 (`social` 이 true 인 곳만 보이고 false 인 곳은 안 보임) · 오픈 전 확인은 `/account/?social=test` (true 인 곳만 눌러짐 · 새 가입은 서버가 `signup_closed` 로 막음)
 - 서버: supabase/web55_social_login.sql — **2027-01-02 적용함** (사장님 승인 '서버 설정 적용' · 오픈 전 간편 가입 막기 · 이메일 없는 회원의 번호 지키기 · 가입 적립금 번호마다 한 번 · 실제 DB 에서 되돌리는 시험으로 확인) · web45 · web50 을 다시 실행하면 web55 도 다시
   Supabase 설정(사장님이 키를 직접 넣음 — 키는 채팅 · 저장소에 두지 않음): Authentication › Sign In / Providers 에 Kakao · Google · 사용자 지정 OIDC `custom:naver`(발급자 `https://nid.naver.com` · 범위 openid · 이메일 없이 허용) · URL Configuration 의 Redirect URLs 에 `https://plantmatter.kr/**` · `https://m.plantmatter.kr/**` (2027-01-02 넣음)
@@ -469,7 +472,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
   세 회사에 등록할 돌아오는 주소(Callback) = `https://qssrtzvipwvxcfszxomo.supabase.co/auth/v1/callback`
 - **개인정보처리방침 · 공지 · 동의 문구 = 2027-01-15 시행으로 게시함** (사장님 승인 2027-01-02 '개정안 게시'): 처리 항목 '간편 로그인 · 가입' 줄 · 표 아래 문단 · 보유 기간 줄 · 13. 변경 문단 / 공지 '네이버 · 카카오 · 구글 로그인 및 개인정보처리방침 개정 안내' (한 · 영 · 일)
   받는 정보 = 네이버: 회원 식별값 / 카카오: 회원 식별값 · 닉네임 · 프로필 사진 주소 · 이메일 / 구글: 회원 식별값 · 이름 · 프로필 사진 주소 · 이메일 — **더 받게 되면(범위를 늘리면) 방침 · 공지 · i18n `socGot_*` 을 같게** · 닉네임과 프로필 사진 주소는 쓰지 않는다고 적었으므로 화면에 쓰지 말 것
-  **2027년 1월 15일 전에는 손님에게 간편 로그인을 켜지 말 것** (정식 오픈이 더 빠르면 간편 로그인만 15일부터 — shop.js `config.socialFrom` 이 날짜로 막음 · 시험 주소만 예외)
+  **개인정보처리방침의 간편 로그인 항목은 2027-01-02 시행으로 당김** (사장님 지시 2027-01-02 '아니 지금부터 우선은 다 열어두자' · 처음엔 1월 15일) · 공지도 같은 날로 고침 · 리뷰 · 쿠폰 · 적립금 항목의 시행일은 그대로
   '추가 정보' 화면의 개인정보 동의 문구는 고른 회사에서 받은 정보만 적음 — i18n `privacyTextSoc` · `socGot_*` · account.js `extraWho` (이메일 가입의 `privacyText` 와 따로)
   **가입을 끝내지 않은 간편 로그인 계정은 처음 로그인한 날부터 30일 뒤 자동 삭제** — supabase/web56_social_cleanup.sql (cron `social-unfinished-cleanup` 매일 한국 새벽 2:20 · 앱에서 쓰는 계정 · 관리자는 제외 · 그 계정의 재입고 알림은 비회원 신청으로 남김)
 
