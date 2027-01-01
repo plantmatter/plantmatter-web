@@ -542,7 +542,7 @@
             <td class="ord-table__item">${thumb(x)}<div class="ord-table__nm">${nameHtml(x)}${rvHtml(o, x)}</div></td>
             <td class="ord-table__qty">${x.qty}</td>
             <td class="ord-table__price">${esc(won(x.sum))}</td>
-            ${i ? '' : `<td class="ord-table__st" rowspan="${n}">${stHtml(o)}${note(o)}<span class="ord-table__sum">${esc(t('ordTotal'))} ${esc(won(o.amount))}${o.points_used ? `<small>${esc(t('ordPts', { amount: won(o.points_used) }))}</small>` : ''}</span>${receipt(o)}${cancelBtn(o)}</td>`}
+            ${i ? '' : `<td class="ord-table__st" rowspan="${n}">${stHtml(o)}${note(o)}<span class="ord-table__sum">${esc(t('ordTotal'))} ${esc(won(o.amount))}${o.coupon_off ? `<small>${esc(t('ordCpn', { amount: won(o.coupon_off) }))}</small>` : ''}${o.points_used ? `<small>${esc(t('ordPts', { amount: won(o.points_used) }))}</small>` : ''}</span>${receipt(o)}${cancelBtn(o)}</td>`}
           </tr>`).join('')}${b ? `<tr class="ord-table__bank"><td colspan="5">${b}</td></tr>` : ''}</tbody>`;   // 입금 계좌 · 배송 정보: 맨 앞 칸부터 · 위 상품 줄과 구분선 없이
         }).join('')}
       </table></div>`;
@@ -553,7 +553,7 @@
       const mobileHtml = (rows) => `<div class="ordb">${rows.map((o) => {
         const b = bank(o) || track(o);
         const notes = tagsHtml(o) + note(o);
-        const extra = [o.shipping ? `${esc(t('shipFee'))} ${esc(won(o.shipping))}` : '', o.points_used ? esc(t('ordPts', { amount: won(o.points_used) })) : ''].filter(Boolean).join(' · ');
+        const extra = [o.shipping ? `${esc(t('shipFee'))} ${esc(won(o.shipping))}` : '', o.coupon_off ? esc(t('ordCpn', { amount: won(o.coupon_off) })) : '', o.points_used ? esc(t('ordPts', { amount: won(o.points_used) })) : ''].filter(Boolean).map((x, i, a) => `<span>${x}${i < a.length - 1 ? ' ·' : ''}</span>`).join(' ');
         return `<div class="ordb__ord">
           <div class="ordb__top"><span class="ordb__date">${esc(ymd(o.created_at))}</span><span class="ordb__no">${esc(o.id)}</span>${test(o)}${stOnly(o)}</div>
           ${notes ? `<div class="ordb__notes">${notes}</div>` : ''}
@@ -697,7 +697,7 @@
         if (!c || !u) { ordMsg.textContent = t('ordLoadFail'); return; }
         try {
           const { data, error } = await c.from('shop_orders')
-            .select('id,status,test,amount,shipping,points_used,items,receipt_url,pay_info,created_at,confirmed_at,cancel_requested_at,cancel_rejected_at,courier,tracking_no,delivery,preorder,ship_from')
+            .select('id,status,test,amount,shipping,points_used,coupon_off,items,receipt_url,pay_info,created_at,confirmed_at,cancel_requested_at,cancel_rejected_at,courier,tracking_no,delivery,preorder,ship_from')
             .eq('user_id', u.id).in('status', SHOWN)
             .order('created_at', { ascending: false }).limit(100);
           if (error) throw error;
@@ -903,11 +903,11 @@
           const [rows, bal, pend, spent] = await Promise.all([
             c.from('shop_points').select('id,order_id,product_id,kind,amount,note,created_at').eq('user_id', u.id).order('created_at', { ascending: false }).limit(100),
             c.rpc('my_points'),
-            c.from('shop_orders').select('subtotal,amount,shipping,points_used').eq('user_id', u.id).eq('test', false).in('status', ['waiting', 'paid', 'shipped']).limit(100),
+            c.from('shop_orders').select('subtotal,amount,shipping,points_used,coupon_off,coupon_kind').eq('user_id', u.id).eq('test', false).in('status', ['waiting', 'paid', 'shipped']).limit(100),
             c.from('shop_points').select('amount').eq('user_id', u.id).in('kind', ['use', 'refund']),   // 사용한 적립금 (사용 − 취소로 반환)
           ]);
           if (rows.error || bal.error || pend.error || spent.error) throw rows.error || bal.error || pend.error || spent.error;
-          const base = (o) => Math.max(0, (o.subtotal != null ? o.subtotal : (o.amount || 0) - (o.shipping || 0)) - (o.points_used || 0));   // 적립금으로 낸 부분은 적립 제외 (supabase/web30)
+          const base = (o) => Math.max(0, (o.subtotal != null ? o.subtotal : (o.amount || 0) - (o.shipping || 0)) - (o.coupon_kind === 'ship' ? 0 : o.coupon_off || 0) - (o.points_used || 0));   // 적립금으로 낸 부분 · 쿠폰으로 할인된 상품 금액은 적립 제외 (supabase/web30 · web53)
           data = {
             balance: Number(bal.data) || 0,
             used: Math.max(0, -(spent.data || []).reduce((sum, r) => sum + (Number(r.amount) || 0), 0)),
@@ -922,6 +922,9 @@
         render();
       };
     })();
+
+    /* 쿠폰 (coupons.js · 시안 B '쿠폰 카드형') — 칸을 열 때 읽음 */
+    if (window.PM_COUPON) panelHooks.coupons = window.PM_COUPON.panel(root.querySelector('[data-coupons]'));
 
     const openMy = async () => {
       showAdminLink();

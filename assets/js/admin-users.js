@@ -7,6 +7,7 @@
        탈퇴 처리 = 계정 전체 삭제 (회원 본인 탈퇴와 같음) · 먼저 안내 메일로 소명 기회 → 아이디를 한 번 더 입력 + 체크 · 진행 중인 주문이 있으면 안 됨
    ▸ 1:1 문의 (사장님 지시 2026-12-10): 하단 '1:1 문의하기'(/inquiry/)로 들어온 문의 — 답변 대기 · 답변 완료 · 전체 · 찾기
      답변을 쓰고 [답변 저장]을 누르면 Edge Function 'wholesale-inquiry'(kind=support_answer)가 저장하고 고객에게 답변 메일 (회원은 /inquiry/ 에서도 봄) — supabase/web34
+   ▸ 쿠폰 (사장님 지시 2027-01-01): 만들기 · 중단 · 삭제 — admin-coupons.js · supabase/web53
    ▸ 방문 통계: 최근 14일 방문자 막대(마우스를 올리면 페이지뷰 · 모바일) · 표로 보기 · 많이 본 페이지 · 유입 경로 (최근 30일)
      방문은 layout.js 가 페이지를 열 때 log_visit 으로 셈 — 쿠키 · 저장소 식별자 없음, 같은 날 같은 사람은 한 명 (supabase/web28)
    DB: supabase/web26_points · web27_points_admin · web28_admin_users · web29_member_suspend (모두 관리자인지 서버가 다시 확인) */
@@ -64,6 +65,7 @@
         <button class="pill" type="button" role="tab" data-adu-tab="members">가입자</button>
         <button class="pill" type="button" role="tab" data-adu-tab="inquiries">1:1 문의<b class="adu-tab__n" data-adu-inq-n hidden></b></button>
         <button class="pill" type="button" role="tab" data-adu-tab="reviews">리뷰</button>
+        <button class="pill" type="button" role="tab" data-adu-tab="coupons">쿠폰</button>
         <button class="pill" type="button" role="tab" data-adu-tab="visits">방문 통계</button>
       </div>
       <section data-adu-sec="members">
@@ -89,6 +91,7 @@
         </form>
         <div data-adu-rvs><p class="adu__msg">불러오는 중…</p></div>
       </section>
+      <section class="cpa" data-adu-sec="coupons" hidden></section>
       <section data-adu-sec="visits" hidden><div data-adu-visits><p class="adu__msg">불러오는 중…</p></div></section>`;
     setTab(tab);
   };
@@ -652,6 +655,7 @@
     loadMembers();
     loadInqs();
     loadRvs();
+    if (window.PM_COUPON_ADMIN) window.PM_COUPON_ADMIN(body.querySelector('[data-adu-sec="coupons"]'), { db, esc, errText, toast })();   // 쿠폰 (admin-coupons.js)
   };
   document.addEventListener('pm:admin', (e) => {
     isAdmin = Boolean(e.detail);

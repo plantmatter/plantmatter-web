@@ -5,6 +5,7 @@
    로그인한 회원은 저장된 이름·휴대폰·배송지가 자동으로 채워집니다 (assets/js/auth.js). 비회원 주문도 됩니다.
    회원은 보유 적립금을 1원부터 바로 사용 (사장님 지시 2026-12 · 결제 금액까지 · 남는 금액은 0원이거나 1,000원 이상)
      → 0원이 되면 결제창 없이 바로 주문 완료 · 서버(shop-payment)와 DB(supabase/web30)가 잔액을 다시 확인하고 뺌
+   회원은 쿠폰 한 장을 적립금과 함께 (coupons.js · supabase/web53 · 사장님 지시 2027-01-01) — 할인 금액은 서버가 다시 계산
    수령 방법: 택배 배송 · 방문 수령(배송비 0원 · 주소 입력 없음 · 장소는 shop.js config.pickup) — 사장님 지시 2026-12-14
    프리오더: 발송 예정일 동의(필수) · 일반 상품과 섞이면 주문을 막음 (supabase/web35 · 서버도 확인)
    결제 설정(키, 배송비)은 assets/js/shop.js 에 있습니다. */
@@ -76,7 +77,11 @@
   let subtotal = 0;
   let shipping = 0;
   let total = 0;     // 상품 + 배송비
-  let amount = 0;    // 실제 결제 금액 = total − 사용 적립금
+  let amount = 0;    // 실제 결제 금액 = total − 쿠폰 할인 − 사용 적립금
+  const CPN = window.PM_COUPON;   // 쿠폰 (coupons.js · 회원만)
+  let coupons = [];  // 내 쿠폰 중 지금 쓸 수 있는 기한의 것
+  let cpn = null;    // 고른 쿠폰 (한 장)
+  let cpnOff = 0;    // 그 쿠폰의 할인 금액 (서버가 다시 계산 — supabase/web53 private.coupon_off 와 같은 규칙)
   let usePts = 0;    // 사용할 적립금 (회원만)
   let balance = 0;   // 보유 적립금
   let ptsCapped = 0; // '전액 사용'을 눌렀는데 결제창 최소 금액 때문에 줄여 쓴 경우 그 금액
@@ -94,8 +99,10 @@
     subtotal = lines.reduce((sum, l) => sum + l.p.price * l.qty, 0);
     shipping = S.shippingFor(subtotal, pickup);
     total = subtotal + shipping;
-    usePts = Math.max(0, Math.min(usePts, balance, total));
-    amount = total - usePts;
+    cpnOff = cpn ? CPN.offOf(cpn, lines, shipping).off : 0;
+    if (!cpnOff) cpn = null;   // 수량 · 수령 방법이 바뀌어 쓸 수 없게 된 쿠폰은 뺌
+    usePts = Math.max(0, Math.min(usePts, balance, total - cpnOff));
+    amount = total - cpnOff - usePts;
     /* 결제창·영수증에 보이는 주문명 (서버가 다시 정함 · 이니시스 결제창은 80byte 까지) */
     const first = lines[0] ? S.nameOf(lines[0].p, 'ko') : '';
     orderName = (lines.length > 1 ? `${first} 외 ${lines.length - 1}건`
@@ -137,7 +144,9 @@
     document.title = `${t('checkout')} — PLANT MATTER`;
     /* 영어 · 일본어: 환산 금액(올림) — 합계 = 줄마다 올림한 상품 + 배송비 − 적립금(내림) · 실제 결제는 아래 원화 금액 (shop.js fx) */
     const F = S.fx(lang);
-    const localTotal = F ? Math.max(0, lines.reduce((s2, { p, qty }) => s2 + F.unit(p.price) * qty, 0) + F.unit(shipping) - (usePts ? Math.floor(usePts * Number(window.PM_FX[F.cur]) / (F.cur === 'JPY' ? 100 : 1)) * (F.cur === 'JPY' ? 100 : 1) : 0)) : 0;
+    const down = (n) => Math.floor(n * Number(window.PM_FX[F.cur]) / (F.cur === 'JPY' ? 100 : 1)) * (F.cur === 'JPY' ? 100 : 1);   // 빼는 금액(적립금 · 쿠폰)은 내림
+    const offLocal = !F || !cpnOff ? 0 : cpn.kind === 'ship' ? F.unit(shipping) : down(cpnOff);   // 무료 배송 쿠폰은 보이는 배송비만큼
+    const localTotal = F && amount > 0 ? Math.max(0, lines.reduce((s2, { p, qty }) => s2 + F.unit(p.price) * qty, 0) + F.unit(shipping) - offLocal - (usePts ? down(usePts) : 0)) : 0;
     itemsEl.innerHTML = lines.map(({ p, qty }) => `<li class="co-item">
       <a class="co-item__img${p.plain ? ' is-plain' : ''}" href="/product/?id=${encodeURIComponent(p.id)}"><img src="${esc(p.image)}" alt="" width="750" height="1000"></a>
       <span class="co-item__text">
@@ -150,13 +159,16 @@
     sumEl.innerHTML = `
       <div><dt>${esc(t('subtotal'))}</dt><dd>${esc(S.moneySum(lines.map(({ p, qty }) => [p.price, qty]), lang))}</dd></div>
       ${S.shipRowHtml(shipping, t, pickup)}
-      ${usePts ? `<div class="co-sum__use"><dt>${esc(t('coPtsUsed'))}</dt><dd>− ${esc(F ? F.fmt(Math.floor(usePts * Number(window.PM_FX[F.cur]) / (F.cur === 'JPY' ? 100 : 1)) * (F.cur === 'JPY' ? 100 : 1)) : won(usePts))}</dd></div>` : ''}
+      ${cpnOff ? `<div class="co-sum__use"><dt>${esc(t('coCpnUsed'))}</dt><dd>− ${esc(F ? F.fmt(offLocal) : won(cpnOff))}</dd></div>` : ''}
+      ${usePts ? `<div class="co-sum__use"><dt>${esc(t('coPtsUsed'))}</dt><dd>− ${esc(F ? F.fmt(down(usePts)) : won(usePts))}</dd></div>` : ''}
       <div class="co-sum__total"><dt>${esc(t('payTotal'))}</dt><dd>${esc(F ? F.fmt(localTotal) : won(amount))}</dd></div>${F ? `<div class="co-sum__krw"><dt>${esc(t('fxCharge'))}</dt><dd>${esc(won(amount))}</dd></div><p class="co-sum__fx">${esc(t('fxNote'))}</p>` : ''}
-      ${member ? `<div class="co-sum__pts"><dt>${esc(t('coPoints'))}${S.isTest && S.isTest() ? `<small>${esc(t('coPointsTest'))}</small>` : ''}</dt><dd>${esc(won(Math.floor(Math.max(0, subtotal - usePts) * POINT_RATE)))}</dd></div>` : ''}`;
+      ${member ? `<div class="co-sum__pts"><dt>${esc(t('coPoints'))}${S.isTest && S.isTest() ? `<small>${esc(t('coPointsTest'))}</small>` : ''}</dt><dd>${esc(won(Math.floor(Math.max(0, subtotal - (cpn && cpn.kind !== 'ship' ? cpnOff : 0) - usePts) * POINT_RATE)))}</dd></div>` : ''}`;
     syncEsc();
-    payBtn.textContent = closed() ? t('payClosedBtn') : amount === 0 && usePts ? t('payPointsBtn') : t('payBtn', { amount: won(amount) });
+    payBtn.textContent = closed() ? t('payClosedBtn') : amount === 0 && usePts ? t('payPointsBtn') : amount === 0 && cpn ? t('payFreeBtn') : t('payBtn', { amount: won(amount) });
     syncClosed();
+    if (paySec) paySec.hidden = amount === 0 && (usePts > 0 || cpnOff > 0);   // 적립금 · 쿠폰으로 전액 → 결제 수단 고를 필요 없음
     syncPts();
+    syncCpn();
     syncPre();
   };
   /* ---------- 에스크로 고르기 (사장님 지시 2026-12-31 시안 B 체크형) ----------
@@ -214,13 +226,75 @@
     if (C && C.open) C.open(); else location.href = '/';
   });
 
+  /* ---------- 쿠폰 (회원만 · 적립금 칸 위 · 시안 B '쿠폰 카드형' · 사장님 지시 2027-01-01) ----------
+     쓸 수 있는 쿠폰이 있을 때만 칸이 보임 · 누르면 고르고 다시 누르면 빠짐 · 조건이 안 맞는 쿠폰은 흐리게 + 까닭 */
+  let cpnSec = null;
+  const offFor = (c) => CPN.offOf(c, lines, shipping);
+  const cpnLine = (c) => {
+    const o = offFor(c);
+    if (o.why === 'min') return t(`coCpnMore_${c.target}`, { amount: CPN.money(o.more) });
+    if (o.why) return t(o.why === 'ship' ? 'coCpnNoShip' : `coCpnOnly_${c.target}`);
+    if (c.kind !== 'amount' || o.off !== c.value) return t('coCpnThis', { amount: CPN.money(o.off) });
+    return c.min_order ? t('coCpnMin', { amount: CPN.money(c.min_order) }) : t(`cpnT_${c.target}`);
+  };
+  /* 카드는 그대로 두고 고름 · 조건 줄만 고침 (옆으로 밀어 둔 자리 · 초점이 그대로) */
+  function syncCpn() {
+    if (!cpnSec) return;
+    cpnSec.hidden = !coupons.length;
+    cpnSec.querySelectorAll('[data-cpn]').forEach((b) => {
+      const c = coupons.find((x) => String(x.id) === b.dataset.cpn);
+      b.setAttribute('aria-pressed', String(Boolean(cpn && cpn.id === c.id)));
+      b.disabled = !offFor(c).off;
+      b.querySelector('.cpn-sm').textContent = cpnLine(c);
+    });
+    const note = cpnSec.querySelector('[data-cpn-note]');
+    const warn = Boolean(cpn) && !usePts && ptsBad();
+    note.textContent = warn ? t('coCpnPay') : cpn && !usePts && amount === 0 ? t('coCpnFull') : t('coCpnNote');
+    note.classList.toggle('is-warn', warn);
+  }
+  const renderCpn = () => {
+    if (!cpnSec) return;
+    coupons.sort((a, b) => offFor(b).off - offFor(a).off);   // 많이 할인되는 것부터 (같으면 기한이 가까운 순 그대로)
+    cpnSec.innerHTML = `
+      <h2 class="co__h" id="h-cpn">${esc(t('cpnTitle'))}</h2>
+      <ul class="cpn-pick">${coupons.map((c) => `<li><button type="button" data-cpn="${esc(c.id)}" aria-pressed="false"><i class="cpn-ck" aria-hidden="true"></i><span class="cpn-v">${CPN.valueHtml(c)}</span><span class="cpn-nm">${esc(CPN.nameOf(c))}</span><span class="cpn-sm"></span><span class="cpn-ft">${esc(CPN.untilText(c))}</span></button></li>`).join('')}</ul>
+      <p class="cpn-note" data-cpn-note aria-live="polite"></p>`;
+    syncCpn();
+  };
+  const setupCpn = async () => {
+    if (!CPN) return;
+    coupons = ((await CPN.mine()) || []).filter((c) => c.state === 'ready');
+    cpn = (cpn && coupons.find((c) => c.id === cpn.id)) || null;
+    if (!cpnSec) {
+      cpnSec = document.createElement('section');
+      cpnSec.className = 'co__sec co-cpn';
+      cpnSec.setAttribute('aria-labelledby', 'h-cpn');
+      (ptsSec || paySec).before(cpnSec);
+      cpnSec.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-cpn]');
+        if (!b) return;
+        const c = coupons.find((x) => String(x.id) === b.dataset.cpn);
+        cpn = cpn && cpn.id === c.id ? null : c;
+        ptsCapped = 0;
+        showPayErr('');
+        compute();
+        syncPtsInput();
+        renderSummary();
+      });
+      PM.onLang(renderCpn);
+    }
+    compute();
+    renderCpn();
+    renderSummary();
+  };
+
   /* ---------- 적립금 사용 (회원만 · 결제 수단 위) ---------- */
   const ptsBad = () => amount > 0 && amount < MIN_PAY;   // 1~999원이 남음 → 결제할 수 없음
   /* 설명 줄 · 결제 수단 칸만 고침 (입력 칸은 그대로 — 쓰는 중에 커서가 튀지 않게) */
   function syncPts() {
     if (!ptsSec) return;
     const note = ptsSec.querySelector('[data-pts-note]');
-    const bad = ptsBad();
+    const bad = ptsBad() && !(cpn && !usePts);   // 쿠폰만 써서 생긴 1~999원은 쿠폰 칸에서 알림
     const parts = [balance ? `${t('coPtsHave', { amount: won(balance) })} · ${t('coPtsHint')}` : t('coPtsNone')];
     if (bad) parts.push(t('coPtsMin'));
     else if (amount === 0 && usePts) parts.push(t('coPtsFull'));
@@ -229,7 +303,6 @@
     note.innerHTML = parts.map((x, i) => `<span${i && bad && x === t('coPtsMin') ? ' class="is-warn"' : ''}>${esc(x)}</span>`).join('');
     const input = ptsSec.querySelector('[name="usePoints"]');
     input.disabled = ptsSec.querySelector('[data-pts-all]').disabled = !balance;
-    if (paySec) paySec.hidden = amount === 0 && usePts > 0;   // 적립금으로 전액 → 결제 수단 고를 필요 없음
   }
   const renderPts = () => {
     if (!ptsSec) return;
@@ -242,13 +315,17 @@
       <p class="co-pts__note" data-pts-note aria-live="polite"></p>`;
     syncPts();
   };
+  /* 쓸 수 있는 금액이 줄어 적립금이 같이 줄었으면 입력 칸도 (쿠폰을 고를 때 등) */
+  const syncPtsInput = () => {
+    const input = ptsSec && ptsSec.querySelector('[name="usePoints"]');
+    if (input && String(usePts || '') !== input.value) input.value = usePts ? String(usePts) : '';
+  };
   const setPts = (n, capped = 0) => {
-    usePts = Math.max(0, Math.min(Number(n) || 0, balance, total));
+    usePts = Math.max(0, Math.min(Number(n) || 0, balance, total - cpnOff));
     ptsCapped = capped;
     payErr.textContent = ''; payErr.hidden = true;   // 금액을 고쳤으면 아래 오류 문구는 지움
     compute();
-    const input = ptsSec && ptsSec.querySelector('[name="usePoints"]');
-    if (input && String(usePts || '') !== input.value) input.value = usePts ? String(usePts) : '';
+    syncPtsInput();
     renderSummary();
   };
   const setupPts = async () => {
@@ -266,9 +343,10 @@
       });
       ptsSec.addEventListener('click', (e) => {
         if (!e.target.closest('[data-pts-all]')) return;
-        let n = Math.min(balance, total);
+        const rest = total - cpnOff;
+        let n = Math.min(balance, rest);
         let capped = 0;
-        if (total - n > 0 && total - n < MIN_PAY) { n = Math.max(0, total - MIN_PAY); capped = n; }   // 1~999원이 남지 않게
+        if (rest - n > 0 && rest - n < MIN_PAY) { n = Math.max(0, rest - MIN_PAY); capped = n; }   // 1~999원이 남지 않게
         setPts(n, capped);
       });
       PM.onLang(renderPts);
@@ -397,7 +475,7 @@
         return;
       }
       member = true;
-      if (!form.hidden) { renderSummary(); setupPts(); }
+      if (!form.hidden) { renderSummary(); setupPts(); setupCpn(); }
       const [c, extras] = await Promise.all([A.getCustomer().catch(() => null), A.listAddresses().catch(() => [])]);
       fillEmpty({ buyerName: c && c.real_name, buyerEmail: u.email, buyerPhone: c && c.phone, zip: c && c.zip, addr: c && c.addr, addr2: c && c.addr2 });   // 주문자 이름 = 회원 정보의 이름 (가입할 때 받음 · supabase/web45)
       /* 기본 배송지로 채워졌고 받는 분이 저장돼 있으면 받는 분 · 연락처도 (아직 아무것도 안 쓴 경우만) */
@@ -449,14 +527,15 @@
     if (mix) { showPayErr(t('preMixNote')); return; }
     if (pre && preBox && !preBox.querySelector('input').checked) { showPayErr(t('coPreAgreeErr')); preBox.querySelector('input').focus(); return; }
     if (agreeBox && !agreeBox.checked) { showPayErr(t('payAgreeErr')); agreeBox.focus(); return; }
-    if (ptsBad()) { showPayErr(t('coPtsMin')); return; }
-    const byPoints = amount === 0 && usePts > 0;   // 적립금으로 전액 → 결제창 없음
+    if (ptsBad()) { showPayErr(t(cpn && !usePts ? 'coCpnPay' : 'coPtsMin')); return; }
+    const byPoints = amount === 0 && (usePts > 0 || cpnOff > 0);   // 적립금 · 쿠폰으로 전액 → 결제창 없음
     if (!byPoints && !proReady()) { showPayErr(t('payLoadFail')); return; }
     const method = (form.querySelector('input[name="payMethod"]:checked') || {}).value || 'CARD';
     const same = sameBox.checked;
     const buyer = { name: F.buyerName.value.trim(), phone: F.buyerPhone.value, email: F.buyerEmail.value.trim() };
     const order = {
       orderId: '', orderName, amount, subtotal, shipping, points: usePts, fromCart, method: byPoints ? 'POINTS' : method,
+      coupon: cpn ? cpn.id : null, couponOff: cpnOff,
       buyNow: addOne && lines.some((l) => l.p.id === addOne.id) ? { id: addOne.id, qty: addQty } : null,   // 결제 실패 → '다시 시도'에서도 함께 (result.js) · 고른 수량만 (장바구니 몫은 다시 더해짐)
       items: lines.map(({ p, qty }) => ({ id: p.id, name: S.nameOf(p, 'ko'), price: p.price, qty })),
       buyer,
@@ -472,6 +551,7 @@
     try {
       const token = A && A.accessToken ? await A.accessToken() : null;
       made = await S.payCall({ action: 'create', items: order.items.map(({ id, qty }) => ({ id, qty })), buyer, ship: order.ship, lang: order.lang, method, points: usePts, site: PC ? 'pc' : 'm',
+        ...(cpn ? { coupon: cpn.id } : {}),
         delivery: order.delivery, ...(pre ? { preorderAgree: true } : {}) }, token);
     } catch (err) {
       console.error(err);
@@ -497,6 +577,10 @@
       } else if (d.error === 'points' || d.error === 'login') {   // 그 사이 적립금을 다른 곳에 씀 → 잔액을 다시 읽음
         showPayErr(t('payPoints'));
         if (member) setupPts();
+      } else if (d.error === 'coupon') {   // 그 사이 쓴 쿠폰 · 끝난 쿠폰 → 다시 읽음
+        showPayErr(t('payCoupon'));
+        cpn = null;
+        setupCpn();
       } else if (d.error === 'points_min') {
         showPayErr(t('coPtsMin'));
       } else showPayErr(d.error === 'rate' ? t('payRate') : d.error === 'setup' ? t('noServer') : t('payError', { msg: '' }));
@@ -507,7 +591,7 @@
     order.orderName = made.data.orderName;
     order.viewKey = made.data.viewKey;   // 결과 화면에서 이 주문을 다시 읽는 열쇠 (이 탭에만)
     S.saveOrder(order);
-    if (made.data.paid) {   // 적립금으로 전액 결제 — 서버가 이미 결제 완료로 저장함
+    if (made.data.paid) {   // 적립금 · 쿠폰으로 전액 결제 — 서버가 이미 결제 완료로 저장함
       location.href = `/checkout/success/?orderId=${encodeURIComponent(order.orderId)}`;
       return;
     }

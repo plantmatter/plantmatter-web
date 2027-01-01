@@ -3,7 +3,7 @@
 --   genus     속명 (필수 · 이탤릭)
 --   qualifier 동정 한정어 (선택 · 종소명 앞: sp. aff. cf. — 이탤릭 아님)
 --   epithet   종소명 (선택 · 이탤릭 · 한 단어)
---   rank      종하 분류 계급 (선택 · 종소명 뒤: subsp. var. f. — 이탤릭 아님)
+--   rank      종하 분류 계급 (선택 · 종소명 뒤: subsp. var. fma. — 이탤릭 아님)
 --   infra     종하소명 (선택 · 이탤릭 · 예: Ficus deltoidea var. borneensis)
 --   author    명명자 (선택 · 개체 정보의 학명에만)
 --   ident     별칭 및 식별명 (선택 · ‘ ’ 안에 · 예: Murung Raya)

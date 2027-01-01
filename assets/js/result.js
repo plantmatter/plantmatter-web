@@ -37,6 +37,8 @@
     if (!ok() && orderId) rows.push([t('orderNo'), esc(orderId)]);   // 실패 화면은 주문번호 칸이 따로 없어 칸 안에
     if (o) {
       rows.push([t('orderItems'), esc(o.orderName)]);
+      const cpn = (server && server.couponOff) || (mine && mine.couponOff) || 0;   // 쿠폰 할인 (supabase/web53)
+      if (cpn) rows.push([t('coCpnUsed'), `− ${esc(won(cpn))}`]);
       const used = (server && server.pointsUsed) || (mine && mine.points) || 0;   // 적립금 사용 (supabase/web30)
       if (used) rows.push([t('coPtsUsed'), esc(won(used))]);
       if (server && server.method) {
@@ -105,7 +107,7 @@
   if (kind === 'fail') {
     const code = q.get('code') || '';
     const msg = code === 'USER_CANCEL' ? t('canceled')
-      : code === 'soldout' ? t('soldoutNoCharge') : code === 'amount' ? t('amountMismatch') : code === 'state' ? t('orderState') : code === 'points' ? t('failPoints') : code === 'closed' ? t('payClosedText')
+      : code === 'soldout' ? t('soldoutNoCharge') : code === 'amount' ? t('amountMismatch') : code === 'state' ? t('orderState') : code === 'points' ? t('failPoints') : code === 'coupon' ? t('failCoupon') : code === 'closed' ? t('payClosedText')
       : (q.get('message') || t('payError', { msg: code }));
     setState('fail', msg);
     return;

@@ -96,6 +96,7 @@
           ${row(t('olkDate'), esc(when(o.created_at)))}
           ${o.subtotal != null ? row(t('subtotal'), esc(won(o.subtotal))) : ''}
           ${o.shipping != null ? row(t('shipFee'), esc(o.shipping ? won(o.shipping) : t('free'))) : ''}
+          ${o.coupon_off ? row(t('coCpnUsed'), `− ${esc(won(o.coupon_off))}`) : ''}
           ${o.points_used ? row(t('coPtsUsed'), `− ${esc(won(o.points_used))}`) : ''}
           ${row(t('ordTotal'), `<b>${esc(won(o.amount))}</b>`)}
           ${row(t('payMethod'), esc(o.method || ''))}

@@ -5,6 +5,7 @@
 //   action=create  : 주문 버튼 — 서버가 DB 의 가격·재고로 금액을 다시 계산하고 주문번호 발급 → 'pending' 저장
 //                    회원은 적립금(points)을 1원 단위로 사용 (supabase/web30) — 잔액 · 결제 금액까지만 · 남는 결제 금액이 1~999원이면 거절(points_min)
 //                    적립금으로 전부 내면(남는 금액 0원) 결제창 없이 바로 재고 · 적립금을 잡고 결제 완료(paid · 결제 수단 '적립금')
+//                    회원은 쿠폰(coupon = 쿠폰 번호) 한 장을 함께 (supabase/web53) — 할인 금액은 DB(shop_coupon_quote)가 계산 · 결제 금액 = 상품 + 배송비 − 쿠폰 − 적립금
 //                    → 이니시스 결제창에 넘길 값(P_*)과 위변조 방지 해시(P_CHKFAKE)를 서버가 만들어 돌려줌 (HashKey 는 서버에만)
 //   ?hook=next     : 결제창 인증이 끝나면 이니시스가 손님 브라우저로 여기에 POST (P_NEXT_URL)
 //                    → 금액 · 주문 확인 → 재고 잡기(shop_order_reserve) → 이니시스 승인 요청(payAppl.ini)
@@ -117,6 +118,16 @@ const taxSplit = (items: { price: number; qty: number; tax_free?: boolean }[], a
   return { taxFree, taxable, vat };
 };
 
+/* 쿠폰 할인을 쓸 수 있는 상품에만 나눠 뺀 금액 (면세 · 과세 비율용 · supabase/web53) — 무료 배송 쿠폰 · 상품이 모두 0원이 되면 원래 금액 비율 그대로 */
+type Coupon = { id: number; name: string; kind: string; target: string; off: number };
+const couponNet = <T extends { id: string; price: number; qty: number; tax_free: boolean }>(items: T[], isPlant: (id: string) => boolean, c: Coupon | null) => {
+  if (!c || c.kind === 'ship') return items;
+  const hit = (i: T) => c.target === 'all' || (c.target === 'plant') === isPlant(i.id);
+  const base = items.filter(hit).reduce((t, i) => t + i.price * i.qty, 0);
+  const net = items.map((i) => ({ price: i.price * i.qty * (hit(i) && base > 0 ? 1 - c.off / base : 1), qty: 1, tax_free: i.tax_free }));
+  return net.some((i) => i.price > 0.5) ? net : items;
+};
+
 const cors = (req: Request) => {
   const o = req.headers.get('origin') ?? '';
   return {
@@ -222,6 +233,8 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
 
   const pointsIn = b.points == null || b.points === '' ? 0 : Number(b.points);
   if (!Number.isInteger(pointsIn) || pointsIn < 0 || pointsIn > 100_000_000) return json(req, 400, { error: 'invalid', fields: ['points'] });
+  const couponIn = b.coupon == null || b.coupon === '' ? 0 : Number(b.coupon);   // 쿠폰 번호 (supabase/web53)
+  if (!Number.isSafeInteger(couponIn) || couponIn < 0) return json(req, 400, { error: 'invalid', fields: ['coupon'] });
   const methodIn = String(b.method ?? 'CARD');
   const payType = ['CARD', 'BANK', 'VBANK'].includes(methodIn) ? methodIn : 'CARD';
   const site = b.site === 'm' ? 'm' : 'pc';
@@ -261,9 +274,22 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
   if (preorder && b.preorderAgree !== true) return json(req, 400, { error: 'invalid', fields: ['preorderAgree'] });
   const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
   const shipping = pickup ? 0 : SHIPPING.fee > 0 && !(SHIPPING.freeOver != null && subtotal >= SHIPPING.freeOver) ? SHIPPING.fee : 0;
-  const total = subtotal + shipping;
-  // 적립금 (회원만 · 잔액은 재고를 잡을 때 DB 가 한 번 더 확인하고 뺌 — shop_order_reserve)
   const uid = await userIdOf(req);
+  // 쿠폰 (회원만 · 한 주문에 한 장 · 재고를 잡을 때 DB 가 한 번 더 확인하고 쓴 것으로 — shop_order_reserve)
+  const isPlant = (pid: string) => Boolean(prods.get(pid)?.category);
+  let coupon: Coupon | null = null;
+  if (couponIn > 0) {
+    if (!uid) return json(req, 401, { error: 'login' });
+    const plant = items.filter((i) => isPlant(i.id)).reduce((t, i) => t + i.price * i.qty, 0);
+    const cr = await rpc('shop_coupon_quote', { p_user: uid, p_coupon: couponIn, p_plant: plant, p_product: subtotal - plant, p_shipping: shipping });
+    if (!cr.ok) { console.error('coupon', cr.status, (await cr.text()).slice(0, 300)); return json(req, 500, { error: 'server' }); }
+    const c = await cr.json();
+    if (!c || c.error) return json(req, 409, { error: 'coupon', why: c?.error ?? '' });
+    coupon = c as Coupon;
+  }
+  const couponOff = coupon ? coupon.off : 0;
+  const total = subtotal + shipping - couponOff;   // 적립금을 쓰기 전 금액
+  // 적립금 (회원만 · 잔액은 재고를 잡을 때 DB 가 한 번 더 확인하고 뺌 — shop_order_reserve)
   let points = 0;
   if (pointsIn > 0) {
     if (!uid) return json(req, 401, { error: 'login' });
@@ -274,7 +300,7 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
     points = pointsIn;
   }
   const amount = total - points;   // 실제 결제 금액 (결제창 · 영수증 · 환불 금액)
-  const tax = taxSplit(items, amount, shipping);   // 면세 · 과세(부가세 포함) · 부가세 (web38)
+  const tax = taxSplit(couponNet(items, isPlant, coupon), amount, shipping);   // 면세 · 과세(부가세 포함) · 부가세 (web38)
   if (amount > 0 && amount < MIN_PAY) return json(req, 400, { error: 'points_min', min: MIN_PAY, total });
   const orderName = (items.length > 1 ? `${items[0].name} 외 ${items.length - 1}건` : items[0].name).slice(0, 100);
 
@@ -292,6 +318,7 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
       amount, subtotal, shipping, points_used: points, items, buyer, ship, lang: text(b.lang, 5) || null, ip_hash: ipHash, view_key: viewKey,
       amount_tax_free: tax.taxFree, amount_taxable: tax.taxable, vat: tax.vat,
       delivery, preorder, ship_from: preorder ? shipFrom : null,
+      ...(coupon ? { coupon_id: coupon.id, coupon_name: coupon.name, coupon_kind: coupon.kind, coupon_off: couponOff } : {}),   // web53
     }),
   });
   if (!ins.ok) { console.error('insert', ins.status, await ins.text()); return json(req, 500, { error: 'server' }); }
@@ -302,7 +329,7 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
   // 입금 기한이 지난 가상계좌 주문 정리 → 재고 되돌림 (기다리지 않음)
   releaseExpired().catch((e) => console.error('expired', e));
 
-  // 적립금으로 전부 냄 → 결제창 없이 바로: 재고 · 적립금 잡기 → 결제 완료
+  // 적립금 · 쿠폰으로 전부 냄 → 결제창 없이 바로: 재고 · 쿠폰 · 적립금 잡기 → 결제 완료
   if (amount === 0) {
     const rr = await rpc('shop_order_reserve', { p_id: id });
     if (!rr.ok) {
@@ -311,23 +338,24 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
       await rpc('shop_order_release', { p_id: id, p_status: 'failed', p_reason: sold ? `soldout ${sold[1]}` : msg.slice(0, 200) });
       if (sold) return json(req, 409, { error: 'soldout', id: sold[1], stock: null });
       if (/points_short/.test(msg)) return json(req, 409, { error: 'points' });
+      if (/coupon_gone/.test(msg)) return json(req, 409, { error: 'coupon', why: 'gone' });
       console.error('reserve (points)', id, msg.slice(0, 300));
       return json(req, 500, { error: 'server' });
     }
-    const upd = { status: 'paid', method: '적립금', approved_at: new Date().toISOString(), pay_info: { type: 'POINTS' } };
+    const upd = { status: 'paid', method: points ? '적립금' : '쿠폰', approved_at: new Date().toISOString(), pay_info: { type: points ? 'POINTS' : 'COUPON' } };
     const sr = await patchOrder(id, upd);
     if (!sr.ok) {
       console.error('save (points)', id, sr.status, await sr.text());
       await rpc('shop_order_release', { p_id: id, p_status: 'failed', p_reason: 'save failed (points)' });
       return json(req, 500, { error: 'server' });
     }
-    const saved = (await getOrder(id)) ?? { id, status: 'paid', test: TEST, order_name: orderName, amount, subtotal, shipping, points_used: points, items, buyer, ship, delivery, preorder, ship_from: preorder ? shipFrom : null, user_id: uid, created_at: new Date().toISOString(), ...upd };
+    const saved = (await getOrder(id)) ?? { id, status: 'paid', test: TEST, order_name: orderName, amount, subtotal, shipping, points_used: points, items, buyer, ship, delivery, preorder, ship_from: preorder ? shipFrom : null, coupon_id: coupon?.id ?? null, coupon_name: coupon?.name ?? null, coupon_kind: coupon?.kind ?? null, coupon_off: couponOff, user_id: uid, created_at: new Date().toISOString(), ...upd };
     const [mailErr] = await Promise.all([
-      notify(saved, '새 주문이 적립금으로 결제되었습니다.'),
+      notify(saved, `새 주문이 ${points ? '적립금' : '쿠폰'}으로 결제되었습니다.`),
       mailCustomer(saved, 'paid'),   // 고객: 주문 완료
     ]);
     if (mailErr) { console.error(mailErr); await patchOrder(id, { email_error: mailErr }); }
-    return json(req, 200, { ok: true, orderId: id, orderName, amount, subtotal, shipping, points, delivery, preorder, shipFrom: preorder ? shipFrom : null, test: TEST, viewKey, paid: true });
+    return json(req, 200, { ok: true, orderId: id, orderName, amount, subtotal, shipping, points, couponOff, delivery, preorder, shipFrom: preorder ? shipFrom : null, test: TEST, viewKey, paid: true });
   }
 
   // 이니시스 결제창 값 (INIpay PRO · manual.inicis.com/pay/pro.html) — P_DEVICE_TYPE · P_CLOSE_URL · P_LANG 은 사이트가 붙임
@@ -343,7 +371,7 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
     P_RESERVED: JSON.stringify({ email: buyer.email, phonenum: buyer.phone,
       ...(payType === 'VBANK' ? { vbank_dt: kstStamp(due).slice(0, 8), vbank_tm: '2359' } : {}) }),
   };
-  return json(req, 200, { ok: true, orderId: id, orderName, amount, subtotal, shipping, points, delivery, preorder, shipFrom: preorder ? shipFrom : null, test: TEST, viewKey, pay });
+  return json(req, 200, { ok: true, orderId: id, orderName, amount, subtotal, shipping, points, couponOff, delivery, preorder, shipFrom: preorder ? shipFrom : null, test: TEST, viewKey, pay });
 };
 
 /* 입금 기한이 지난 가상계좌 주문 → 취소 · 재고 되돌림 (주문을 만들 때마다 한 번씩 확인) */
@@ -362,7 +390,7 @@ const releaseExpired = async () => {
 
 /* 결과 화면에 보여 줄 주문 요약 (개인정보는 받는 분 정도만) */
 const summary = (o: Record<string, any>) => ({
-  ok: true, orderId: o.id, status: o.status, test: o.test, orderName: o.order_name, amount: o.amount, pointsUsed: o.points_used ?? 0,
+  ok: true, orderId: o.id, status: o.status, test: o.test, orderName: o.order_name, amount: o.amount, pointsUsed: o.points_used ?? 0, couponOff: o.coupon_off ?? 0,
   method: o.method, receiptUrl: o.receipt_url, virtualAccount: o.pay_info?.virtualAccount ?? null,
   ship: o.ship ? { name: o.ship.name, phone: o.ship.phone, zip: o.ship.zip, addr: o.ship.addr, addr2: o.ship.addr2 } : null,
   delivery: o.delivery ?? 'ship', preorder: !!o.preorder, shipFrom: o.ship_from ?? null,
@@ -379,6 +407,7 @@ const notify = async (o: Record<string, any>, headline: string, tag?: string) =>
     ['상태', STATUS_KO[o.status] ?? o.status],
     ['결제 수단', o.method ?? ''],
     ['결제 금액', won(o.amount) + (o.shipping ? ` (배송비 ${won(o.shipping)} 포함)` : '')],
+    ...(o.coupon_off ? [['쿠폰 할인', `${won(o.coupon_off)} (${o.coupon_name ?? '쿠폰'})`] as [string, string]] : []),
     ...(o.points_used ? [['적립금 사용', `${won(o.points_used)} (상품 + 배송비 ${won((o.subtotal ?? 0) + (o.shipping ?? 0))} 중)`] as [string, string]] : []),
     ['상품', (o.items ?? []).map((i: any) => `${i.name} × ${i.qty}  ${won(i.price * i.qty)}`).join('\n')],
     ['주문자', `${o.buyer?.name ?? ''} · ${o.buyer?.phone ?? ''}\n${o.buyer?.email ?? ''}`],
@@ -433,7 +462,7 @@ const M: Record<Lang, Record<string, string>> = {
     deposit_l_pickup: '{name}님, 입금이 확인되어 결제가 완료되었습니다. 방문 수령 준비가 되면 연락드려 방문 일정을 정하겠습니다.',
     pre_note: '프리오더 주문으로, 상품은 {date}부터 순차적으로 준비됩니다.',
     preorder: '프리오더', preShip: '{date}부터 순차 발송', delivery: '수령 방법', viaShip: '택배 배송', viaPickup: '방문 수령', pickupAt: '방문 장소', pickupNote: '방문 일정은 결제 확인 후 연락드려 정합니다.', recvPickup: '수령인', memoPickup: '요청 사항',
-    orderId: '주문번호', date: '주문 일시', items: '상품', shipFee: '배송비', free: '무료', total: '결제 금액', method: '결제 수단', points: '적립금 사용', pointsBack: '돌려드린 적립금',
+    orderId: '주문번호', date: '주문 일시', items: '상품', shipFee: '배송비', free: '무료', total: '결제 금액', method: '결제 수단', coupon: '쿠폰 할인', couponBack: '돌려드린 쿠폰', couponUntil: '{date}까지', couponPay: '쿠폰', points: '적립금 사용', pointsBack: '돌려드린 적립금',
     vaBank: '입금 계좌', vaHolder: '예금주', vaDue: '입금 기한', courier: '택배사', trackNo: '송장번호', recv: '받는 분', addr: '배송지', memo: '배송 메모',
     reason: '취소 사유', btnTrack: '배송 조회', btnOrders: '주문 내역 보기', btnLookup: '주문 조회', btnReceipt: '영수증 보기',
     contact: '문의', bizNo: '사업자등록번호', ceo: '대표자', mailOrder: '통신판매업신고',
@@ -460,7 +489,7 @@ const M: Record<Lang, Record<string, string>> = {
     deposit_l_pickup: 'Dear {name}, we have received your transfer and your payment is complete. We will contact you to arrange a pickup time when your order is ready.',
     pre_note: 'This is a pre-order; items will be prepared in turn from {date}.',
     preorder: 'Pre-order', preShip: 'Ships in turn from {date}', delivery: 'Delivery', viaShip: 'Courier delivery', viaPickup: 'In-store pickup', pickupAt: 'Pickup at', pickupNote: 'We will contact you to arrange a pickup time after confirming payment.', recvPickup: 'Picked up by', memoPickup: 'Request',
-    orderId: 'Order number', date: 'Order date', items: 'Items', shipFee: 'Shipping', free: 'Free', total: 'Total', method: 'Payment method', points: 'Points used', pointsBack: 'Points returned',
+    orderId: 'Order number', date: 'Order date', items: 'Items', shipFee: 'Shipping', free: 'Free', total: 'Total', method: 'Payment method', coupon: 'Coupon', couponBack: 'Coupon returned', couponUntil: 'valid until {date}', couponPay: 'Coupon', points: 'Points used', pointsBack: 'Points returned',
     vaBank: 'Bank account', vaHolder: 'Account holder', vaDue: 'Due date', courier: 'Courier', trackNo: 'Tracking number', recv: 'Recipient', addr: 'Address', memo: 'Delivery note',
     reason: 'Reason', btnTrack: 'Track delivery', btnOrders: 'View my orders', btnLookup: 'Look up your order', btnReceipt: 'View receipt',
     contact: 'Contact', bizNo: 'Business registration no.', ceo: 'CEO', mailOrder: 'Mail-order business no.',
@@ -487,7 +516,7 @@ const M: Record<Lang, Record<string, string>> = {
     deposit_l_pickup: '{name}様、ご入金を確認し、お支払いが完了しました。ご来店受け取りの準備ができましたら、ご連絡のうえ日時を調整いたします。',
     pre_note: '予約注文のため、商品は{date}から順次ご用意いたします。',
     preorder: '予約注文', preShip: '{date}から順次発送', delivery: '受け取り方法', viaShip: '宅配便', viaPickup: '店頭受け取り', pickupAt: '受け取り場所', pickupNote: 'お支払い確認後、ご連絡のうえ来店日時を調整いたします。', recvPickup: '受取人', memoPickup: 'ご要望',
-    orderId: '注文番号', date: '注文日時', items: '商品', shipFee: '送料', free: '無料', total: 'お支払い金額', method: 'お支払い方法', points: 'ポイント利用', pointsBack: '返還したポイント',
+    orderId: '注文番号', date: '注文日時', items: '商品', shipFee: '送料', free: '無料', total: 'お支払い金額', method: 'お支払い方法', coupon: 'クーポン割引', couponBack: '返還したクーポン', couponUntil: '{date}まで', couponPay: 'クーポン', points: 'ポイント利用', pointsBack: '返還したポイント',
     vaBank: '振込口座', vaHolder: '口座名義', vaDue: '振込期限', courier: '配送業者', trackNo: '送り状番号', recv: 'お届け先', addr: '住所', memo: '配送メモ',
     reason: 'キャンセル理由', btnTrack: '配送状況を確認', btnOrders: '注文履歴を見る', btnLookup: 'ご注文を照会', btnReceipt: '領収書を見る',
     contact: 'お問い合わせ', bizNo: '事業者登録番号', ceo: '代表者', mailOrder: '通信販売業届出番号',
@@ -552,17 +581,26 @@ const mailMark = async (id: string, key: string, val: string, onlyNew: boolean) 
   return (await r.json()) === true;
 };
 
+/* 취소 메일의 '돌려드린 쿠폰' — 아직 쓸 수 있는 쿠폰만 이름 · 기한을 적음 (기한이 지났거나 중단한 쿠폰은 돌려드려도 쓸 수 없어 적지 않음 · supabase/web53) */
+const couponBack = async (o: Record<string, any>, lang: Lang) => {
+  if (!o.coupon_id) return '';
+  const r = await api(`/rest/v1/shop_coupons?id=eq.${encodeURIComponent(o.coupon_id)}&select=name,name_en,name_ja,ends_on,stopped_at`);
+  const c = r.ok ? (await r.json())[0] : null;
+  if (!c || c.stopped_at || (c.ends_on && c.ends_on < kstParts().slice(0, 10))) return '';
+  return `${(lang === 'en' && c.name_en) || (lang === 'ja' && c.name_ja) || c.name}${c.ends_on ? ` (${M[lang].couponUntil.replace('{date}', dateText(c.ends_on, lang))})` : ''}`;
+};
+
 /* 구매 영수증 칸 (결제 완료 · 입금 확인 메일) — 판매자 · 주문번호 · 결제 일시 · 결제 수단(카드 · 할부 · 승인 번호) · 품목(단가 × 수량) · 합계
    + 면세 금액 · 과세 금액 (부가세 금액은 RECEIPT_VAT=1 일 때만 · 주문의 amount_tax_free · amount_taxable · vat — web38 · 예전 주문은 없음) */
 const receiptBlock = async (o: Record<string, any>, lang: Lang) => {
   const L = M[lang];
   const labels = await itemLabels(o, lang);
   const pi = o.pay_info ?? {};
-  const free = Number(o.amount) === 0 || pi.type === 'POINTS';
+  const free = Number(o.amount) === 0 || pi.type === 'POINTS' || pi.type === 'COUPON';
   const PAY_LABEL: Record<string, Record<Lang, string>> = {
     CARD: { ko: '카드', en: 'Card', ja: 'カード' }, BANK: { ko: '계좌이체', en: 'Bank transfer', ja: '口座振替' }, VBANK: { ko: '가상계좌', en: 'Virtual account', ja: 'バーチャル口座' },
   };
-  const pay = free ? L.pointsPay : [
+  const pay = free ? (o.points_used ? L.pointsPay : L.couponPay) : [
     ...(PAY_LABEL[pi.type] ? [PAY_LABEL[pi.type][lang], pi.card || pi.bank || (pi.type === 'BANK' ? String(o.method ?? '').split(' · ')[1] ?? '' : '')] : [o.method || '']),
     pi.type === 'VBANK' && pi.virtualAccount?.bank ? pi.virtualAccount.bank : '',
     pi.cardLast4 ? `····${pi.cardLast4}` : '',
@@ -585,6 +623,7 @@ const receiptBlock = async (o: Record<string, any>, lang: Lang) => {
   const sums: [string, string][] = [
     [L.subtotal, won(subtotal)],
     ...(o.shipping != null ? [[L.shipFee, Number(o.shipping) ? won(o.shipping) : L.free] as [string, string]] : []),
+    ...(o.coupon_off ? [[L.coupon, `− ${won(o.coupon_off)}`] as [string, string]] : []),
     ...(o.points_used ? [[L.points, `− ${won(o.points_used)}`] as [string, string]] : []),
   ];
   const addr = lang === 'ko' ? BIZ.addr : PICKUP[lang];
@@ -644,6 +683,7 @@ const mailCustomer = async (o: Record<string, any>, kind: MailKind,
   if (o.preorder && o.ship_from && ['paid', 'waiting', 'deposit'].includes(kind)) lead += ` ${L.pre_note.replace('{date}', dateText(o.ship_from, lang))}`;
 
   const names = await itemNames(o, lang);
+  const cpnBack = kind === 'canceled' && o.coupon_off && !o.test ? await couponBack(o, lang) : '';
   const va = o.pay_info?.virtualAccount;
   const courier = COURIERS[o.courier as string];
   const track = kind === 'shipped' ? trackUrl(o.courier, o.tracking_no ?? '') : '';
@@ -654,9 +694,11 @@ const mailCustomer = async (o: Record<string, any>, kind: MailKind,
       [L.date, when(o.created_at, lang)] as [string, string],
       [L.items, (o.items ?? []).map((i: any) => `${names.get(i.id) ?? i.name} × ${i.qty}   ${won(i.price * i.qty)}`).join('\n')] as [string, string],
       ...(o.shipping != null && o.subtotal != null ? [[L.shipFee, o.shipping ? won(o.shipping) : L.free] as [string, string]] : []),
+      ...(o.coupon_off ? [[L.coupon, `− ${won(o.coupon_off)}`] as [string, string]] : []),
       ...(o.points_used ? [[L.points, `− ${won(o.points_used)}`] as [string, string]] : []),
       [L.total, won(o.amount)] as [string, string],
     ]),
+    ...(cpnBack ? [[L.couponBack, cpnBack] as [string, string]] : []),
     ...(kind === 'canceled' && o.points_used && !o.test ? [[L.pointsBack, won(o.points_used)] as [string, string]] : []),
     ...(o.method && kind !== 'waiting' && !isReceipt ? [[L.method, o.method] as [string, string]] : []),
     ...(kind === 'waiting' && va ? [
@@ -799,7 +841,7 @@ const handleNext = async (req: Request) => {
     const msg = await rr.text();
     const sold = /soldout:([a-z0-9-]+)/.exec(msg);
     await rpc('shop_order_release', { p_id: oid, p_status: 'failed', p_reason: sold ? `soldout ${sold[1]}` : msg.slice(0, 200) });
-    return fail(sold ? 'soldout' : /points_short/.test(msg) ? 'points' : 'server');   // points: 그 사이 적립금을 다른 곳에 씀
+    return fail(sold ? 'soldout' : /points_short/.test(msg) ? 'points' : /coupon_gone/.test(msg) ? 'coupon' : 'server');   // points · coupon: 그 사이 적립금 · 쿠폰을 다른 곳에 씀
   }
 
   // 이니시스 승인 요청 (https://{P_IDCNAME}paypro.inicis.com/payment/v1/rest/payAppl.ini)
@@ -888,7 +930,7 @@ const contactMatches = (o: Record<string, any>, v: string) => {
 const lookupView = (o: Record<string, any>) => ({
   id: o.id, status: o.status, test: o.test, created_at: o.created_at, member: !!o.user_id,
   items: (o.items ?? []).map((i: any) => ({ id: i.id, name: i.name, qty: i.qty, price: i.price })),
-  amount: o.amount, subtotal: o.subtotal, shipping: o.shipping, points_used: o.points_used ?? 0,
+  amount: o.amount, subtotal: o.subtotal, shipping: o.shipping, points_used: o.points_used ?? 0, coupon_off: o.coupon_off ?? 0,
   method: o.method, receipt_url: o.receipt_url, pay_info: o.pay_info ? { type: o.pay_info.type ?? null, virtualAccount: o.status === 'waiting' ? o.pay_info.virtualAccount ?? null : null } : null,
   ship: o.ship ? { name: o.ship.name, phone: o.ship.phone, zip: o.ship.zip, addr: o.ship.addr, addr2: o.ship.addr2, memo: o.ship.memo } : null,
   courier: o.courier, tracking_no: o.tracking_no, confirmed_at: o.confirmed_at,
