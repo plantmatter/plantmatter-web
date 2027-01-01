@@ -1697,10 +1697,6 @@ body:not(.page-adm) .agree.is-invalid { border-top-color: #b3261e; border-bottom
 .ado-todo button.is-zero { color: #b5b5b5; }
 .ado-todo button.is-zero b { font-weight: 400; }
 .ado-todo button.is-on { color: var(--text); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
-.ado-tabs { display: flex; gap: 28px; margin: 0 0 22px; border-bottom: 1px solid #e6e6e4; }
-.ado-tabs button { padding: 0 0 12px; border: 0; background: none; font: inherit; font-size: 15px; color: var(--muted); cursor: pointer; }
-.ado-tabs button:hover { color: var(--text); }
-.ado-tabs button.is-active { color: var(--text); font-weight: 500; box-shadow: inset 0 -1.5px 0 var(--text); }
 .ado .ado-opts { margin: 0 0 20px; }
 .ado-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; margin: 0 0 8px; }
 .ado-seg { display: flex; flex-wrap: wrap; gap: 4px 18px; }
@@ -2061,7 +2057,7 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 .ph-ghost { position: fixed; top: 0; left: 0; z-index: 60; aspect-ratio: 3 / 4; overflow: hidden; background: #fff; box-shadow: 0 12px 28px rgba(0, 0, 0, .22); outline: 1.5px solid var(--text); pointer-events: none; }
 .ph-ghost img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
-/* ---------- 주문 관리 › 세금 = 시안 B '부가세 신고 준비표' (사장님 지시 2026-12-31 · admin-orders.js '세금') ---------- */
+/* ---------- 매출 관리 › 세금 = 시안 B '부가세 신고 준비표' (사장님 지시 2026-12-31 · admin-sales.js '세금') ---------- */
 .adt { font-variant-numeric: tabular-nums; }
 .adt p { margin: 0; }
 .adt__top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin: 0 0 24px; }
@@ -2412,3 +2408,21 @@ body:not(.page-adm) .co__recv.is-same .field input { border-bottom-color: #ecece
 /* 네이버에서 받아 채운 칸 = 회색 · 고칠 수 없음 (결제 화면 .co__recv.is-same 과 같은 색) */
 .field.is-locked label { color: #b0b0ad; }
 body:not(.page-adm) .field.is-locked input { border-bottom-color: #ececea; color: #9a9a97; cursor: default; }
+
+/* ---------- 관리자 › 매출 관리 = 시안 A '탭형' (/admin/sales/ · 사장님 지시 2027-01-02 · admin-sales.js) ----------
+   페이지 관리와 같은 큰 제목 + 탭 · 오른쪽 끝에 기간 · 테스트 결제 포함 · 세금은 넓은 화면에서 두 줄 */
+.st .ado-opts { flex: none; margin: 0; }
+.st .ado-opts[hidden] { display: none; }
+.st .ado-days { width: 140px; }
+.st .ado-days select { padding-left: 16px; border-radius: 999px; }
+.st .adu-sum { margin-bottom: 44px; }
+.st .adu-sum > div { padding: 20px 22px; border-radius: 14px; }
+.st .adu-sum dt { font-size: 12px; }
+.st .adu-sum dd { font-size: 24px; font-weight: 400; }
+.st .adu-chart__plot { height: 280px; }
+.st .ado-three { gap: 48px; margin-bottom: 48px; }
+.st .ado-table { font-size: 13px; }
+.st .adt:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 0 72px; }
+.st .adt > :is(.adt__top, .adu__msg) { grid-column: 1 / -1; }
+.st-more { display: block; margin: 18px auto 0; padding: 6px 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--mid); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; cursor: pointer; }
+.st-more:hover { color: var(--text); }

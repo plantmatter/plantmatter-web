@@ -1,14 +1,9 @@
 /* PLANT MATTER — 마이페이지 › 관리자 › 주문 관리 (관리자 계정만 · 사장님 지시 2026-12-10)
-   관리자 페이지(/admin/)에 있던 주문 목록을 여기로 옮기고, 이용자 관리처럼 한눈에 보는 숫자 · 통계를 더함
    PC(plantmatter-web)와 모바일(plantmatter-mobile) 저장소에 같은 파일이 있으니 둘 다 고쳐 주세요.
-   ▸ 위: 기간(최근 7 · 30 · 90일) · 테스트 결제 포함 여부 → 한눈에 (오늘 주문 · 기간 매출 · 발송 대기 · 취소 요청 · 입금 대기)
-   ▸ 주문: 상태별 칸(전체 · 입금 대기 · 결제 완료 · 취소 요청 · 배송 중 · 배송 완료 · 취소) + 찾기(주문번호 · 이름 · 휴대폰 · 이메일 · 상품)
-     카드마다 결제 확인 · 발송 처리(송장) · 배송 완료 · 취소 요청 수락/거부 · 관리자 주문 취소 (예전 관리자 페이지 ORDERS 와 같음)
-   ▸ 제품 통계: 많이 본 제품 · 구매율 높은 제품 · 많이 팔린 제품(매출) + 전체 표 (머리를 누르면 그 순서로)
-     조회 = 상품 페이지 방문 기록(같은 사람이 30분 안에 다시 본 것은 한 번 · 관리자 기기 · 로봇 제외) · 구매율 = 주문 수 ÷ 그 상품을 본 사람 수
-   ▸ 매출: 최근 14일 매출 막대 (마우스를 올리면 주문 수) + 표
-   ▸ 세금: 부가세 신고 준비표 — 1년(간이과세자 신고 단위)마다 과세 · 면세 · 받은 방법별 금액 + 세무사 전달용 엑셀 (사장님 지시 2026-12-31 · 시안 B · 아래 '세금')
-   DB: supabase/web33_sales_stats.sql (admin_sales_stats — 관리자인지 서버가 다시 확인) · 주문 처리는 결제 서버 shop-payment */
+   ▸ 맨 위 처리할 일 한 줄 → 상태별 칸(처리할 주문 · 배송 중 · 완료 · 취소 · 전체) + 찾기(주문번호 · 이름 · 휴대폰 · 이메일 · 상품)
+     주문마다 결제 확인 · 발송 처리(송장) · 배송 완료 · 취소 요청 수락/거부 · 관리자 주문 취소
+   ▸ 매출 · 제품 통계 · 세금은 매출 관리 페이지(/admin/sales/ · admin-sales.js)로 옮김 (사장님 지시 2027-01-02 · 시안 A)
+   주문 처리는 결제 서버 shop-payment */
 (() => {
   const box = document.querySelector('[data-adm-sales]');
   if (!box) return;
@@ -25,36 +20,19 @@
 
   let isAdmin = null;
   let started = false;
-  let tab = 'orders';
-  let days = 30;
-  let withTest = false;
-  let stats = null;
   let orders = null;       // 불러온 주문 (최근 500건)
   let filter = 'todo';     // 상태 (처음엔 처리할 주문 · 없으면 전체)
   let firstLoad = true;
   const openIds = new Set();   // 펼쳐 둔 주문 (목록을 새로 그려도 그대로)
   let query = '';
-  let sortKey = 'views';   // 제품 표 순서
-  try { withTest = localStorage.getItem('pm-ado-test') === '1'; } catch (e) { /* 없음 */ }
 
   /* ---------- 틀 ---------- */
   const SEARCH_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
   const shell = () => {
-    /* 시안 2 (사장님 지시 2026-12-18 · '할 일 중심 · 한 줄 목록'): 맨 위 처리할 일 한 줄 → 글자 탭 → 주문은 한 줄씩, 누르면 아래로 상세 · 버튼
-       기간 · '테스트 결제 포함'은 제품 통계 · 매출 탭에서만 (주문 처리에는 필요 없음) · 한눈에 숫자 칸은 매출 탭 맨 위 */
+    /* 시안 2 (사장님 지시 2026-12-18 · '할 일 중심 · 한 줄 목록'): 맨 위 처리할 일 한 줄 → 주문은 한 줄씩, 누르면 아래로 상세 · 버튼 */
     body.innerHTML = `
       <div class="ado-todo" data-ado-todo></div>
-      <div class="ado-tabs" role="tablist">
-        <button type="button" role="tab" data-ado-tab="orders">주문</button>
-        <button type="button" role="tab" data-ado-tab="products">제품 통계</button>
-        <button type="button" role="tab" data-ado-tab="sales">매출</button>
-        <button type="button" role="tab" data-ado-tab="tax">세금</button>
-      </div>
-      <div class="ado-opts" data-ado-opts hidden>
-        <span class="select ado-days"><select data-ado-days aria-label="기간"><option value="7">최근 7일</option><option value="30">최근 30일</option><option value="90">최근 90일</option></select><svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></span>
-        <label class="ado-test"><input type="checkbox" data-ado-test> 매출 · 통계에 테스트 결제 포함</label>
-      </div>
-      <section data-ado-sec="orders">
+      <section>
         <div class="ado-bar">
           <div class="ado-seg" data-ado-filter role="group" aria-label="주문 상태"></div>
           <form class="ado-search" data-ado-search role="search">
@@ -63,50 +41,9 @@
           </form>
         </div>
         <div data-adm-orders><p class="adu__msg">불러오는 중…</p></div>
-      </section>
-      <section data-ado-sec="products" hidden><div data-ado-products><p class="adu__msg">불러오는 중…</p></div></section>
-      <section data-ado-sec="sales" hidden><dl class="adu-sum" data-ado-sum><div><dt>오늘 주문</dt><dd>…</dd></div></dl><div data-ado-sales><p class="adu__msg">불러오는 중…</p></div></section>
-      <section class="adt" data-ado-sec="tax" hidden></section>`;
+      </section>`;
     ordersEl = body.querySelector('[data-adm-orders]');
-    body.querySelector('[data-ado-days]').value = String(days);
-    body.querySelector('[data-ado-test]').checked = withTest;
-    setTab(tab);
   };
-  const setTab = (t) => {
-    tab = t;
-    body.querySelectorAll('[data-ado-tab]').forEach((b) => {
-      const on = b.dataset.adoTab === t;
-      b.classList.toggle('is-active', on);
-      b.setAttribute('aria-selected', String(on));
-    });
-    body.querySelectorAll('[data-ado-sec]').forEach((s) => { s.hidden = s.dataset.adoSec !== t; });
-    const opts = body.querySelector('[data-ado-opts]');
-    if (opts) opts.hidden = t === 'orders' || t === 'tax';   // 기간 · 테스트 결제 포함은 통계 탭에서만
-    if (t === 'tax') loadTax();
-  };
-
-  /* 탭을 누르면 옆으로 넘기며 바뀜 (layout.js PM_SLIDE · 관리자 페이지 탭과 같은 효과) */
-  const slideTab = (t) => {
-    if (t === tab) return;
-    const order = [...body.querySelectorAll('[data-ado-tab]')].map((b) => b.dataset.adoTab);
-    const sec = (k) => body.querySelector(`[data-ado-sec="${k}"]`);
-    const go = () => setTab(t);
-    if (window.PM_SLIDE) window.PM_SLIDE([sec(tab)], () => [sec(t)], Math.sign(order.indexOf(t) - order.indexOf(tab)), go); else go();
-  };
-
-  /* ---------- 한눈에 ---------- */
-  const renderSum = () => {
-    const el = body.querySelector('[data-ado-sum]');
-    if (!el) return;
-    if (!stats) { el.innerHTML = '<div><dt>주문 통계</dt><dd>—</dd></div>'; return; }
-    const s = stats.sum || {};
-    el.innerHTML = `
-      <div><dt>오늘 주문</dt><dd>${num(s.today_orders)}건<small>${esc(won(s.today_sales))}</small></dd></div>
-      <div><dt>최근 ${num(stats.days)}일 매출</dt><dd>${esc(won(s.period_sales))}<small>${num(s.period_orders)}건 · 회원 ${num(s.period_members)}건${s.period_canceled ? ` · 취소 ${num(s.period_canceled)}건` : ''}</small><small>면세 ${esc(won(s.period_tax_free || 0))} · 과세 ${esc(won(s.period_taxable || 0))}</small></dd></div>
-      <div class="${s.to_ship ? 'is-alert' : ''}"><dt>발송 대기</dt><dd>${num(s.to_ship)}건<small>${s.to_confirm ? `결제 확인 전 ${num(s.to_confirm)}건` : '결제 완료 · 발송 전'}</small></dd></div>
-      <div class="${s.cancel_requests ? 'is-alert' : ''}"><dt>취소 요청</dt><dd>${num(s.cancel_requests)}건<small>입금 대기 ${num(s.waiting)}건</small></dd></div>`;
-  };
-
   /* ---------- 주문: 상태 칸 · 찾기 ---------- */
   const isReq = (o) => o.status === 'paid' && !!o.cancel_requested_at;
   /* 글자 상태 (위 줄) — 처리할 주문 = 입금 대기 · 결제 완료(발송 전) · 취소 요청 · 송장 미입력 / 프리오더 · 방문 수령은 있을 때만 */
@@ -127,7 +64,7 @@
     ['notrack', '송장 입력', (o) => noTrackNo(o), 'is-warn'],   // 배송 중으로 먼저 바꾸고 송장번호를 아직 안 넣은 주문 (사장님 지시 2026-12-17)
   ];
   const ALL_FILTERS = [...FILTERS, ...TODO];
-  const visible = () => orders || [];   // 주문 목록에는 테스트 결제 주문도 늘 보임 ('테스트' 표시 · 사장님 지시 2026-12-17) — 위 '테스트 결제 포함'은 한눈에 · 제품 통계 · 매출 숫자에만
+  const visible = () => orders || [];   // 주문 목록에는 테스트 결제 주문도 늘 보임 ('테스트' 표시 · 사장님 지시 2026-12-17)
   function noTrackNo(o) { return o.status === 'shipped' && !o.tracking_no && o.courier !== 'direct' && o.delivery !== 'pickup'; }
   const matches = (o, q) => {
     if (!q) return true;
@@ -236,7 +173,6 @@
     if (firstLoad) { firstLoad = false; if (filter === 'todo' && !orders.some(FILTERS[0][2])) filter = 'all'; }   // 처리할 주문이 없으면 전체
     renderFilter();
     renderOrders();
-    if (started) loadStats();   // 한눈에 숫자도 새로
   };
   const renderOrders = () => {
     const data = shownOrders();
@@ -458,305 +394,14 @@
   });
 
 
-  /* ---------- 통계 (admin_sales_stats · supabase/web33) ---------- */
-  const loadStats = async () => {
-    const c = db();
-    if (!c) return;
-    const { data, error } = await c.rpc('admin_sales_stats', { p_days: days, p_include_test: withTest });
-    stats = error ? null : data;
-    if (error) console.error(error);
-    renderSum();
-    renderProducts();
-    renderSales(error);
-  };
-  const S = () => window.PM_SHOP;
-  const pname = (id) => { const p = S() && S().find ? S().find(id) : null; return p && S().nameOf ? S().nameOf(p, 'ko') : id; };
-  const pct = (r) => (r == null ? '—' : `${(Math.round(r * 1000) / 10).toLocaleString('ko-KR')}%`);
-  const rateOf = (r) => (r.visitors ? Math.min(1, r.orders / r.visitors) : null);
-  const productRows = () => {
-    const by = new Map();
-    (window.PM_PRODUCTS || []).forEach((p) => by.set(p.id, { id: p.id, views: 0, visitors: 0, orders: 0, qty: 0, revenue: 0 }));   // 아직 기록이 없는 상품도 0 으로
-    ((stats && stats.products) || []).forEach((r) => by.set(r.id, { ...r }));
-    return [...by.values()].map((r) => ({ ...r, name: pname(r.id), rate: rateOf(r) }));
-  };
-  const SORTS = { views: ['조회', (r) => r.views], visitors: ['본 사람', (r) => r.visitors], orders: ['주문', (r) => r.orders], qty: ['판매 수량', (r) => r.qty], revenue: ['매출', (r) => r.revenue], rate: ['구매율', (r) => (r.rate == null ? -1 : r.rate)] };
-  const renderProducts = () => {
-    const el = body.querySelector('[data-ado-products]');
-    if (!el) return;
-    if (!stats) { el.innerHTML = '<p class="adu__msg">통계를 불러오지 못했습니다. supabase/web33_sales_stats.sql 을 실행했는지 확인해 주세요.</p>'; return; }
-    const rows = productRows();
-    const top = (key, val, label, filt) => {
-      const list = rows.filter(filt || ((r) => SORTS[key][1](r) > 0)).sort((a, b) => SORTS[key][1](b) - SORTS[key][1](a) || b.views - a.views).slice(0, 5);
-      return `<section><h3 class="adu-h">${esc(label)}</h3>${list.length
-        ? `<ol class="adu-rank">${list.map((r) => `<li><span><a href="/product/?id=${encodeURIComponent(r.id)}" target="_blank" rel="noopener">${esc(r.name)}</a></span><b>${esc(val(r))}</b></li>`).join('')}</ol>`
-        : '<p class="adu__msg">아직 기록이 없습니다.</p>'}</section>`;
-    };
-    const sorted = rows.slice().sort((a, b) => SORTS[sortKey][1](b) - SORTS[sortKey][1](a) || b.views - a.views || a.name.localeCompare(b.name));
-    const s = stats.sum || {};
-    el.innerHTML = `
-      <p class="ado-cap">최근 ${num(stats.days)}일 · 상품 페이지 조회 ${num(s.product_views)}회 · 본 사람 ${num(s.product_visitors)}명 · 구매율 = 그 상품이 들어 있는 주문 ÷ 그 상품을 본 사람${withTest ? ' · 테스트 결제 포함' : ''}</p>
-      <div class="ado-three">
-        ${top('views', (r) => `${num(r.views)}회`, '많이 본 제품')}
-        ${top('rate', (r) => `${pct(r.rate)} (${num(r.orders)}/${num(r.visitors)})`, '구매율 높은 제품', (r) => r.rate != null && r.orders > 0)}
-        ${top('revenue', (r) => won(r.revenue), '많이 팔린 제품 (매출)')}
-      </div>
-      <div class="ado-tablewrap"><table class="ado-table">
-        <thead><tr><th>제품</th>${Object.entries(SORTS).map(([k, [label]]) => `<th><button type="button" data-ado-sort="${k}" class="${k === sortKey ? 'is-on' : ''}" aria-pressed="${k === sortKey}">${esc(label)}${k === sortKey ? ' ↓' : ''}</button></th>`).join('')}</tr></thead>
-        <tbody>${sorted.map((r) => `<tr><td><a href="/product/?id=${encodeURIComponent(r.id)}" target="_blank" rel="noopener">${esc(r.name)}</a></td><td>${num(r.views)}</td><td>${num(r.visitors)}</td><td>${num(r.orders)}</td><td>${num(r.qty)}</td><td>${esc(won(r.revenue))}</td><td>${esc(pct(r.rate))}</td></tr>`).join('')}</tbody>
-      </table></div>`;
-  };
-  const dayLabel = (d) => { const x = new Date(`${d}T00:00:00+09:00`); return `${x.getMonth() + 1}/${x.getDate()}`; };
-  const dayFull = (d) => new Date(`${d}T00:00:00+09:00`).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'short' });
-  const renderSales = (err) => {
-    const el = body.querySelector('[data-ado-sales]');
-    if (!el) return;
-    if (!stats) { el.innerHTML = `<p class="adu__msg">매출을 불러오지 못했습니다.${err ? ` ${esc(errText(err))}` : ''}</p>`; return; }
-    const daily = stats.daily || [];
-    const max = Math.max(0, ...daily.map((d) => d.sales));
-    const top = Math.max(1, max);
-    const last = daily.length - 1;
-    const cols = daily.map((d, i) => {
-      const h = d.sales ? Math.max(2, Math.round((d.sales / top) * 100)) : 0;
-      const tip = `${dayFull(d.day)} · 매출 ${won(d.sales)} · 주문 ${num(d.orders)}건`;
-      return `<div class="adu-col${i === last ? ' is-today' : ''}" tabindex="0" data-tip="${esc(tip)}" aria-label="${esc(tip)}">
-          <span class="adu-col__plot">${i === last || (d.sales === max && max > 0) ? `<span class="adu-col__val" style="bottom:${h}%">${d.sales ? `${Math.round(d.sales / 1000).toLocaleString('ko-KR')}천` : '0'}</span>` : ''}<span class="adu-col__bar" style="height:${h}%"></span></span>
-          <span class="adu-col__x">${esc(dayLabel(d.day))}</span>
-        </div>`;
-    }).join('');
-    const sum = daily.reduce((a, d) => a + d.sales, 0);
-    const cnt = daily.reduce((a, d) => a + d.orders, 0);
-    el.innerHTML = `
-      <figure class="adu-chart">
-        <figcaption class="adu-chart__cap"><b>최근 ${daily.length}일 매출</b><span>결제 완료 · 배송 중 · 배송 완료 주문의 실제 결제 금액 · ${esc(won(sum))} · ${num(cnt)}건${cnt ? ` · 주문당 평균 ${esc(won(Math.round(sum / cnt)))}` : ''}${withTest ? ' · 테스트 결제 포함' : ''}</span></figcaption>
-        <div class="adu-chart__plot" data-adu-plot>
-          <span class="adu-chart__max">${esc(won(max))}</span>
-          ${cols}
-          <div class="adu-tip" data-adu-tip hidden></div>
-        </div>
-        ${max === 0 ? '<p class="adu__msg">이 기간에 결제된 주문이 없습니다.</p>' : ''}
-      </figure>
-      <details class="adu-table">
-        <summary>표로 보기</summary>
-        <table><thead><tr><th>날짜</th><th>주문</th><th>매출</th></tr></thead>
-          <tbody>${daily.slice().reverse().map((d) => `<tr><td>${esc(dayFull(d.day))}</td><td>${num(d.orders)}</td><td>${esc(won(d.sales))}</td></tr>`).join('')}</tbody></table>
-      </details>`;
-  };
-
-  /* ---------- 세금 = 부가세 신고 준비표 (사장님 지시 2026-12-31 · 시안 B · 같은 날 '간이과세자' 확인 → 1년 단위) ----------
-     간이과세자: 1월 1일 ~ 12월 31일 → 다음 해 1월 25일까지 한 번 신고
-     부가세 = 과세 매출(공급대가 · 부가세 포함) × 업종별 부가가치율(소매업 15%) × 10% − 공제 · 한 해 과세 공급대가가 4,800만원 미만이면 납부 면제(신고는 해야 함 · 그해 개업했으면 12개월로 환산 · 부가가치세법 제69조 · 시행령 제111조 ②)
-     · 날짜 = 결제가 끝난 날(approved_at · 가상계좌는 입금된 날) · 한국 시간 · 테스트 결제와 적립금만으로 낸 주문(0원)은 뺌
-     · 취소 · 환불은 취소한 날의 해에서 뺌(음수) → 이미 신고한 해의 숫자가 나중에 바뀌지 않음
-     · 면세 · 과세 = 주문할 때 결제 서버가 저장한 값 (web38 taxSplit · 배송비 · 적립금은 상품 비율대로)
-     · 받은 방법 = 카드 또는 현금영수증이 나간 결제 / 그 밖의 입금(현금영수증 없는 계좌이체 · 가상계좌)
-     읽기 = shop_orders 를 바로 (관리자만 읽힘 · RLS) — 숫자는 파일에 남지 않음 · 엑셀에는 이름 · 연락처를 넣지 않음
-     일반과세자로 바뀌면 반기 단위 · 공급가액/세액 표로 (2026-12-31 커밋 '주문 관리 › 세금'에 그 모양이 있음) */
-  const TAX_FIRST = 2026;     // 홈페이지 문을 연 해
-  const TAX_RATE = 0.15;      // 부가가치율 — 소매업
-  const TAX_EXEMPT = 48e6;    // 납부 면제 기준 (한 해 과세 공급대가)
-  const taxKst = (iso) => new Date(new Date(iso).getTime() + 9 * 3600e3);   // getUTC… 로 읽으면 한국 시간
-  const taxP = (y) => {
-    const due = new Date(Date.UTC(y + 1, 0, 25));
-    if (due.getUTCDay() === 6) due.setUTCDate(27); else if (due.getUTCDay() === 0) due.setUTCDate(26);   // 주말이면 월요일
-    return { k: y, y, due, label: `${y}년 (1~12월)`, from: new Date(Date.UTC(y, 0, 1) - 9 * 3600e3), to: new Date(Date.UTC(y + 1, 0, 1) - 9 * 3600e3) };
-  };
-  const today = () => { const d = taxKst(new Date()); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); };
-  const taxNow = () => today().getUTCFullYear();
-  let taxK = null;
-  let taxRun = 0;
-  let taxData = null;
-  const minus = (n) => (n < 0 ? `−${num(-n)}` : num(n));
-  const fetchTax = async (P) => {
-    const a = P.from.toISOString();
-    const b = P.to.toISOString();
-    const rows = [];
-    for (let i = 0; ; i += 1000) {
-      const { data, error } = await db().from('shop_orders')
-        .select('id,order_name,amount,amount_tax_free,amount_taxable,method,status,approved_at,canceled_at,updated_at,kind:pay_info->>type,cash:pay_info->cashReceipt->>type')
-        .eq('test', false).gt('amount', 0).not('approved_at', 'is', null).in('status', ['paid', 'shipped', 'delivered', 'canceled'])
-        .or(`and(approved_at.gte."${a}",approved_at.lt."${b}"),and(status.eq.canceled,canceled_at.gte."${a}",canceled_at.lt."${b}")`)
-        .order('approved_at', { ascending: true }).order('id', { ascending: true }).range(i, i + 999);
-      if (error) throw error;
-      rows.push(...(data || []));
-      if (!data || data.length < 1000) return rows;
-    }
-  };
-  const taxSum = (P, rows) => {
-    const inP = (iso) => { const t = new Date(iso); return t >= P.from && t < P.to; };
-    const lines = [];
-    rows.forEach((o) => {
-      const free = Number(o.amount_tax_free || 0);
-      const taxable = o.amount_taxable == null ? o.amount - free : Number(o.amount_taxable);
-      const card = o.kind === 'CARD' || /^카드/.test(o.method || '');
-      const line = (at, s) => ({ o, at, sign: s, slip: card || Boolean(o.cash), doc: card ? '카드' : o.cash ? '현금영수증' : '없음', free: s * free, tax: s * taxable, all: s * (free + taxable) });
-      if (inP(o.approved_at)) lines.push(line(o.approved_at, 1));
-      const off = o.status === 'canceled' ? o.canceled_at || o.updated_at : null;
-      if (off && inP(off)) lines.push(line(off, -1));
-    });
-    lines.sort((x, y) => new Date(x.at) - new Date(y.at));
-    const add = (list) => list.reduce((t, l) => ({ n: t.n + (l.sign > 0 ? 1 : 0), free: t.free + l.free, tax: t.tax + l.tax, all: t.all + l.all }), { n: 0, free: 0, tax: 0, all: 0 });
-    const now = taxKst(new Date());
-    const first = P.y > TAX_FIRST ? 1 : lines.length ? taxKst(lines[0].at).getUTCMonth() + 1 : 12;   // 문을 연 해는 첫 주문이 있는 달부터
-    const months = Array.from({ length: 12 }, (_, i) => i + 1)
-      .filter((m) => m >= first && (P.y < now.getUTCFullYear() || m <= now.getUTCMonth() + 1))
-      .map((m) => ({ m, ...add(lines.filter((l) => taxKst(l.at).getUTCMonth() + 1 === m)) }));
-    const off = lines.filter((l) => l.sign < 0);
-    const all = add(lines);
-    return { P, lines, months, all, due: Math.max(0, Math.floor(all.tax * TAX_RATE * 0.1)), left: TAX_EXEMPT - all.tax, slip: add(lines.filter((l) => l.slip)), etc: add(lines.filter((l) => !l.slip)), offN: off.length, offSum: -add(off).all };
-  };
-  const renderTax = (msg) => {
-    const el = body.querySelector('[data-ado-sec="tax"]');
-    if (!el) return;
-    const P = taxP(taxK);
-    const past = today() > P.due;
-    const top = `<div class="adt__top">
-        <p class="adt__per"><button type="button" data-adt-go="-1" aria-label="앞 해"${taxK <= TAX_FIRST ? ' disabled' : ''}>‹</button><span>${P.label}</span><button type="button" data-adt-go="1" aria-label="다음 해"${taxK >= taxNow() ? ' disabled' : ''}>›</button></p>
-        <p class="adt__due${past ? ' is-past' : ''}">신고 기한 ${P.due.getUTCMonth() + 1}월 ${P.due.getUTCDate()}일${past ? ' 지남' : ''}</p>
-      </div>`;
-    if (!taxData) { el.innerHTML = `${top}<p class="adu__msg">${esc(msg || '불러오는 중…')}</p>`; return; }
-    const D = taxData;
-    const opened = Boolean(el.querySelector('.adt__more[open]'));
-    el.innerHTML = `${top}
-      <div class="adt__sum"><span>예상 부가세<small>과세 매출 × 15% × 10% · 공제 전</small></span><b>${esc(won(D.due))}</b></div>
-      <div class="adt__sec"><h3>과세 매출<small>화분 등 제품</small></h3>
-        <table><thead><tr><th>받은 방법</th><th>공급대가 (부가세 포함)</th></tr></thead>
-          <tbody><tr><td>카드 · 현금영수증</td><td>${minus(D.slip.tax)}</td></tr><tr><td>그 밖의 입금</td><td>${minus(D.etc.tax)}</td></tr></tbody>
-          <tfoot><tr><td>합계</td><td>${minus(D.all.tax)}</td></tr></tfoot></table></div>
-      <div class="adt__sec"><h3>면세 매출<small>식물</small></h3>
-        <table><thead><tr><th>받은 방법</th><th>수입 금액</th></tr></thead>
-          <tbody><tr><td>카드 · 현금영수증</td><td>${minus(D.slip.free)}</td></tr><tr><td>그 밖의 입금</td><td>${minus(D.etc.free)}</td></tr></tbody>
-          <tfoot><tr><td>합계</td><td>${minus(D.all.free)}</td></tr></tfoot></table></div>
-      <details class="adt__more"${opened ? ' open' : ''}><summary>월별로 보기</summary>
-        <table><thead><tr><th>월</th><th>매출</th><th>면세</th><th>과세</th></tr></thead>
-          <tbody>${D.months.slice().reverse().map((r) => `<tr><td>${r.m}월</td><td>${minus(r.all)}</td><td>${minus(r.free)}</td><td>${minus(r.tax)}</td></tr>`).join('')}</tbody>
-          <tfoot><tr><td>합계</td><td>${minus(D.all.all)}</td><td>${minus(D.all.free)}</td><td>${minus(D.all.tax)}</td></tr></tfoot></table></details>
-      <p class="adt__off"><span>취소 · 환불로 뺀 주문 ${num(D.offN)}건</span><span>${num(D.offSum)}</span></p>
-      <p class="adt__off"><span>납부 면제 기준 4,800만원까지</span><span>${D.left > 0 ? `${num(D.left)} 남음` : '넘음 · 납부 대상'}</span></p>
-      <button class="btn-buy adt__xls" type="button" data-adt-xls${D.lines.length ? '' : ' disabled'}>세무사 전달용 엑셀 받기</button>
-      <p class="adt__note">${D.lines.length ? '' : '이 해에 결제된 주문이 아직 없습니다. '}홈페이지 주문만 · 결제일 기준 · 납부 면제여도 신고는 해야 합니다${P.y === TAX_FIRST ? `<br>${P.y}년에 개업했다면 면제 기준은 12개월로 환산한 매출로 봅니다` : ''}</p>`;
-  };
-  const loadTax = async () => {
-    if (taxK == null) { const k = taxNow(); taxK = k > TAX_FIRST && today() <= taxP(k - 1).due ? k - 1 : k; }   // 1월 신고 기간에는 지난해부터
-    const run = ++taxRun;
-    const P = taxP(taxK);
-    if (!taxData || taxData.P.k !== taxK) taxData = null;
-    renderTax();
-    try {
-      const rows = await fetchTax(P);
-      if (run !== taxRun) return;
-      taxData = taxSum(P, rows);
-      renderTax();
-    } catch (err) {
-      if (run !== taxRun) return;
-      taxData = null;
-      renderTax(`세금 자료를 불러오지 못했습니다. ${errText(err)}`);
-    }
-  };
-
-  /* 엑셀 파일(.xlsx) 만들기 — 라이브러리 없이 (압축하지 않은 zip) · sheets: [{ name, widths, rows: [[값 …]], head: 굵은 줄 번호들 }] · 숫자는 #,##0 */
-  const xlsx = (sheets) => {
-    const enc = new TextEncoder();
-    const x = (v) => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const NS = 'http://schemas.openxmlformats.org/';
-    const col = (i) => String.fromCharCode(65 + i);
-    const sheet = (s) => `<worksheet xmlns="${NS}spreadsheetml/2006/main"><cols>${s.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${s.rows.map((r, i) => {
-      const b = s.head.includes(i);
-      return `<row r="${i + 1}">${r.map((v, j) => (v === '' || v == null ? '' : typeof v === 'number' ? `<c r="${col(j)}${i + 1}" s="${b ? 3 : 1}"><v>${v}</v></c>` : `<c r="${col(j)}${i + 1}" s="${b ? 2 : 0}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`)).join('')}</row>`;
-    }).join('')}</sheetData></worksheet>`;
-    const files = [
-      ['[Content_Types].xml', `<Types xmlns="${NS}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
-      ['_rels/.rels', `<Relationships xmlns="${NS}package/2006/relationships"><Relationship Id="rId1" Type="${NS}officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
-      ['xl/workbook.xml', `<workbook xmlns="${NS}spreadsheetml/2006/main" xmlns:r="${NS}officeDocument/2006/relationships"><sheets>${sheets.map((s, i) => `<sheet name="${x(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`],
-      ['xl/_rels/workbook.xml.rels', `<Relationships xmlns="${NS}package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${NS}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="${NS}officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
-      ['xl/styles.xml', `<styleSheet xmlns="${NS}spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="맑은 고딕"/></font><font><b/><sz val="11"/><name val="맑은 고딕"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="3" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
-      ...sheets.map((s, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheet(s)]),
-    ].map(([n, t]) => [enc.encode(n), enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n${t}`)]);
-    const T = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
-    const crc = (u) => { let c = 0xffffffff; for (let i = 0; i < u.length; i += 1) c = T[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
-    const le = (list) => { const u = new Uint8Array(list.reduce((t, [, n]) => t + n, 0)); const v = new DataView(u.buffer); let p = 0; list.forEach(([val, n]) => { if (n === 2) v.setUint16(p, val, true); else v.setUint32(p, val, true); p += n; }); return u; };
-    const d = new Date();
-    const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
-    const date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
-    const out = [];
-    const dir = [];
-    let pos = 0;
-    files.forEach(([n, t]) => {
-      const c = crc(t);
-      const mid = [[20, 2], [0x0800, 2], [0, 2], [time, 2], [date, 2], [c, 4], [t.length, 4], [t.length, 4], [n.length, 2], [0, 2]];
-      const h = le([[0x04034b50, 4], ...mid]);
-      dir.push(le([[0x02014b50, 4], [20, 2], ...mid, [0, 2], [0, 2], [0, 2], [0, 4], [pos, 4]]), n);
-      out.push(h, n, t);
-      pos += h.length + n.length + t.length;
-    });
-    const size = dir.reduce((t, u) => t + u.length, 0);
-    return new Blob([...out, ...dir, le([[0x06054b50, 4], [0, 2], [0, 2], [files.length, 2], [files.length, 2], [size, 4], [pos, 4], [0, 2]])], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-  };
-  const taxExcel = () => {
-    const D = taxData;
-    if (!D || !D.lines.length) return;
-    const { P } = D;
-    const day = (iso) => taxKst(iso).toISOString().slice(0, 10);
-    const blob = xlsx([
-      { name: '요약', widths: [34, 22], head: [0, 4, 7, 9, 12, 14], rows: [
-        [`플랜트매터 부가가치세 자료 — ${P.y}년 · 간이과세자`],
-        ['사업자등록번호', '740-10-03079'],
-        ['기간', `${P.y}-01-01 ~ ${P.y}-12-31`],
-        ['자료 받은 날', day(new Date().toISOString())],
-        ['과세 매출', '공급대가 (부가세 포함)'],
-        ['카드 · 현금영수증', D.slip.tax],
-        ['그 밖의 입금', D.etc.tax],
-        ['합계', D.all.tax],
-        [],
-        ['면세 매출', '수입 금액'],
-        ['카드 · 현금영수증', D.slip.free],
-        ['그 밖의 입금', D.etc.free],
-        ['합계', D.all.free],
-        [],
-        ['예상 부가세 (공제 전)', D.due],
-        [`취소 · 환불로 뺀 주문 ${D.offN}건`, D.offSum],
-        [],
-        ['예상 부가세 = 과세 공급대가 × 부가가치율 15%(소매업) × 10% — 한 해 과세 공급대가가 4,800만원 미만이면 납부가 면제되고, 신고는 해야 합니다.'],
-        ['그해에 새로 개업했으면 4,800만원은 개업한 달부터의 매출을 12개월로 환산해서 봅니다.'],
-        ['홈페이지(plantmatter.kr) 주문만 들어 있습니다. 매장 · 행사 · 다른 쇼핑몰 매출은 따로 더해 주세요.'],
-        ['결제가 끝난 날(가상계좌는 입금된 날) 기준이며, 취소 · 환불은 취소한 날에 음수로 넣었습니다.'],
-        ['배송비와 적립금은 상품 금액 비율대로 면세 · 과세에 나누었습니다.'],
-        ['그 밖의 입금 = 결제 때 현금영수증이 발급되지 않은 계좌이체 · 가상계좌입니다.'],
-        ['발송한 뒤 이니시스에서 따로 환불한 금액은 들어 있지 않습니다.'],
-      ] },
-      { name: '월별', widths: [10, 10, 16, 16, 22], head: [0, D.months.length + 1], rows: [
-        ['월', '결제 건수', '매출', '면세', '과세 (부가세 포함)'],
-        ...D.months.map((r) => [`${r.m}월`, r.n, r.all, r.free, r.tax]),
-        ['합계', D.all.n, D.all.all, D.all.free, D.all.tax],
-      ] },
-      { name: '주문별', widths: [12, 8, 24, 40, 20, 12, 14, 20, 14], head: [0], rows: [
-        ['날짜', '구분', '주문번호', '상품', '결제 수단', '증빙', '면세', '과세 (부가세 포함)', '합계'],
-        ...D.lines.map((l) => [day(l.at), l.sign > 0 ? '매출' : '취소', l.o.id, l.o.order_name || '', methodName(l.o.method), l.doc, l.free, l.tax, l.all]),
-      ] },
-    ]);
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `플랜트매터_부가세_${P.y}년.xlsx`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  };
-
-  /* ---------- 고르기 · 찾기 · 표 순서 ---------- */
+  /* ---------- 고르기 · 찾기 ---------- */
   body.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-ado-tab]');
-    if (t) { slideTab(t.dataset.adoTab); return; }
-    const go = e.target.closest('[data-adt-go]');   // 세금: 앞 · 뒤 해
-    if (go) { taxK = Math.max(TAX_FIRST, Math.min(taxNow(), taxK + Number(go.dataset.adtGo))); loadTax(); return; }
-    if (e.target.closest('[data-adt-xls]')) { taxExcel(); return; }
     const f = e.target.closest('[data-ado-filter-k]');
     if (f) {
       const k = f.dataset.adoFilterK;
       filter = filter === k && TODO.some((x) => x[0] === k) ? 'todo' : k;   // 처리할 일을 한 번 더 누르면 처리할 주문 전체로
       renderFilter(); renderOrders(); return;
     }
-    const so = e.target.closest('[data-ado-sort]');
-    if (so) { sortKey = so.dataset.adoSort; renderProducts(); }
   });
   body.addEventListener('submit', (e) => {
     const f = e.target.closest('[data-ado-search]');
@@ -768,34 +413,6 @@
   body.addEventListener('input', (e) => {
     if (e.target.closest('[data-ado-search]') && !e.target.value) { query = ''; renderOrders(); }   // 지우면 전체로
   });
-  body.addEventListener('change', (e) => {
-    if (e.target.matches('[data-ado-days]')) { days = Number(e.target.value) || 30; loadStats(); return; }
-    if (e.target.matches('[data-ado-test]')) {
-      withTest = e.target.checked;
-      try { localStorage.setItem('pm-ado-test', withTest ? '1' : '0'); } catch (x) { /* 없음 */ }
-      renderFilter();
-      renderOrders();
-      loadStats();
-    }
-  });
-  /* 매출 막대에 마우스를 올리거나 키보드로 고르면 그날 숫자 (이용자 관리와 같은 모양) */
-  const tipAt = (col) => {
-    const plot = col.closest('[data-adu-plot]');
-    const tip = plot && plot.querySelector('[data-adu-tip]');
-    if (!tip) return;
-    tip.textContent = col.dataset.tip;
-    tip.hidden = false;
-    const pr = plot.getBoundingClientRect();
-    const cr = col.getBoundingClientRect();
-    const x = cr.left - pr.left + cr.width / 2;
-    tip.style.left = `${Math.min(Math.max(x, tip.offsetWidth / 2), pr.width - tip.offsetWidth / 2)}px`;
-  };
-  const tipOff = (e) => { const plot = e.target.closest && e.target.closest('[data-adu-plot]'); if (plot && !plot.contains(e.relatedTarget)) plot.querySelector('[data-adu-tip]').hidden = true; };
-  body.addEventListener('mouseover', (e) => { const col = e.target.closest('.adu-col'); if (col) tipAt(col); });
-  body.addEventListener('focusin', (e) => { const col = e.target.closest('.adu-col'); if (col) tipAt(col); });
-  body.addEventListener('mouseout', tipOff);
-  body.addEventListener('focusout', tipOff);
-
   /* ---------- 시작: 이 칸이 보이고 관리자일 때 한 번 ---------- */
   /* 이용자 관리 › 1:1 문의의 주문번호를 누르고 오면 그 주문을 찾아 둠 */
   const takeQuery = () => {
@@ -806,7 +423,6 @@
     filter = 'all';
     const input = body.querySelector('[data-ado-search] input');
     if (input) input.value = q;
-    setTab('orders');
     if (orders) { renderFilter(); renderOrders(); }
   };
   const maybeStart = () => {
