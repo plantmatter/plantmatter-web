@@ -60,6 +60,8 @@
   const SOCIAL = { naver: 'custom:naver', kakao: 'kakao', google: 'google' };
   const SOCIAL_KEY = 'pm-oauth';
   const NAVER_PROFILE = `${CONFIG.url}/functions/v1/naver-profile`;
+  const NAVER_FILL = 'pm-naver-fill';   // 받은 이름 · 번호 — 가입을 마치기 전에 새로고침하거나 다른 화면에 다녀와도 그대로 채우려고 이 창에만 잠깐 둠 (sessionStorage · 가입하거나 로그아웃하면 지움)
+  const forgetFill = () => { try { sessionStorage.removeItem(NAVER_FILL); } catch (e) { /* 없음 */ } };
   let naverToken = '';   // 방금 네이버로 로그인하며 받은 접근 토큰 — 가입 화면을 채울 때 한 번 쓰고 버림 (기기에 저장하지 않음)
   const socialClient = () => window.supabase.createClient(CONFIG.url, CONFIG.key, {
     auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: false, detectSessionInUrl: false, storageKey: SOCIAL_KEY },
@@ -153,10 +155,16 @@
     async naverProfile() {
       const token = naverToken;
       naverToken = '';
-      if (!token) return {};
+      if (!token) {
+        try { const p = JSON.parse(sessionStorage.getItem(NAVER_FILL)); return p && user && p.id === user.id ? p : {}; } catch (e) { return {}; }
+      }
       try {
+        const id = user.id;
         const r = await fetch(NAVER_PROFILE, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CONFIG.key, Authorization: `Bearer ${await api.accessToken()}` }, body: JSON.stringify({ token }) });
-        return r.ok ? await r.json() : {};
+        if (!r.ok) return {};
+        const p = await r.json();
+        try { sessionStorage.setItem(NAVER_FILL, JSON.stringify({ id, name: p.name, phone: p.phone })); } catch (e) { /* 못 쓰면 이번 화면에서만 */ }
+        return p;
       } catch (e) { return {}; }
     },
     /* 구글에서 바로 돌아온 주소(/account/#state=…&id_token=… 또는 error=…)면 읽고 주소창은 바로 정리 — 우리가 보낸 요청(state)이 아니면 로그인하지 않음 */
@@ -223,6 +231,7 @@
       setUser(r.data.user);
     },
     async signOut() {
+      forgetFill();
       const { error } = await need().auth.signOut();
       if (error) throw error;
       setUser(null);
@@ -244,6 +253,7 @@
         p_accept_terms: Boolean(c.terms), p_accept_privacy: Boolean(c.privacy), p_confirm_age: Boolean(c.age14),
       });
       if (error) throw error;
+      forgetFill();
     },
 
     /* 이름 (회원 정보 · supabase/web45 — 본인인증한 계정은 서버가 그대로 둠) */

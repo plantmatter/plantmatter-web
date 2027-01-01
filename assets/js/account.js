@@ -1010,16 +1010,27 @@
       extraView.querySelector('[data-extra-privacy]').textContent = p ? t('privacyTextSoc', { got: t(`socGot_${p}`) }) : t('privacyText');   // 고른 회사에서 받은 정보만 적음
     };
     PM.onLang(extraWho);
+    /* 네이버에서 받아 채운 칸은 회색 · 고칠 수 없음 (사장님 지시 2027-01-02 '수정 못하게 막아줘' · 결제 화면 '주문자 정보와 같음'과 같은 모양) — 받지 못한 칸은 직접 적음 */
+    const lockExtra = (n, on) => {
+      const el = extraForm.elements[n];
+      el.readOnly = on;
+      if (on) el.tabIndex = -1; else el.removeAttribute('tabindex');
+      el.closest('.field').classList.toggle('is-locked', on);
+    };
+    extraForm.addEventListener('reset', () => ['real_name', 'phone'].forEach((n) => lockExtra(n, false)));
     const openExtra = async () => {
       extraWho();
       const u = A.user();
       const m = (u && u.user_metadata) || {};
       if (!extraForm.elements.real_name.value && A.socialOnly() === 'google') extraForm.elements.real_name.value = String(m.full_name || '').trim().slice(0, 40);   // 카카오는 별명이라 채우지 않음
-      if (A.socialOnly() === 'naver') {   // 네이버: 이름 · 휴대폰 번호를 받아 미리 채움 (고칠 수 있음) — 늦으면 빈 칸으로 먼저 열고, 그사이 적지 않은 칸만 나중에 채움
+      if (A.socialOnly() === 'naver') {   // 네이버: 이름 · 휴대폰 번호를 받아 미리 채우고 잠금 — 늦으면 빈 칸으로 먼저 열고, 오면 그 값으로 바꿈
         const fill = A.naverProfile().then((p) => {
           if (!A.user() || A.user().id !== u.id) return;
           [['real_name', p.name, FORM.rules.realname], ['phone', p.phone, FORM.rules.mobile]].forEach(([n, v, ok]) => {
-            if (v && !extraForm.elements[n].value && ok(v) === true) { extraForm.elements[n].value = v; extraCheck.setErr(extraForm.elements[n], null); }
+            if (!v || ok(v) !== true) return;
+            extraForm.elements[n].value = v;
+            extraCheck.setErr(extraForm.elements[n], null);
+            lockExtra(n, true);
           });
         });
         await Promise.race([fill, new Promise((go) => { setTimeout(go, 3000); })]);

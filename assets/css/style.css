@@ -2397,3 +2397,6 @@ body:not(.page-adm) .co__recv.is-same .field input { border-bottom-color: #ecece
 .soc-who i.is-google { background: #fff; border-color: #747775; }
 .soc-who svg { width: 13px; height: 13px; }
 .soc-who .is-naver svg { width: 10px; height: 10px; }
+/* 네이버에서 받아 채운 칸 = 회색 · 고칠 수 없음 (결제 화면 .co__recv.is-same 과 같은 색) */
+.field.is-locked label { color: #b0b0ad; }
+body:not(.page-adm) .field.is-locked input { border-bottom-color: #ececea; color: #9a9a97; cursor: default; }
