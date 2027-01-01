@@ -16,6 +16,9 @@
     payOpen: false,          // 결제 받기 — 정식 오픈 전이라 막아 둠 (사장님 지시 2026-12-31 '정식 오픈 전에는 결제는 불가능하게'): 장바구니 · 결제 화면에 '지금은 결제할 수 없습니다' + 버튼 막음
                              //   오픈할 때 true — 결제 서버 shop-payment 의 PAY_OPEN 도 같이 true 로 바꿔 다시 배포 (결제 테스트 상품 pm-test-… 만 든 주문은 막지 않음)
     joinOpen: false,         // 회원가입 받기 — 정식 오픈 전이라 막아 둠 (사장님 지시 2026-12-31 · 시안 B '버튼 잠금형'): 로그인 · 비회원 주문 조회 화면의 [회원가입]이 회색 '회원가입 오픈 준비 중' · /account/signup/ 은 로그인 화면으로
+    /* 네이버 · 카카오 · 구글 로그인 · 회원가입 (사장님 지시 2027-01-02 · 시안 A '아래에 버튼 세 개') — 그 회사에 사이트를 등록하고 Supabase 에 키를 넣은 곳만 true
+       정식 오픈 전(joinOpen false)에는 세 버튼이 흐리게 잠겨 보임 · 오픈 뒤에는 true 인 곳만 보임 · 오픈 전에 확인하려면 /account/?social=test (true 인 곳만 눌러짐 · 새 가입은 서버가 막음) */
+    social: { naver: false, kakao: false, google: false },
     escrow: true,            // 에스크로(구매안전서비스) 고르기 — 계좌이체 · 무통장입금일 때만 결제 화면에 체크 칸 (사장님 지시 2026-12-31 시안 B · false 면 숨김)
     escrowOpen: false,       // 에스크로 고르기 열기 — 정식 오픈 전이라 보이기만 하고 막아 둠 (사장님 지시 2026-12-31 '우선 보이게 해두고 막아만 두자' · 시안 B '오픈 안내형'): 체크 칸을 흐리게 잠그고 '정식 오픈 후 선택하실 수 있습니다' · 결제를 열 때 함께 true (서버 shop-payment ESCROW_OPEN 도)
                              //   오픈할 때 true — DB 의 private.shop_signup_open() 도 같이 true (supabase/web49_signup_open.sql) · 기존 회원 로그인 · 앱 가입은 막지 않음
@@ -158,6 +161,12 @@
   const escrowLocked = () => config.escrowOpen !== true;
   /* 정식 오픈 전 회원가입 막기 (config.joinOpen false · 시안 B): [회원가입] 버튼을 회색으로 잠그고 위 글씨도 바꿈 (로그인 화면 · 비회원 주문 조회) */
   const joinClosed = () => config.joinOpen !== true;
+  /* 간편 로그인 버튼 하나의 상태 — 'on' 누를 수 있음 · 'soon' 잠겨 보임(정식 오픈 전) · 'off' 안 보임 */
+  const socialState = (p) => {
+    const ready = Boolean(config.social && config.social[p] === true);
+    if (!joinClosed()) return ready ? 'on' : 'off';
+    return ready && new URLSearchParams(location.search).get('social') === 'test' ? 'on' : 'soon';
+  };
   if (joinClosed()) {
     document.querySelectorAll('main a[href^="/account/signup"]').forEach((a) => {
       const note = a.parentElement.querySelector('[data-i18n="noAccount"]');
@@ -523,6 +532,6 @@
   const saveOrder = (o) => { try { sessionStorage.setItem(ORDER_KEY, JSON.stringify(o)); } catch (e) {} };
   const loadOrder = () => { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 'null'); } catch (e) { return null; } };
 
-  window.PM_SHOP = { config, esc, nameHtml, won, fx, money, moneySum, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest, payClosed, escrowLocked, joinClosed, payNotice,
+  window.PM_SHOP = { config, esc, nameHtml, won, fx, money, moneySum, find, nameOf, category, collabOf, groupOf, maxQty, shippingFor, shipRowHtml, isTest, payClosed, escrowLocked, joinClosed, socialState, payNotice,
     isPre, preMix, preShipOf, dateText, soldLabel, todayKst, onSale, isNew, mountSaleToggle, sciHtml, sciNameHtml, hybridHtml, hybridText, bareName, codeTag, taxonText, taxonHtml, normTaxon, withRegion, regionName, quoteFix, codeHtml, textOf, cardHtml, HEART, wish, loadAuth, rsBadge, payCall, saveOrder, loadOrder, COURIERS, courierName, trackUrl };
 })();

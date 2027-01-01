@@ -492,7 +492,11 @@
       }
       member = true;
       if (!form.hidden) { renderSummary(); setupPts(); setupCpn(); }
-      const [c, extras] = await Promise.all([A.getCustomer().catch(() => null), A.listAddresses().catch(() => [])]);
+      const [c, extras] = await Promise.all([A.getCustomer().catch(() => undefined), A.listAddresses().catch(() => [])]);
+      if (c === null && A.socialOnly()) {   // 간편 가입을 끝내지 않음(아이디 · 휴대폰 · 동의) → 그것부터 마치고 돌아옴
+        location.replace(`/account/?next=${encodeURIComponent(location.pathname + location.search)}`);
+        return;
+      }
       fillEmpty({ buyerName: c && c.real_name, buyerEmail: u.email, buyerPhone: c && c.phone, zip: c && c.zip, addr: c && c.addr, addr2: c && c.addr2 });   // 주문자 이름 = 회원 정보의 이름 (가입할 때 받음 · supabase/web45)
       syncSame();   // 채운 주문자 이름 · 번호를 받는 분 칸에도
       /* 기본 배송지로 채워졌고 받는 분이 저장돼 있으면 받는 분 · 연락처도 (아직 아무것도 안 쓴 경우만) */

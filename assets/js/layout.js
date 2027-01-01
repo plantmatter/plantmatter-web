@@ -570,7 +570,7 @@ ${collabItems}
     var id = new URLSearchParams(location.search).get('id');
     var path = location.pathname + (id && /^\/(ja\/)?(product|event)\/$/.test(location.pathname) && /^[A-Za-z0-9_-]{1,80}$/.test(id) ? '?id=' + id : '');
     var ref = '';
-    try { if (document.referrer) { var r = new URL(document.referrer); if (!/(^|\.)plantmatter\.kr$/.test(r.hostname)) ref = r.hostname; } } catch (e) { /* 없음 */ }
+    try { if (document.referrer && !/[?&]sns=/.test(location.search)) { var r = new URL(document.referrer); if (!/(^|\.)plantmatter\.kr$/.test(r.hostname)) ref = r.hostname; } } catch (e) { /* 없음 */ }
     var send = function () {
       fetch('https://qssrtzvipwvxcfszxomo.supabase.co/rest/v1/rpc/log_visit', {
         method: 'POST', keepalive: true,

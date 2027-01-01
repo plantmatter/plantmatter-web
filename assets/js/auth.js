@@ -55,6 +55,21 @@
     addr: String(a.addr || '').trim().slice(0, 120),
     addr2: String(a.addr2 || '').trim().slice(0, 80),
   });
+  /* 네이버 · 카카오 · 구글 (사장님 지시 2027-01-02) — 카카오 · 구글은 Supabase 에 들어 있는 것, 네이버는 Supabase '사용자 지정(custom)' OIDC 로 등록한 것
+     갔다가 돌아오는 동안만 쓰는 확인 값(PKCE)은 따로 둔 클라이언트(pm-oauth)에 담아 메일 코드 가입 · 비밀번호 찾기와 섞이지 않게 하고, 돌아오면 바로 지움 */
+  const SOCIAL = { naver: 'custom:naver', kakao: 'kakao', google: 'google' };
+  const SOCIAL_KEY = 'pm-oauth';
+  const socialClient = () => window.supabase.createClient(CONFIG.url, CONFIG.key, {
+    auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: false, detectSessionInUrl: false, storageKey: SOCIAL_KEY },
+  });
+  const clearSocial = () => {
+    try { Object.keys(localStorage).filter((k) => k.startsWith(SOCIAL_KEY)).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* 저장소를 못 쓰면 남은 것도 없음 */ }
+  };
+  const providers = () => {
+    const m = (user && user.app_metadata) || {};
+    return Array.isArray(m.providers) && m.providers.length ? m.providers : [m.provider].filter(Boolean);
+  };
+
   const need = () => { if (!client) throw Object.assign(new Error('network'), { code: 'network' }); return client; };
 
   const api = {
@@ -80,6 +95,34 @@
       if (error) throw error;
       setUser(data.user);
       return user;
+    },
+    /* 간편 로그인: 그 회사 로그인 화면으로 → 끝나면 redirectTo 로 돌아옴 (주소의 code 를 socialFinish 로) */
+    async socialStart(p, redirectTo) {
+      need();
+      const { data, error } = await socialClient().auth.signInWithOAuth({
+        provider: SOCIAL[p],
+        options: { redirectTo, skipBrowserRedirect: true, ...(p === 'google' ? { queryParams: { prompt: 'select_account' } } : {}) },   // 구글: 어느 계정인지 늘 고르게
+      });
+      if (error) throw error;
+      location.href = data.url;
+    },
+    async socialFinish(code) {
+      const c = need();
+      try {
+        const r = await socialClient().auth.exchangeCodeForSession(code);
+        if (r.error) throw r.error;
+        const { access_token, refresh_token } = r.data.session;
+        const s = await c.auth.setSession({ access_token, refresh_token });
+        if (s.error) throw s.error;
+        setUser(s.data.user);
+        return user;
+      } finally { clearSocial(); }
+    },
+    /* 간편 로그인으로만 쓰는 회원이면 그 이름('naver' · 'kakao' · 'google'), 이메일(앱 포함) · 애플 계정이 있으면 '' — 비밀번호가 없는 회원인지 볼 때도 */
+    socialOnly() {
+      const list = providers();
+      if (!list.length || list.includes('email') || list.includes('apple')) return '';
+      return Object.keys(SOCIAL).find((k) => list.includes(SOCIAL[k])) || '';
     },
     /* shop: { name, phone, zip, addr, addr2, marketing, terms, privacy, age14 } → 가입 직후 shop_customers 로 복사됨 (SQL 트리거)
        반환 confirm=true 이면 메일로 받은 코드를 verifySignup() 으로 확인해야 로그인됨 */
