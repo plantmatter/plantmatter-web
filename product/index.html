@@ -27,6 +27,8 @@
       if (phone && LIVE_HOSTS.indexOf(location.hostname) > -1) {
         q.delete('view');
         if (hasSaved) q.set('lang', saved);
+        /* 유입 경로 (방문 통계): 사이트를 넘어가면 어디서 왔는지가 지워져서 앞 사이트 이름만 같이 보냄 → layout.js 가 읽고 주소에서 뺌 */
+        try { var from = document.referrer ? new URL(document.referrer).hostname : ''; if (from && !/(^|\.)plantmatter\.kr$/.test(from)) q.set('pm_from', from); } catch (e) {}
         var qs = q.toString();
         location.replace(MOBILE_URL + location.pathname + (qs ? '?' + qs : '') + location.hash);
       }
@@ -60,11 +62,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://qssrtzvipwvxcfszxomo.supabase.co" crossorigin>   <!-- 제품 목록(Supabase)을 빨리 읽도록 미리 연결 -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;0,700;0,800;1,300;1,700&family=Noto+Sans+KR:wght@300;700&family=Noto+Sans+JP:wght@300;700&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20270102zb">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20270102zc">
 </head>
 <body class="page-sub page-pd">
   <!-- 상단 바 · PLANT 메뉴 (공통: assets/js/layout.js) -->
-  <script src="/assets/js/layout.js?v=20270102zb"></script>
+  <script src="/assets/js/layout.js?v=20270102zc"></script>
   <script>PM_LAYOUT.top()</script>
 
   <!-- ───────── 제품 상세 ─────────
@@ -75,12 +77,12 @@
   <!-- 하단 · 검색 · 언어 창 (공통: assets/js/layout.js) -->
   <script>PM_LAYOUT.bottom()</script>
 
-  <script src="/assets/js/i18n.js?v=20270102zb" defer></script>
-  <script src="/assets/js/main.js?v=20270102zb" defer></script>
-  <script src="/assets/js/products.js?v=20270102zb" defer></script>
-  <script src="/assets/js/shop.js?v=20270102zb" defer></script>
-  <script src="/assets/js/cart.js?v=20270102zb" defer></script>
-  <script src="/assets/js/reviews.js?v=20270102zb" defer></script>
-  <script src="/assets/js/product.js?v=20270102zb" defer></script>
+  <script src="/assets/js/i18n.js?v=20270102zc" defer></script>
+  <script src="/assets/js/main.js?v=20270102zc" defer></script>
+  <script src="/assets/js/products.js?v=20270102zc" defer></script>
+  <script src="/assets/js/shop.js?v=20270102zc" defer></script>
+  <script src="/assets/js/cart.js?v=20270102zc" defer></script>
+  <script src="/assets/js/reviews.js?v=20270102zc" defer></script>
+  <script src="/assets/js/product.js?v=20270102zc" defer></script>
 </body>
 </html>

@@ -12,7 +12,9 @@
       var phone = /iPhone|iPod|Android.+Mobile|Windows Phone|Mobile.+Firefox|Opera Mini/i.test(navigator.userAgent);
       var live = ['plantmatter.kr', 'www.plantmatter.kr'].indexOf(location.hostname) > -1;
       var l = /[?&]lang=(ko|en|ja)(&|$)/.exec(location.search);
-      location.replace((phone && live ? 'https://m.plantmatter.kr' : '') + '/product/?id=' + encodeURIComponent(m[1]) + (l ? '&lang=' + l[1] : ''));
+      var from = '';   /* 유입 경로 (방문 통계 · layout.js) */
+      try { from = document.referrer ? new URL(document.referrer).hostname : ''; if (/(^|\.)plantmatter\.kr$/.test(from)) from = ''; } catch (e) {}
+      location.replace((phone && live ? 'https://m.plantmatter.kr' : '') + '/product/?id=' + encodeURIComponent(m[1]) + (l ? '&lang=' + l[1] : '') + (from ? '&pm_from=' + encodeURIComponent(from) : ''));
     })();
   </script>
   <title>페이지를 찾을 수 없습니다 — PLANT MATTER</title>
