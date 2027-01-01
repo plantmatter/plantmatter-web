@@ -462,7 +462,7 @@
         const S = window.PM_SHOP;
         const p = S && it.id && S.find(it.id);
         const qty = Number(it.qty) || 1;
-        return { name: p ? S.nameOf(p, PM.getLang()) : it.name, href: p ? `/product/?id=${encodeURIComponent(p.id)}` : '', img: p ? p.image : '', qty, sum: (Number(it.price) || 0) * qty };
+        return { id: it.id || '', name: p ? S.nameOf(p, PM.getLang()) : it.name, href: p ? `/product/?id=${encodeURIComponent(p.id)}` : '', img: p ? p.image : '', qty, sum: (Number(it.price) || 0) * qty };
       });
       const thumb = (x) => {
         const img = x.img ? `<img src="${esc(x.img)}" alt="" width="750" height="1000" loading="lazy">` : '';
@@ -484,6 +484,19 @@
         return tags.map((x) => `<span class="ord__note ord__note--tag">${esc(x)}</span>`).join('');
       };
       const stHtml = (o) => stOnly(o) + tagsHtml(o);
+      /* 받은 제품(식물 제외) 옆 [리뷰 쓰기] · 이미 썼으면 [내 리뷰] (reviews.js · 사장님 지시 2027-01-01) — 내 리뷰를 읽은 뒤에 나타남 */
+      let myRv = null;
+      let rvTest = false;   // 관리자 계정은 테스트 주문에도 (써 보기용 · 적립금 없음 · 사장님 지시 2027-01-01 · 서버 shop-reviews memberOrder 도 같게)
+      const rvOk = (o) => o.status === 'delivered' && (!o.test || rvTest);
+      const rvHtml = (o, x) => { const b = window.PM_REVIEWS && rvOk(o) && x.id ? window.PM_REVIEWS.btnHtml(x.id, myRv) : ''; return b ? `<span class="rv-item" data-rv-at="${esc(o.created_at)}"${o.test ? ' data-rv-test' : ''}>${b}</span>` : ''; };
+      const loadRv = async () => {
+        const got = (orders || []).filter((o) => o.status === 'delivered');
+        if (!window.PM_REVIEWS || !got.length) return;
+        if (got.some((o) => o.test)) { try { rvTest = A.isAdmin ? !!(await A.isAdmin()) : false; } catch (e) { rvTest = false; } }
+        if (!got.some(rvOk)) return;
+        try { myRv = await window.PM_REVIEWS.mine(); } catch (e) { console.warn(e); }
+        if (myRv) render();
+      };
       const receipt = (o) => (o.receipt_url && /^https:\/\//.test(o.receipt_url) ? `<a class="ord__receipt" href="${esc(o.receipt_url)}" target="_blank" rel="noopener">${esc(t('receiptView'))}</a>` : '');
       const bank = (o) => {
         const va = o.status === 'waiting' && o.pay_info && o.pay_info.virtualAccount;
@@ -526,7 +539,7 @@
           const b = bank(o) || track(o);
           return `<tbody class="ord-table__order${b ? ' has-bank' : ''}">${items.map((x, i) => `<tr>
             ${i ? '' : `<td class="ord-table__date" rowspan="${n}"><b>${esc(ymd(o.created_at))}</b><span>${esc(o.id)}</span>${test(o)}</td>`}
-            <td class="ord-table__item">${thumb(x)}${nameHtml(x)}</td>
+            <td class="ord-table__item">${thumb(x)}<div class="ord-table__nm">${nameHtml(x)}${rvHtml(o, x)}</div></td>
             <td class="ord-table__qty">${x.qty}</td>
             <td class="ord-table__price">${esc(won(x.sum))}</td>
             ${i ? '' : `<td class="ord-table__st" rowspan="${n}">${stHtml(o)}${note(o)}<span class="ord-table__sum">${esc(t('ordTotal'))} ${esc(won(o.amount))}${o.points_used ? `<small>${esc(t('ordPts', { amount: won(o.points_used) }))}</small>` : ''}</span>${receipt(o)}${cancelBtn(o)}</td>`}
@@ -544,7 +557,7 @@
         return `<div class="ordb__ord">
           <div class="ordb__top"><span class="ordb__date">${esc(ymd(o.created_at))}</span><span class="ordb__no">${esc(o.id)}</span>${test(o)}${stOnly(o)}</div>
           ${notes ? `<div class="ordb__notes">${notes}</div>` : ''}
-          ${itemsOf(o).map((x) => `<div class="ordb__it">${thumb(x)}<div class="ordb__txt">${nameHtml(x)}<small>${esc(t('ordColQty'))} ${x.qty}</small><small class="ordb__pr">${esc(won(x.sum))}</small></div></div>`).join('')}
+          ${itemsOf(o).map((x) => `<div class="ordb__it">${thumb(x)}<div class="ordb__txt">${nameHtml(x)}<small>${esc(t('ordColQty'))} ${x.qty}</small><small class="ordb__pr">${esc(won(x.sum))}</small>${rvHtml(o, x)}</div></div>`).join('')}
           <div class="ordb__foot"><span class="ordb__sum">${esc(t('ordTotal'))} ${esc(won(o.amount))}${extra ? `<small>${extra}</small>` : ''}</span><span class="ordb__act">${receipt(o)}${cancelBtn(o)}</span></div>
           ${b ? `<p class="ordb__info">${b}</p>` : ''}
         </div>`;
@@ -661,6 +674,8 @@
       ords.addEventListener('click', (e) => {
         const x = e.target.closest('[data-ord-cancel]');
         if (x) { const o = (orders || []).find((r) => r.id === x.dataset.ordCancel); if (o && cancelMode(o)) openCancel(o); return; }
+        const rv = e.target.closest('[data-rv-item]');
+        if (rv) { const id = rv.dataset.rvItem; window.PM_REVIEWS.write({ productId: id, review: myRv[id] || null, orderedAt: rv.closest('[data-rv-at]').dataset.rvAt, test: !!rv.closest('[data-rv-test]'), done: (r) => { if (r) myRv[id] = r; else delete myRv[id]; render(); loadPoints(); } }); return; }   // 리뷰 적립금도 새로 읽음 (web52)
         const b = e.target.closest('[data-ord-view]');
         if (!b) return;
         const next = b.dataset.ordView;
@@ -689,6 +704,7 @@
           await (window.PM_PRODUCTS_READY || Promise.resolve());   // 상품 이름 · 사진 (목록을 다 읽은 뒤)
           orders = data || [];
           render();
+          loadRv();
         } catch (err) {
           console.error(err);
           ordMsg.textContent = t('ordLoadFail');
@@ -830,7 +846,7 @@
        화면은 탬버린즈 적립금 화면 참고 (사장님 지시 2026-12-18): 적립금 현황(현재 · 사용한 · 적립 예정) · 이용 내역(전체 · 적립 · 사용) · 사용기준
        현재 = my_points · 사용한 = 결제에 쓴 적립금 − 취소로 돌려받은 것 · 적립 예정 = 입금 대기 · 결제 완료 · 배송 중인 실제 주문
        테스트 결제 주문은 적립되지 않음 · 단위는 P (1P = 1원)
-       적립률을 바꾸면 supabase 의 shop_points_rate() · checkout.js 의 POINT_RATE · i18n ptsRule2 도 같게 */
+       적립률을 바꾸면 supabase 의 shop_points_rate() · checkout.js 의 POINT_RATE · 적립 방법(account/index.html 의 1%) 도 같게 */
     const POINT_RATE = 0.01;
     const loadPoints = (() => {
       const box = root.querySelector('[data-points]');
@@ -850,6 +866,7 @@
       const pt = (n) => `${Number(n).toLocaleString('ko-KR')} P`;
       const ymd = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
       const note = (msg) => `<tr class="pts__none"><td colspan="3">${esc(msg)}</td></tr>`;
+      const rvItem = (r) => { const S = window.PM_SHOP; const p = S && r.product_id && S.find(r.product_id); return p ? [S.nameOf(p, PM.getLang()), p.sub].filter(Boolean).join(' ') : r.note; };   // 리뷰 적립금(web52)은 제품 이름으로 (지워진 제품이면 적어 둔 이름)
       let data = null;   // { balance, used, pending, rows } · 'fail'
       const render = () => {
         const sums = [balEl, usedEl, penEl];
@@ -862,7 +879,7 @@
         const rows = data.rows.filter((r) => f === 'all' || (f === 'plus' ? r.amount > 0 : r.amount < 0));
         listEl.innerHTML = !data.rows.length ? note(t('ptsEmpty')) : !rows.length ? note(t('ptsNone')) : rows.map((r) => `<tr>
             <td class="pts__date">${esc(ymd(r.created_at))}</td>
-            <td class="pts__what">${esc(t({ earn: 'ptsEarn', revoke: 'ptsRevoke', use: 'ptsUse', refund: 'ptsRefund', bonus: 'ptsBonus' }[r.kind] || 'ptsAdjust'))}${r.order_id ? `<small>${esc(r.order_id)}</small>` : r.note ? `<small>${esc(r.note)}</small>` : ''}</td>
+            <td class="pts__what">${esc(t({ earn: 'ptsEarn', revoke: 'ptsRevoke', use: 'ptsUse', refund: 'ptsRefund', bonus: 'ptsBonus', review: r.amount > 0 ? 'ptsReview' : 'ptsReviewBack' }[r.kind] || 'ptsAdjust'))}${r.kind === 'review' ? ` <small class="pts__nm">${esc(rvItem(r))}</small>` : r.order_id ? `<small>${esc(r.order_id)}</small>` : r.note ? `<small>${esc(r.note)}</small>` : ''}</td>
             <td class="pts__amt${r.amount < 0 ? ' is-minus' : ''}">${r.amount > 0 ? '+' : '−'}${esc(pt(Math.abs(r.amount)))}</td>
           </tr>`).join('');
       };
@@ -884,7 +901,7 @@
         render();
         try {
           const [rows, bal, pend, spent] = await Promise.all([
-            c.from('shop_points').select('id,order_id,kind,amount,note,created_at').eq('user_id', u.id).order('created_at', { ascending: false }).limit(100),
+            c.from('shop_points').select('id,order_id,product_id,kind,amount,note,created_at').eq('user_id', u.id).order('created_at', { ascending: false }).limit(100),
             c.rpc('my_points'),
             c.from('shop_orders').select('subtotal,amount,shipping,points_used').eq('user_id', u.id).eq('test', false).in('status', ['waiting', 'paid', 'shipped']).limit(100),
             c.from('shop_points').select('amount').eq('user_id', u.id).in('kind', ['use', 'refund']),   // 사용한 적립금 (사용 − 취소로 반환)
@@ -897,6 +914,7 @@
             pending: (pend.data || []).reduce((sum, o) => sum + Math.floor(base(o) * POINT_RATE), 0),
             rows: rows.data || [],
           };
+          if (data.rows.some((r) => r.kind === 'review')) (window.PM_PRODUCTS_READY || Promise.resolve()).then(render);   // 제품 이름을 지금 언어로
         } catch (err) {
           console.error(err);
           data = 'fail';
