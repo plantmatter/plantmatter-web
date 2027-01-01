@@ -72,7 +72,7 @@
       ],
       member: [
         ['적립금은 어떻게 쌓이고 쓰나요?', '회원가입을 마치면 가입 축하 적립금 5,000P를 드리고, 회원 주문이 배송 완료되면 상품 금액의 1%가 적립됩니다. 받으신 제품의 리뷰를 쓰시면 일반 리뷰 300P, 사진 리뷰 500P를 드립니다. 결제할 때 1원 단위로 바로 쓸 수 있습니다.'],
-        ['쿠폰은 어떻게 쓰나요?', '마이페이지 › 쿠폰에서 코드를 등록하고 받으신 쿠폰을 보실 수 있습니다. 주문/결제 화면에서 쓸 쿠폰을 고르시면 되고, 한 주문에 한 장을 적립금과 함께 쓸 수 있습니다. 발송 전에 주문을 취소하시면 쿠폰을 돌려드립니다.'],
+        ['쿠폰은 어떻게 쓰나요?', '마이페이지 › 적립금 · 쿠폰에서 코드를 등록하고 받으신 쿠폰을 보실 수 있습니다. 주문/결제 화면에서 쓸 쿠폰을 고르시면 되고, 한 주문에 한 장을 적립금과 함께 쓸 수 있습니다. 발송 전에 주문을 취소하시면 쿠폰을 돌려드립니다.'],
         ['비밀번호를 잊었어요.', () => `로그인 화면의 '${t('forgotPw')}'에서 이메일로 받은 코드로 새 비밀번호를 정할 수 있습니다.`, [() => t('forgotPw'), '/account/reset/']],
         ['회원 탈퇴는 어디서 하나요?', () => `마이페이지 › ${t('accInfo')} 맨 아래 '${t('withdraw')}'에서 할 수 있습니다.`],
       ],
@@ -107,7 +107,7 @@
       ],
       member: [
         ['How do points work?', 'You receive 5,000 welcome points when you finish signing up, and 1% of the product amount is added as points when a member order is delivered. A review of a product you received earns 300 P, or 500 P with a photo. You can use them right away at checkout.'],
-        ['How do I use a coupon?', 'Add a coupon code and see your coupons in My account › Coupons, then choose one at checkout. You can use one coupon per order, together with points. If you cancel before the order ships, the coupon is returned.'],
+        ['How do I use a coupon?', 'Add a coupon code and see your coupons in My account › Points · Coupons, then choose one at checkout. You can use one coupon per order, together with points. If you cancel before the order ships, the coupon is returned.'],
         ['I forgot my password.', () => `Use “${t('forgotPw')}” on the login screen — we email you a code to set a new password.`, [() => t('forgotPw'), '/account/reset/']],
         ['How do I delete my account?', () => `Go to My Page › ${t('accInfo')} and use “${t('withdraw')}” at the bottom.`],
       ],
@@ -142,7 +142,7 @@
       ],
       member: [
         ['ポイントはどのように貯まり、使えますか？', '会員登録を完了すると登録特典として5,000ポイントを差し上げ、会員のご注文が配達完了になると商品金額の1%がポイントとして付与されます。受け取られた商品のレビューを投稿されると、通常300P、写真付き500Pを差し上げます。決済時にすぐお使いいただけます。'],
-        ['クーポンはどのように使いますか？', 'マイページ › クーポンでコードの登録とクーポンの確認ができます。ご注文手続きの画面で使うクーポンをお選びください。1回のご注文に1枚、ポイントと併用できます。発送前にキャンセルされた場合はクーポンをお返しします。'],
+        ['クーポンはどのように使いますか？', 'マイページ › ポイント・クーポンでコードの登録とクーポンの確認ができます。ご注文手続きの画面で使うクーポンをお選びください。1回のご注文に1枚、ポイントと併用できます。発送前にキャンセルされた場合はクーポンをお返しします。'],
         ['パスワードを忘れました。', () => `ログイン画面の「${t('forgotPw')}」から、メールで届くコードで新しいパスワードを設定できます。`, [() => t('forgotPw'), '/account/reset/']],
         ['退会はどこでできますか？', () => `マイページ › ${t('accInfo')} の一番下「${t('withdraw')}」から手続きできます。`],
       ],

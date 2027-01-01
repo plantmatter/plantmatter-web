@@ -177,12 +177,14 @@
     const panels = [...myEl.querySelectorAll('[data-my-panel]')];
     const WIDE = window.PM_GALLERY === 'stack';   // PC 사이트 (layout.js)
     const panelHooks = {};   // 칸이 보일 때 할 일 (재입고 알림 = 본 것으로 표시)
+    const PARENT = { points: 'perks', coupons: 'perks' };   // '적립금 · 쿠폰' 첫 화면의 카드를 눌러 들어가는 칸 (시안 C · 사장님 지시 2027-01-02)
     const goPanel = (name) => {
       const cur = panels.some((x) => x.dataset.myPanel === name) ? name : WIDE ? 'orders' : '';
       myEl.classList.toggle('is-menu', !cur);
       panels.forEach((x) => { x.hidden = x.dataset.myPanel !== cur; });
-      myEl.querySelectorAll('[data-my-go]').forEach((a) => {
-        const on = a.dataset.myGo === cur;
+      myEl.classList.toggle('is-sub', Boolean(PARENT[cur]));   // '‹ 마이페이지' 대신 그 칸 안의 '‹ 적립금 · 쿠폰'
+      myEl.querySelectorAll('.my-nav [data-my-go]').forEach((a) => {
+        const on = a.dataset.myGo === (PARENT[cur] || cur);
         a.classList.toggle('is-active', on);
         if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
       });
@@ -192,7 +194,8 @@
     /* 칸을 바꿀 때 부드럽게 — 제품 상세에서 옆 식물로 넘어갈 때와 같은 느낌 (사장님 지시 2026-12):
        나가는 칸은 살짝 밀리며 사라지고(0.2초), 새 칸은 반대쪽에서 미끄러져 들어옴 (style.css .my-out · .my-in)
        방향 --my-dir: 메뉴에서 아래쪽 칸으로 가면 1 (오른쪽에서 들어옴) · 위쪽 칸 · 모바일에서 메뉴로 돌아가면 -1 */
-    const navOrder = ['', ...new Set([...myEl.querySelectorAll('[data-my-go]')].map((a) => a.dataset.myGo))];
+    const navOrder = ['', ...new Set([...myEl.querySelectorAll('.my-nav [data-my-go]')].map((a) => a.dataset.myGo))]
+      .flatMap((x) => [x, ...Object.keys(PARENT).filter((k) => PARENT[k] === x)]);
     const curName = () => (myEl.classList.contains('is-menu') ? '' : ((panels.find((x) => !x.hidden) || {}).dataset || {}).myPanel || '');
     const shownEl = () => (myEl.classList.contains('is-menu') ? myEl.querySelector('.my-nav') : panels.find((x) => !x.hidden)) || null;
     const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -230,15 +233,17 @@
       myEl.scrollTop = 0;   // PC: 마이페이지 칸이 따로 스크롤되므로 맨 위로
     };
     const openPanel = (name, push = true, animate = true) => {
+      const from = curName();
       const cur = showPanel(name, animate, toTop);
       const url = cur ? `#${cur}` : location.pathname + location.search;
-      if (push) history.pushState({ my: 1 }, '', url); else history.replaceState(history.state, '', url);
+      if (push) history.pushState({ my: 1, from }, '', url); else history.replaceState(history.state, '', url);
     };
     myEl.addEventListener('click', (e) => {
       const a = e.target.closest('[data-my-go]');
       if (a) { e.preventDefault(); if (a.dataset.myGo !== location.hash.slice(1)) openPanel(a.dataset.myGo); return; }
       if (e.target.closest('[data-my-back]')) {
-        if (history.state && history.state.my) history.back(); else openPanel('');
+        const up = PARENT[curName()] || '';   // 한 단계 위 — 바로 그 화면에서 왔으면 뒤로, 주소로 바로 왔으면 새로 엶
+        if (history.state && history.state.my && history.state.from === up) history.back(); else openPanel(up);
       }
     });
     window.addEventListener('popstate', () => { if (!myEl.hidden) showPanel(location.hash.slice(1), true, toTop); });
@@ -855,6 +860,8 @@
       const usedEl = box.querySelector('[data-pts-used]');
       const penEl = box.querySelector('[data-pts-pending]');
       const listEl = box.querySelector('[data-pts-list]');
+      const briefBal = root.querySelector('[data-perk-bal]');   // '적립금 · 쿠폰' 첫 화면의 적립금 카드
+      const briefRows = root.querySelector('[data-perk-pts]');
       const filterEl = box.querySelector('[data-pts-filter]');
       /* 이용 내역 고르기 — PC: <select> · 모바일: [전체 · 적립 · 사용] 버튼 (data-pts-f · aria-pressed) */
       const filterVal = () => {
@@ -868,7 +875,18 @@
       const note = (msg) => `<tr class="pts__none"><td colspan="3">${esc(msg)}</td></tr>`;
       const rvItem = (r) => { const S = window.PM_SHOP; const p = S && r.product_id && S.find(r.product_id); return p ? [S.nameOf(p, PM.getLang()), p.sub].filter(Boolean).join(' ') : r.note; };   // 리뷰 적립금(web52)은 제품 이름으로 (지워진 제품이면 적어 둔 이름)
       let data = null;   // { balance, used, pending, rows } · 'fail'
+      const kindText = (r) => t({ earn: 'ptsEarn', revoke: 'ptsRevoke', use: 'ptsUse', refund: 'ptsRefund', bonus: 'ptsBonus', review: r.amount > 0 ? 'ptsReview' : 'ptsReviewBack' }[r.kind] || 'ptsAdjust');
+      const signed = (r) => `${r.amount > 0 ? '+' : '−'}${pt(Math.abs(r.amount))}`;
+      /* 카드: 현재 적립금 · 적립 예정 · 가장 최근 내역 한 줄 */
+      const renderBrief = () => {
+        if (!briefBal) return;
+        const ok = data && data !== 'fail';
+        const row = (a, b) => `<span class="perk__r"><span>${esc(a)}</span><span>${esc(b)}</span></span>`;
+        briefBal.textContent = ok ? pt(data.balance) : data ? '–' : '…';
+        briefRows.innerHTML = ok ? row(t('ptsPending'), pt(data.pending)) + (data.rows[0] ? row(kindText(data.rows[0]), signed(data.rows[0])) : '') : data ? `<span class="perk__r">${esc(t('ptsLoadFail'))}</span>` : '';
+      };
       const render = () => {
+        renderBrief();
         const sums = [balEl, usedEl, penEl];
         if (data === 'fail') { sums.forEach((el) => { el.textContent = '–'; }); listEl.innerHTML = note(t('ptsLoadFail')); return; }
         if (!data) { sums.forEach((el) => { el.textContent = '…'; }); listEl.innerHTML = ''; return; }
@@ -879,8 +897,8 @@
         const rows = data.rows.filter((r) => f === 'all' || (f === 'plus' ? r.amount > 0 : r.amount < 0));
         listEl.innerHTML = !data.rows.length ? note(t('ptsEmpty')) : !rows.length ? note(t('ptsNone')) : rows.map((r) => `<tr>
             <td class="pts__date">${esc(ymd(r.created_at))}</td>
-            <td class="pts__what">${esc(t({ earn: 'ptsEarn', revoke: 'ptsRevoke', use: 'ptsUse', refund: 'ptsRefund', bonus: 'ptsBonus', review: r.amount > 0 ? 'ptsReview' : 'ptsReviewBack' }[r.kind] || 'ptsAdjust'))}${r.kind === 'review' ? ` <small class="pts__nm">${esc(rvItem(r))}</small>` : r.order_id ? `<small>${esc(r.order_id)}</small>` : r.note ? `<small>${esc(r.note)}</small>` : ''}</td>
-            <td class="pts__amt${r.amount < 0 ? ' is-minus' : ''}">${r.amount > 0 ? '+' : '−'}${esc(pt(Math.abs(r.amount)))}</td>
+            <td class="pts__what">${esc(kindText(r))}${r.kind === 'review' ? ` <small class="pts__nm">${esc(rvItem(r))}</small>` : r.order_id ? `<small>${esc(r.order_id)}</small>` : r.note ? `<small>${esc(r.note)}</small>` : ''}</td>
+            <td class="pts__amt${r.amount < 0 ? ' is-minus' : ''}">${esc(signed(r))}</td>
           </tr>`).join('');
       };
       if (filterEl) {
@@ -923,8 +941,11 @@
       };
     })();
 
-    /* 쿠폰 (coupons.js · 시안 B '쿠폰 카드형') — 칸을 열 때 읽음 */
-    if (window.PM_COUPON) panelHooks.coupons = window.PM_COUPON.panel(root.querySelector('[data-coupons]'));
+    /* 쿠폰 (coupons.js · 시안 B '쿠폰 카드형') — 칸을 열 때 읽음 · '적립금 · 쿠폰' 첫 화면의 쿠폰 카드도 */
+    if (window.PM_COUPON) {
+      panelHooks.coupons = window.PM_COUPON.panel(root.querySelector('[data-coupons]'));
+      panelHooks.perks = window.PM_COUPON.brief(root.querySelector('[data-perks]'));
+    }
 
     const openMy = async () => {
       showAdminLink();

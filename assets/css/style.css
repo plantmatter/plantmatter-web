@@ -2339,3 +2339,24 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 .sort__menu .is-on::after { content: ""; position: relative; top: calc(2.5px - .38em); width: 5px; height: 5px; border-radius: 50%; background: #88a479; }   /* 고른 줄의 점 — 글씨 기준선에서 (체크 칸과 같은 방식) */
 @keyframes sortIn { from { opacity: 0; transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { .sort__menu { animation: none; } .sort__btn svg { transition: none; } }
+
+/* ---------- 마이페이지 '적립금 · 쿠폰' 첫 화면 = 시안 C '요약 카드형' (사장님 지시 2027-01-02) — 카드 → 적립금(#points) · 쿠폰(#coupons) 칸 · 그 칸 위에는 '‹ 적립금 · 쿠폰' ---------- */
+.my-panel.perks { max-width: 684px; margin-inline: auto; }   /* 적립금 · 쿠폰 칸과 같은 너비 */
+.my-back--sub { display: inline-flex; align-items: center; gap: 9px; margin: 0 0 20px; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; font-size: 13px; font-weight: 300; line-height: 1.5; letter-spacing: .02em; color: var(--mid); transition: color .2s; }
+.my-back--sub:hover { color: var(--text); }
+.my-back--sub svg { width: 6px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+:root:is(:lang(ko), :lang(ja)) .perks > .my__ptitle { font-weight: 300; }   /* 가운뎃점만 굵게 보이지 않게 (한글은 300 · 점은 영어 글꼴) */
+.perk { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.perk__card { display: flex; flex-direction: column; min-width: 0; padding: 26px 26px 0; border-radius: 12px; background: #f6f6f4; font-weight: 300; color: var(--text); }
+.perk__l { font-size: 14px; color: var(--mid); }
+.perk__n { margin: 8px 0 20px; font-size: 34px; line-height: 1.2; letter-spacing: .01em; font-variant-numeric: tabular-nums; }
+.perk__r { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; line-height: 2; color: var(--mid); }
+.perk__r > :last-child:not(:first-child) { flex: none; white-space: nowrap; }
+.perk__r > :first-child:not(:last-child) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.perk__r em { font-style: normal; color: #b8651b; }
+.perk__go { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding: 15px 0 17px; border-top: 1px solid #e4e4e0; font-size: 13.5px; line-height: 1.5; }
+.perk__rows { margin-bottom: 16px; }
+.perk__go svg { flex: none; width: 6px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.2; transition: transform .25s var(--ease); }
+@media (hover: hover) { .perk__card:hover .perk__go svg { transform: translateX(3px); } }
+.perk__card:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.perk__code { margin-top: 28px; }
