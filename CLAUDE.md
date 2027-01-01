@@ -474,7 +474,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - 서버: supabase/web55_social_login.sql — **2027-01-02 적용함** (사장님 승인 '서버 설정 적용' · 오픈 전 간편 가입 막기 · 이메일 없는 회원의 번호 지키기 · 가입 적립금 번호마다 한 번 · 실제 DB 에서 되돌리는 시험으로 확인) · web45 · web50 을 다시 실행하면 web55 도 다시
   Supabase 설정(사장님이 키를 직접 넣음 — 키는 채팅 · 저장소에 두지 않음): Authentication › Sign In / Providers 에 Kakao · Google · 사용자 지정 OIDC `custom:naver`(발급자 `https://nid.naver.com` · 범위 openid · 이메일 없이 허용) · URL Configuration 의 Redirect URLs 에 `https://plantmatter.kr/**` · `https://m.plantmatter.kr/**` (2027-01-02 넣음)
   **카카오 키 넣음 (2027-01-02 · 사장님 지시 '너가 넣어')** — Supabase Kakao 켬 · 이메일 없이 허용 · shop.js `social.kakao: true` · 클라이언트 시크릿이 채팅에 남았으므로 **카카오에서 재발급해 Supabase 에 새로 넣을 것** · 네이버 · 구글 키는 아직 없음
-  **카카오 실제 로그인 확인함 (2027-01-02 · 사장님 계정으로 '추가 정보' 화면까지)** — 카카오 디벨로퍼스 동의항목(닉네임 · 프로필 사진 · 카카오계정 이메일)이 하나라도 꺼져 있으면 카카오 화면에 KOE205 (이메일은 비즈 앱이어야 켤 수 있음)
+  **카카오 실제 로그인 확인함 (2027-01-02 · 사장님 계정으로 '추가 정보' 화면까지 · 같은 날 가입 완료 · 적립금 1,000P 지급까지)** — 카카오 디벨로퍼스 동의항목(닉네임 · 프로필 사진 · 카카오계정 이메일)이 하나라도 꺼져 있으면 카카오 화면에 KOE205 (이메일은 비즈 앱이어야 켤 수 있음)
   **Supabase 기본 주소(Site URL) = https://plantmatter.kr** (2027-01-02 사장님 승인 · 예전 http://localhost:3000 — 로그인 정보가 만료된 채 돌아온 손님이 열리지 않는 주소로 갔음) · 앱과 함께 쓰는 설정
   카카오가 안 되면 Supabase auth_logs 의 오류 글을 볼 것: 'user management has to be configured' = 카카오 디벨로퍼스의 카카오 로그인 사용 설정이 OFF
   세 회사에 등록할 돌아오는 주소(Callback) = `https://qssrtzvipwvxcfszxomo.supabase.co/auth/v1/callback`
@@ -499,6 +499,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
   번호가 없는 계정에는 적립금을 주지 않음 (확인 메일을 안 끝낸 계정이 같은 번호로 새로 가입해 번호를 내준 뒤 나중에 인증을 마치면 한 번 더 받던 것을 막음) · 그 계정이 회원 정보에 처음 쓰는 번호를 넣으면 그때 지급 · 문자 인증은 안 하므로 지어낸 번호까지는 못 막음
 - **휴대폰 번호 하나 = 계정 하나** — 고유 색인 `shop_customers_phone_one` · 가입 트리거가 가입 자체를 막음(계정 · 메일 안 생김 · Supabase 응답 500 `phone_taken`) → 가입 화면 휴대폰 칸에 i18n `errPhoneTaken` · 회원 정보에서 남의 번호로 바꾸면 `save_shop_customer` 가 막음
   확인 메일(코드)을 끝내지 않은 계정은 번호를 차지하지 않음 (같은 번호로 새로 가입하면 그 계정 번호를 비움 · `shop_phone_release`) · **번호 가입 여부를 미리 묻는 공개 함수는 두지 않음** (아무 번호나 가입 여부를 알아볼 수 있게 되므로 — 가입 요청은 Supabase 가 횟수 제한)
+  **예외 번호 하나만 여러 계정에 쓸 수 있음** (사장님 지시 2027-01-02 '이 번호만 유일하게 중복 가능하게' · supabase/web59_phone_shared.sql): 예외 번호는 DB 표 `private.phone_shared` 에만 있음 — **이 저장소는 공개라 번호를 여기 적지 않음** · 가입 축하 적립금은 예외 번호도 번호 하나에 한 번 · web45 · web49 · web50 · web55 를 다시 실행하면 web59 도 다시
 - 개인정보처리방침 회원가입 수집 항목에 '이름' (2026-12-22 · 가입 동의 문구 i18n `privacyText`) · 공지 '개인정보처리방침 개정 안내 — 재입고 알림 반복 · 회원가입 이름' 4번 항목
 
 ## 새 비밀번호 칸 = 시안 B '막대 + 남은 조건 한 줄' (사장님 지시 2026-12-23 '조금만 더 깔끔하게' → 시안 A 정돈형 · B · C 동그라미 목록 중 B)
