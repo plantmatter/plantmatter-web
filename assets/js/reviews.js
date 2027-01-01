@@ -1,7 +1,7 @@
 /* PLANT MATTER — 제품 리뷰 (사장님 지시 2027-01-01 '제품 및 콜라보 제품에는 리뷰가 가능하도록 식물은 리뷰 X' · 시안 B '별점 요약 + 목록')
    ▸ 상품 화면(product.js): 사진 아래 넓은 칸 — 왼쪽 평균 별점 · 분포 · 적립금 · 운영 기준 / 오른쪽 목록(최신순 · 별점 높은 순 · 사진 리뷰만 · 더 보기)
      가격 아래 '★★★★★ 4.8 리뷰 12' (누르면 리뷰로) · 리뷰가 0개여도 같은 칸이 그대로 보임 (사장님 지시 2027-01-01 '리뷰 보이게 해놔') · PRODUCT · COLLAB 제품만 (식물에는 아무것도 나오지 않음)
-   ▸ [리뷰 쓰기]는 구매 목록에만: 마이페이지 주문 및 배송(account.js) · 비회원 주문 조회(order-lookup.js)의 받은 제품 옆 — 이미 썼으면 [내 리뷰] (고치기 · 지우기)
+   ▸ [리뷰 쓰기]는 구매 목록에만: 마이페이지 주문 및 배송(account.js) · 비회원 주문 조회(order-lookup.js)의 받은 제품 옆 — 이미 썼으면 [내 리뷰] (수정 · 지우기 — 적립금을 받은 리뷰는 수정만 · 사장님 지시 2027-01-02)
      상품 화면에는 쓰기 버튼을 두지 않음 (사장님 지시 2027-01-01 '리뷰 쓰기는 구매한 사람이 구매 목록에만 가야 보이게' · 시안 C '구매 목록 버튼형')
    ▸ 읽기 = Supabase 함수 product_reviews (supabase/web51) · 쓰기 = Edge Function shop-reviews (그 제품을 받으신 분만 · 서버가 확인)
    ▸ 운영 기준(쓸 수 있는 분 · 보이는 기간 · 별점 · 숨기는 기준 · 이의 제기)은 전자상거래법에 따라 리뷰가 보이는 화면에 함께 둠 — 기준을 바꾸면 i18n rvRule* · 이용약관 제20조의2 · 서버 · 관리자(admin-users.js RV_REASONS)를 같게
@@ -204,10 +204,10 @@
         <div class="field"><label class="sr-only" for="rvw-b">${esc(t('rvText'))}</label><textarea id="rvw-b" name="body" rows="4" maxlength="${MAX_TEXT}" placeholder="${esc(t('rvPh'))}">${esc(review ? review.body : '')}</textarea></div>
         <div class="rvw__ph" data-rv-ph></div>
         ${guest || (review && review.hidden) ? '' : '<div class="rv-pts rv-pts--w" data-rv-pts></div>'}
-        <p class="rvw__note">${esc(t('rvPublic'))}${guest ? ` ${esc(t('rvPtsGuest'))}` : ''}${test ? '<br>테스트 주문이지만 지금은 적립금이 쌓입니다. 확인한 뒤 리뷰를 지우면 적립금도 회수됩니다.' : ''}</p>
+        <p class="rvw__note">${esc(t('rvPublic'))}${guest ? ` ${esc(t('rvPtsGuest'))}` : test || (review && review.hidden) ? '' : ` ${esc(t('rvDelNo'))}`}${test ? '<br>테스트 주문이지만 지금은 적립금이 쌓입니다. 확인한 뒤 리뷰를 지우면 적립금도 회수됩니다.' : ''}</p>
         <p class="field__err ocx__err" aria-live="polite"></p>
         <div class="ocx__btns"><button class="btn-line" type="button" data-rv-close>${esc(t('cancel'))}</button><button class="btn-buy" type="submit">${esc(t(review ? 'rvSave' : 'rvSubmit'))}</button></div>
-        ${review ? `<p class="rvw__del"><button class="rv-link" type="button" data-rv-del>${esc(t('rvDel'))}</button></p>` : ''}
+        ${review && !review.locked ? `<p class="rvw__del"><button class="rv-link" type="button" data-rv-del>${esc(t('rvDel'))}</button></p>` : ''}
       </form>`);
     d.setAttribute('aria-labelledby', 'rvw-t');
     const form = d.querySelector('form');
@@ -255,7 +255,7 @@
     });
     const fail = (r) => {
       const c = r.data && r.data.error;
-      err.textContent = t(c === 'rating' ? 'rvErrStar' : c === 'text' ? 'rvErrText' : c === 'photo' || c === 'photo_save' ? 'rvErrPhoto' : c === 'not_received' || c === 'not_found' ? 'rvNotYet' : c === 'login' ? 'rvErrLogin' : c === 'exists' ? 'rvErrExists' : 'rvErrSend');
+      err.textContent = t(c === 'rating' ? 'rvErrStar' : c === 'text' ? 'rvErrText' : c === 'photo' || c === 'photo_save' ? 'rvErrPhoto' : c === 'not_received' || c === 'not_found' ? 'rvNotYet' : c === 'login' ? 'rvErrLogin' : c === 'exists' ? 'rvErrExists' : c === 'paid' ? 'rvDelNo' : 'rvErrSend');
     };
     const finish = (r, msg) => { d.close(); const diff = ((r && r.points) || 0) - had; PM.toast(`${t(msg)}${diff ? ` · ${t(diff > 0 ? 'rvPtsGot' : 'rvPtsLost', { n: Math.abs(diff) })}` : ''}`); if (done) done(r); };
     form.addEventListener('click', async (e) => {

@@ -5,7 +5,7 @@
    식물은 리뷰 없음 — PRODUCT(line) · COLLAB(collab) 제품만
    action  mine   { productId? } + 토큰 · { orderId, contact } → 내 리뷰 (+ 회원이 productId 를 주면 쓸 수 있는 주문)
            save   multipart: productId · rating · body · keep(JSON, 남길 사진) · photo(JPEG 여러 장) + 토큰 또는 orderId · contact
-           remove { id } + 토큰 또는 orderId · contact
+           remove { id } + 토큰 또는 orderId · contact — 적립금을 받은 리뷰는 409 paid (아래 views)
            sweep  { id } — DB 가 리뷰를 지운 뒤 부탁 · 없어진 리뷰의 사진만 지움 */
 
 const ORIGINS = ['https://plantmatter.kr', 'https://www.plantmatter.kr', 'https://m.plantmatter.kr'];
@@ -128,6 +128,13 @@ const removePhotos = async (paths: string[]) => {
 
 const view = (r: Row) => ({ id: r.id, productId: r.product_id, orderId: r.order_id, rating: r.rating, body: r.body, photos: r.photos ?? [], at: r.created_at, edited: !!r.edited_at, hidden: r.hidden_reason ?? null, points: r.points ?? 0 });   // points = 이 리뷰로 받은 적립금 (web52 트리거가 정함)
 
+/* 적립금을 받은 리뷰는 수정만 되고 지울 수 없음 (사장님 지시 2027-01-02) — 관리자가 테스트 주문으로 써 본 리뷰는 정리할 수 있게 제외 · 숨기거나 조건에 맞지 않게 고쳐 회수된(0P) 리뷰는 지울 수 있음 */
+const testOrders = async (list: Row[]) => {
+  const ids = [...new Set(list.filter((r) => r.points > 0 && r.order_id).map((r) => String(r.order_id)))];
+  return new Set(ids.length ? (await rows(`shop_orders?id=in.(${ids.map((x) => enc(`"${x}"`)).join(',')})&test=eq.true&select=id`)).map((o) => o.id) : []);
+};
+const views = async (list: Row[]) => { const t = await testOrders(list); return list.map((r) => ({ ...view(r), locked: r.points > 0 && !t.has(r.order_id) })); };
+
 /* 누구인지: 토큰이 맞으면 회원 · 아니면 비회원 주문 */
 type Who = { uid: string | null; order: Row | null };
 const whoIs = async (req: Request, b: Row): Promise<Who> => {
@@ -142,7 +149,7 @@ const handleMine = async (req: Request, b: Row) => {
   if (!w.uid && !w.order) return json(req, b.orderId ? 404 : 401, { error: b.orderId ? 'not_found' : 'login' });
   const pid = String(b.productId ?? '');
   if (pid && !ID_RE.test(pid)) return json(req, 400, { error: 'invalid' });
-  const reviews = (await rows(`shop_reviews?${mineFilter(w)}${pid ? `&product_id=eq.${enc(pid)}` : ''}&select=*&order=created_at.desc&limit=200`)).map(view);
+  const reviews = await views(await rows(`shop_reviews?${mineFilter(w)}${pid ? `&product_id=eq.${enc(pid)}` : ''}&select=*&order=created_at.desc&limit=200`));
   const order = pid && w.uid ? await memberOrder(w.uid, pid) : null;
   return json(req, 200, { ok: true, reviews, order: order ? { id: order.id, at: order.created_at } : null });
 };
@@ -201,7 +208,7 @@ const handleSave = async (req: Request) => {
     return json(req, r.status === 409 ? 409 : 500, { error: r.status === 409 ? 'exists' : 'server' });
   }
   if (old) await removePhotos((old.photos ?? []).filter((x: string) => !keep.includes(x)));
-  return json(req, 200, { ok: true, review: view(out) });
+  return json(req, 200, { ok: true, review: (await views([out]))[0] });
 };
 
 const handleRemove = async (req: Request, b: Row) => {
@@ -209,9 +216,12 @@ const handleRemove = async (req: Request, b: Row) => {
   if (!UUID_RE.test(id)) return json(req, 400, { error: 'invalid' });
   const w = await whoIs(req, b);
   if (!w.uid && !w.order) return json(req, b.orderId ? 404 : 401, { error: b.orderId ? 'not_found' : 'login' });
-  const r = await api(`/rest/v1/shop_reviews?id=eq.${id}&${mineFilter(w)}`, { method: 'DELETE', headers: { Prefer: 'return=representation' } });
+  const own = (await views(await rows(`shop_reviews?id=eq.${id}&${mineFilter(w)}&select=*&limit=1`)))[0];
+  if (!own) return json(req, 404, { error: 'not_found' });
+  if (own.locked) return json(req, 409, { error: 'paid' });
+  const r = await api(`/rest/v1/shop_reviews?id=eq.${id}&${mineFilter(w)}&points=eq.${own.points}`, { method: 'DELETE', headers: { Prefer: 'return=representation' } });   // 그 사이 적립금이 바뀌었으면 지우지 않음
   const gone = r.ok ? await r.json() : [];
-  if (!gone.length) return json(req, 404, { error: 'not_found' });
+  if (!gone.length) return json(req, 409, { error: 'changed' });
   await removePhotos(gone[0].photos ?? []);
   return json(req, 200, { ok: true });
 };

@@ -465,7 +465,7 @@
     const q = rvQuery.toLowerCase();
     const list = rvs.filter((r) => f(r) && (!q || [rvName(r), r.product_id, r.name, r.body, r.order_id].join(' ').toLowerCase().includes(q)));
     el.innerHTML = list.length ? `<ul class="adm-cards adu-inqs">${list.map((r) => `<li class="adm-card adu-rv" data-id="${esc(r.id)}">
-        <p class="adm-card__top"><span>${esc(when(r.created_at))}${r.edited_at ? ` · ${esc(when(r.edited_at))} 고침` : ''}</span><span class="adm-card__tags">${r.hidden_at ? `<span class="adm-status adm-status--cancelreq">숨김 · ${esc(RV_REASONS[r.hidden_reason] || r.hidden_reason)}</span>` : ''}</span></p>
+        <p class="adm-card__top"><span>${esc(when(r.created_at))}${r.edited_at ? ` · ${esc(when(r.edited_at))} 수정됨` : ''}</span><span class="adm-card__tags">${r.hidden_at ? `<span class="adm-status adm-status--cancelreq">숨김 · ${esc(RV_REASONS[r.hidden_reason] || r.hidden_reason)}</span>` : ''}</span></p>
         <p class="adm-card__title"><a href="/product/?id=${encodeURIComponent(r.product_id)}#reviews" target="_blank" rel="noopener">${esc(rvName(r))}</a></p>
         <dl class="adm-card__dl">
           <div><dt>별점</dt><dd><span class="rv-st" style="--p:${r.rating * 20}%" aria-hidden="true"></span> ${r.rating}점</dd></div>
