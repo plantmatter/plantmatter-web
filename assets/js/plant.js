@@ -37,7 +37,7 @@
   noneEl.className = 'list__empty';
   noneEl.hidden = true;
   if (emptyEl) emptyEl.after(noneEl);
-  /* ---------- 정렬 (사장님 지시 2027-01-01 · 시안 A '접는 목록' — PC 는 체크 옆 · 모바일은 A-3 '체크를 정렬 목록 안으로') ----------
+  /* ---------- 정렬 (사장님 지시 2027-01-01 · 시안 A '접는 목록' · '판매 중인 상품만 보기' 체크는 정렬 목록 안에 — 모바일 A-3 · PC 도 2027-01-02 부터 같게) ----------
      최신순(기본) · 인기순 · 높은 금액순 · 낮은 금액순 — 글씨를 누르면 네 줄이 펼쳐짐 · 같은 값이면 최신순 · 가격 없는(가격 문의) 식물은 금액순에서 늘 맨 뒤
      고른 순서는 분류 탭을 바꿔도, 상품을 보고 돌아와도 그대로 (이 탭에서만 기억 sessionStorage pm-sort) · 새로 들어오면 다시 최신순
      인기순 = 최근 30일 상품 화면을 본 방문자가 많은 순 (Supabase popular_plants · web54 — 순서만 받고 숫자는 안 받음 · 1시간 기억 pm-popplants) */
@@ -81,7 +81,7 @@
   const sortBtn = sortEl.querySelector('.sort__btn');
   const sortMenu = sortEl.querySelector('.sort__menu');
   const saleTag = sortEl.querySelector('[data-sort-sale]');
-  const merged = window.PM_SORT_MERGE === true && Boolean(sale);   // 모바일 (layout.js)
+  const merged = window.PM_SORT_MERGE === true && Boolean(sale);   // 체크를 정렬 목록 안으로 (layout.js · PC · 모바일 모두 true)
   const syncSort = () => {
     SORTS.forEach(([id, key]) => {
       const on = id === sort;
@@ -94,7 +94,7 @@
       item.setAttribute('aria-pressed', String(on));
     });
     sortMenu.setAttribute('aria-label', t('sortLabel'));
-    /* 체크가 목록 안에 숨어 있으므로(모바일) 켜 둔 동안에는 '판매 중 · 최신순' 으로 알림 */
+    /* 체크가 목록 안에 숨어 있으므로 켜 둔 동안에는 '판매 중 · 최신순' 으로 알림 */
     saleTag.hidden = !(merged && sale.on());
     saleTag.textContent = `${t('sortSale')} ·`;
   };
@@ -178,15 +178,17 @@
     /* '판매 중인 상품만 보기' 체크는 제자리에 그대로 (사장님 지시 2026-12-21 '위치 고정, 움직이지 않게') — 개수 글씨만 제목 · 목록과 같이 넘어감 */
     const targets = [window.PM_FIXED_TITLE ? null : headEl, countEl, gridEl, emptyEl, noneEl].filter(Boolean);   // 제목이 그대로면 제목은 움직이지 않음
     const dist = Math.round(Math.min(72, window.innerWidth * 0.08));
+    const room = sortEl.getBoundingClientRect().left - countEl.getBoundingClientRect().right;   // PC 는 개수 바로 옆이 정렬 — 그 사이만큼만 움직여 글씨가 겹치지 않게
+    const far = (el) => (el === countEl && room > 0 ? Math.min(dist, room) : dist);
     const outs = targets.map((el) => el.animate(
-      [{ transform: 'none', opacity: 1 }, { transform: `translateX(${-dir * dist}px)`, opacity: 0 }],
+      [{ transform: 'none', opacity: 1 }, { transform: `translateX(${-dir * far(el)}px)`, opacity: 0 }],
       { duration: 220, easing: 'cubic-bezier(.55, 0, .75, .3)', fill: 'forwards' }));
     running = outs;
     return Promise.all(outs.map((a) => a.finished)).then(() => {
       update();
       outs.forEach((a) => a.cancel());
       running = targets.map((el, i) => el.animate(
-        [{ transform: `translateX(${dir * dist}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
+        [{ transform: `translateX(${dir * far(el)}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
         { duration: 560, delay: i === 2 ? 40 : 0, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'backwards' }));
     }, () => { /* 더 빨리 다른 탭을 눌러 중간에 취소됨 */ });
   };

@@ -79,7 +79,7 @@ window.PM_TITLE_FOLLOW = function (headEl, barEl) {
       anim.onfinish = function () { anim = null; };
       /* '판매 중인 상품만 보기' 체크(.list__tools 의 .list__sale)와 정렬(.sort)은 제자리에 — 탭 묶음과 반대로 같은 만큼 움직여 화면에서는 그대로 (사장님 지시 2026-12-21 '위치 고정, 움직이지 않게') */
       still.forEach(function (a) { a.cancel(); });
-      still = [].map.call(barEl.querySelectorAll('.list__sale, .sort'), function (el) {
+      still = [].map.call(barEl.querySelectorAll('.list__tools > .list__sale, .sort'), function (el) {
         return el.animate([{ transform: 'translate(' + (-dx) + 'px, ' + (-dy) + 'px)' }, { transform: 'none' }],
           { duration: 560, easing: 'cubic-bezier(.22, 1, .36, 1)' });
       });
@@ -127,7 +127,7 @@ window.PM_TITLE_FOLLOW = function (headEl, barEl) {
   window.PM_ORIGIN_MAP = true;   // 상품 화면 원산지 지도 모양 — PC: 보임 (모바일은 false · product.js · 사장님 지시 2026-12-18)
   window.PM_MAIN_TALL = true;   // 상품 상세 첫 사진(대표) 틀 — PC: 모든 제품 세로 3:4 (사장님 지시 2026-12 · product.js)
   window.PM_FIXED_TITLE = false; // 목록 제목 = 고른 분류 이름 (ALL · Tropical Plant …) — PC · 모바일 모두 (모바일도 메뉴 이름으로 바꿨다가 되돌림 · plant.js · group.js · events.js)
-  window.PM_SORT_MERGE = false; // PLANT 목록 정렬 — PC: '판매 중인 상품만 보기' 체크 옆에 따로 · 모바일은 true = 체크를 정렬 목록 안으로 (사장님 지시 2027-01-01 · plant.js)
+  window.PM_SORT_MERGE = true;  // PLANT 목록 정렬 — '판매 중인 상품만 보기' 체크를 정렬 목록 안으로 (모바일과 똑같이 · 시안 A · 사장님 지시 2027-01-02 · plant.js)
   window.PM_CONTACT_TITLE = false; // CONTACT 제목 — PC: 고른 탭 이름 (Customer Support …) · 모바일은 true = 'CONTACT' 그대로 (contact.js)
   window.PM_HC_LIST = false;     // CONTACT › Customer Support 첫 화면: PC = 왼쪽 주제 · 오른쪽 질문 (help.js) · 모바일은 true = 시안 A '주제 목록 → 질문' (사장님 지시 2026-12-25)
   window.PM_CRUMB_TOP = false;   // 상품 · 행사 화면 위치 표시 — PC: 맨 아래 · 모바일은 true = 이름 위 작은 한 줄 (product.js · events.js)
