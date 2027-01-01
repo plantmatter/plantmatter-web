@@ -59,6 +59,10 @@
      갔다가 돌아오는 동안만 쓰는 확인 값(PKCE)은 따로 둔 클라이언트(pm-oauth)에 담아 메일 코드 가입 · 비밀번호 찾기와 섞이지 않게 하고, 돌아오면 바로 지움 */
   const SOCIAL = { naver: 'custom:naver', kakao: 'kakao', google: 'google' };
   const SOCIAL_KEY = 'pm-oauth';
+  const NAVER_PROFILE = `${CONFIG.url}/functions/v1/naver-profile`;
+  const NAVER_FILL = 'pm-naver-fill';   // 받은 이름 · 번호 — 가입을 마치기 전에 새로고침하거나 다른 화면에 다녀와도 그대로 채우려고 이 창에만 잠깐 둠 (sessionStorage · 가입하거나 로그아웃하면 지움)
+  const forgetFill = () => { try { sessionStorage.removeItem(NAVER_FILL); } catch (e) { /* 없음 */ } };
+  let naverToken = '';   // 방금 네이버로 로그인하며 받은 접근 토큰 — 가입 화면을 채울 때 한 번 쓰고 버림 (기기에 저장하지 않음)
   const socialClient = () => window.supabase.createClient(CONFIG.url, CONFIG.key, {
     auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: false, detectSessionInUrl: false, storageKey: SOCIAL_KEY },
   });
@@ -68,8 +72,9 @@
      hosts 의 https://…/account/ 두 주소가 구글 콘솔 '승인된 리디렉션 URI' 에 있어야 함 */
   const GOOGLE = { id: '445479592768-uucd8mk8lk6fttnmh6iir75683i9lho9.apps.googleusercontent.com', hosts: ['plantmatter.kr', 'm.plantmatter.kr'], back: '/account/', on: true };
   const GOOGLE_KEY = `${SOCIAL_KEY}-google`;
+  const testing = () => new URLSearchParams(location.search).get('social') === 'test';   // 시험 주소 /account/?social=test
   const googleDirect = () => GOOGLE.hosts.includes(location.hostname) && Boolean(window.crypto && crypto.subtle)
-    && (GOOGLE.on === true || (GOOGLE.on === 'test' && new URLSearchParams(location.search).get('social') === 'test'));
+    && (GOOGLE.on === true || (GOOGLE.on === 'test' && testing()));
   const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
   const randomHex = () => hex(crypto.getRandomValues(new Uint8Array(32)));
   const clearSocial = () => {
@@ -124,24 +129,43 @@
         })}`;
         return;
       }
+      const ask = p === 'google' ? { prompt: 'select_account' }   // 구글: 어느 계정인지 늘 고르게
+        : p === 'naver' && testing() ? { auth_type: 'reprompt' } : null;   // 네이버 시험 주소: 이미 연결한 계정도 정보 제공 동의 화면을 다시 (항목을 바꾼 뒤 확인 · 검수 캡처용 — 손님에게는 처음 한 번만)
       const { data, error } = await socialClient().auth.signInWithOAuth({
         provider: SOCIAL[p],
-        options: { redirectTo, skipBrowserRedirect: true, ...(p === 'google' ? { queryParams: { prompt: 'select_account' } } : {}) },   // 구글: 어느 계정인지 늘 고르게
+        options: { redirectTo, skipBrowserRedirect: true, ...(ask ? { queryParams: ask } : {}) },
       });
       if (error) throw error;
       location.href = data.url;
     },
-    async socialFinish(code) {
+    async socialFinish(code, from) {
       const c = need();
       try {
         const r = await socialClient().auth.exchangeCodeForSession(code);
         if (r.error) throw r.error;
-        const { access_token, refresh_token } = r.data.session;
+        const { access_token, refresh_token, provider_token } = r.data.session;
+        naverToken = (from === 'naver' && provider_token) || '';   // setSession 이 화면을 바꾸기 전에
         const s = await c.auth.setSession({ access_token, refresh_token });
         if (s.error) throw s.error;
         setUser(s.data.user);
         return user;
       } finally { clearSocial(); }
+    },
+    /* 네이버로 처음 온 분의 이름 · 휴대폰 번호 (사장님 지시 2027-01-02) — 동의하지 않았거나 못 읽으면 빈 값 → 가입 화면에서 직접 넣음 · 서버 supabase/functions/naver-profile */
+    async naverProfile() {
+      const token = naverToken;
+      naverToken = '';
+      if (!token) {
+        try { const p = JSON.parse(sessionStorage.getItem(NAVER_FILL)); return p && user && p.id === user.id ? p : {}; } catch (e) { return {}; }
+      }
+      try {
+        const id = user.id;
+        const r = await fetch(NAVER_PROFILE, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CONFIG.key, Authorization: `Bearer ${await api.accessToken()}` }, body: JSON.stringify({ token }) });
+        if (!r.ok) return {};
+        const p = await r.json();
+        try { sessionStorage.setItem(NAVER_FILL, JSON.stringify({ id, name: p.name, phone: p.phone })); } catch (e) { /* 못 쓰면 이번 화면에서만 */ }
+        return p;
+      } catch (e) { return {}; }
     },
     /* 구글에서 바로 돌아온 주소(/account/#state=…&id_token=… 또는 error=…)면 읽고 주소창은 바로 정리 — 우리가 보낸 요청(state)이 아니면 로그인하지 않음 */
     googleBack() {
@@ -207,6 +231,7 @@
       setUser(r.data.user);
     },
     async signOut() {
+      forgetFill();
       const { error } = await need().auth.signOut();
       if (error) throw error;
       setUser(null);
@@ -228,6 +253,7 @@
         p_accept_terms: Boolean(c.terms), p_accept_privacy: Boolean(c.privacy), p_confirm_age: Boolean(c.age14),
       });
       if (error) throw error;
+      forgetFill();
     },
 
     /* 이름 (회원 정보 · supabase/web45 — 본인인증한 계정은 서버가 그대로 둠) */

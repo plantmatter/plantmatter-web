@@ -211,5 +211,5 @@
   });
   if (window.PM) window.PM.onLang(() => painters.forEach((fn) => fn()));
 
-  window.PM_FORM = { bind, bindAgree, digits, bizOk };
+  window.PM_FORM = { bind, bindAgree, digits, bizOk, rules: RULES };
 })();
