@@ -1,7 +1,8 @@
 /* PLANT MATTER — 쿠폰 (손님 쪽 · 사장님 지시 2027-01-01 '쇼핑 정보에 쿠폰 탭을 만들자')
    PC(plantmatter-web)와 모바일(plantmatter-mobile) 저장소에 같은 파일이 있으니 둘 다 고쳐 주세요.
    ▸ 마이페이지 › 쇼핑정보 › 적립금 · 쿠폰 (#perks) = 시안 C '요약 카드형' (사장님 지시 2027-01-02) → 쿠폰 카드를 누르면 쿠폰 칸
-   ▸ 쿠폰 칸 (#coupons) = 시안 B '쿠폰 카드형': [사용 가능 · 지난 쿠폰] → 코드 등록 → 쿠폰 카드 → 쿠폰 사용 안내(눌러서 펼침)
+   ▸ 쿠폰 칸 (#coupons) = 시안 B '쿠폰 카드형': 코드 등록(둥근 칸) → [사용 가능 · 지난 쿠폰] → 쿠폰 카드 → 쿠폰 사용 안내(눌러서 펼침)
+     코드 칸은 탭 위 (사장님 지시 2027-01-02 '위에 탭이랑 구분이 쉽지 않아' · 시안 A) — 탭을 바꿔도 그대로 보임
    ▸ 결제 화면의 쿠폰 칸(checkout.js)도 여기 함수로 이름 · 금액 · 할인 금액을 구함
    규칙: 회원만 · 한 주문에 한 장 · 적립금과 함께 · 발송 전 취소하면 돌려줌 — 표 · 함수는 supabase/web53 (할인 금액은 서버가 다시 계산)
    만들기 · 중단은 마이페이지 › 관리자 › 이용자 관리 › 쿠폰 (admin-coupons.js) */
@@ -108,8 +109,8 @@
     let view = 'ready';
     const arrow = '<svg viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>';
     box.innerHTML = `
-      <div class="cpn-tabs" role="group" data-cpn-tabs></div>
       ${CODE_HTML}
+      <div class="cpn-tabs" role="group" data-cpn-tabs></div>
       <div data-cpn-list></div>
       <details class="cpn-rules"><summary><span data-cpn-rh></span>${arrow}</summary><ul></ul></details>`;
     const q = (s) => box.querySelector(s);
@@ -127,9 +128,7 @@
       const tab = (k, key, n) => `<button type="button" data-cpn-view="${k}" aria-pressed="${view === k}">${esc(t(key))}${list ? ` <i>${n}</i>` : ''}</button>`;
       q('[data-cpn-tabs]').setAttribute('aria-label', t('cpnTitle'));
       q('[data-cpn-tabs]').innerHTML = tab('ready', 'cpnReady', ready.length) + tab('past', 'cpnPast', past.length);
-      form.hidden = view !== 'ready';
       code.label();
-      if (view !== 'ready') code.showErr('');
       const rows = view === 'ready' ? ready : past;
       q('[data-cpn-list]').innerHTML = list === undefined ? `<p class="cpn-none">${esc(t('loading'))}</p>` : list === null ? `<p class="cpn-none">${esc(t('cpnLoadFail'))}</p>`
         : rows.length ? `<ul class="cpn-cards">${rows.map(card).join('')}</ul>` : `<p class="cpn-none">${esc(t(view === 'ready' ? 'cpnEmpty' : 'cpnPastEmpty'))}</p>`;
@@ -145,10 +144,11 @@
       const next = await mine();
       if (next || !list) { list = next; render(); }
     };
-    box.addEventListener('click', (e) => { const b = e.target.closest('[data-cpn-view]'); if (b && b.dataset.cpnView !== view) { view = b.dataset.cpnView; render(); box.querySelector(`[data-cpn-view="${view}"]`).focus({ preventScroll: true }); } });
+    box.addEventListener('click', (e) => { const b = e.target.closest('[data-cpn-view]'); if (b && b.dataset.cpnView !== view) { view = b.dataset.cpnView; code.showErr(''); render(); box.querySelector(`[data-cpn-view="${view}"]`).focus({ preventScroll: true }); } });
     const code = codeForm(form, errEl, async () => {
       const next = await mine();   // 목록은 그대로 둔 채 새 쿠폰만 더해지게
       if (next) list = next;
+      view = 'ready';              // '지난 쿠폰'을 보던 중이어도 방금 등록한 쿠폰이 보이게
       render();
     });
     PM.onLang(render);
