@@ -486,7 +486,7 @@
       const stHtml = (o) => stOnly(o) + tagsHtml(o);
       /* 받은 제품(식물 제외) 옆 [리뷰 쓰기] · 이미 썼으면 [내 리뷰] (reviews.js · 사장님 지시 2027-01-01) — 내 리뷰를 읽은 뒤에 나타남 */
       let myRv = null;
-      let rvTest = false;   // 관리자 계정은 테스트 주문에도 (써 보기용 · 적립금 없음 · 사장님 지시 2027-01-01 · 서버 shop-reviews memberOrder 도 같게)
+      let rvTest = false;   // 관리자 계정은 테스트 주문에도 (써 보기용 · 적립금은 supabase/web52 review_test_ok 가 켜져 있을 때만 · 사장님 지시 2027-01-01 · 서버 shop-reviews memberOrder 도 같게)
       const rvOk = (o) => o.status === 'delivered' && (!o.test || rvTest);
       const rvHtml = (o, x) => { const b = window.PM_REVIEWS && rvOk(o) && x.id ? window.PM_REVIEWS.btnHtml(x.id, myRv) : ''; return b ? `<span class="rv-item" data-rv-at="${esc(o.created_at)}"${o.test ? ' data-rv-test' : ''}>${b}</span>` : ''; };
       const loadRv = async () => {
