@@ -75,7 +75,13 @@ def edge_color(im):
     w, h = px.size
     pts = [px.getpixel((x, 0)) for x in range(0, w, 7)] + [px.getpixel((x, h - 1)) for x in range(0, w, 7)] \
         + [px.getpixel((0, y)) for y in range(0, h, 7)] + [px.getpixel((w - 1, y)) for y in range(0, h, 7)]
-    return tuple(sorted(c[i] for c in pts)[len(pts) // 2] for i in range(3))
+    mid = lambda q: tuple(sorted(c[i] for c in q)[len(q) // 2] for i in range(3))
+    bg = mid(pts)
+    # 손 · 판이 가장자리를 많이 덮은 사진은 가운데 값이 손 색(살구색)이 됨 → 벽(밝고 색 없는 곳)이 넷 중 하나라도 보이면 벽 색으로
+    wall = [c for c in pts if min(c) >= 235 and max(c) - min(c) <= 8]
+    if min(bg) < 235 and len(wall) * 4 >= len(pts):
+        bg = mid(wall)
+    return bg
 
 
 def subject_box(src, bg):
