@@ -462,7 +462,7 @@
         const S = window.PM_SHOP;
         const p = S && it.id && S.find(it.id);
         const qty = Number(it.qty) || 1;
-        return { name: p ? S.nameOf(p, PM.getLang()) : it.name, href: p ? `/product/?id=${encodeURIComponent(p.id)}` : '', img: p ? p.image : '', qty, sum: (Number(it.price) || 0) * qty };
+        return { id: it.id || '', name: p ? S.nameOf(p, PM.getLang()) : it.name, href: p ? `/product/?id=${encodeURIComponent(p.id)}` : '', img: p ? p.image : '', qty, sum: (Number(it.price) || 0) * qty };
       });
       const thumb = (x) => {
         const img = x.img ? `<img src="${esc(x.img)}" alt="" width="750" height="1000" loading="lazy">` : '';
@@ -484,6 +484,14 @@
         return tags.map((x) => `<span class="ord__note ord__note--tag">${esc(x)}</span>`).join('');
       };
       const stHtml = (o) => stOnly(o) + tagsHtml(o);
+      /* 받은 제품(식물 제외) 옆 [리뷰 쓰기] · 이미 썼으면 [내 리뷰] (reviews.js · 사장님 지시 2027-01-01) — 내 리뷰를 읽은 뒤에 나타남 */
+      let myRv = null;
+      const rvHtml = (o, x) => { const b = window.PM_REVIEWS && o.status === 'delivered' && !o.test && x.id ? window.PM_REVIEWS.btnHtml(x.id, myRv) : ''; return b ? `<span class="rv-item" data-rv-at="${esc(o.created_at)}">${b}</span>` : ''; };
+      const loadRv = async () => {
+        if (!window.PM_REVIEWS || !(orders || []).some((o) => o.status === 'delivered' && !o.test)) return;
+        try { myRv = await window.PM_REVIEWS.mine(); } catch (e) { console.warn(e); }
+        if (myRv) render();
+      };
       const receipt = (o) => (o.receipt_url && /^https:\/\//.test(o.receipt_url) ? `<a class="ord__receipt" href="${esc(o.receipt_url)}" target="_blank" rel="noopener">${esc(t('receiptView'))}</a>` : '');
       const bank = (o) => {
         const va = o.status === 'waiting' && o.pay_info && o.pay_info.virtualAccount;
@@ -526,7 +534,7 @@
           const b = bank(o) || track(o);
           return `<tbody class="ord-table__order${b ? ' has-bank' : ''}">${items.map((x, i) => `<tr>
             ${i ? '' : `<td class="ord-table__date" rowspan="${n}"><b>${esc(ymd(o.created_at))}</b><span>${esc(o.id)}</span>${test(o)}</td>`}
-            <td class="ord-table__item">${thumb(x)}${nameHtml(x)}</td>
+            <td class="ord-table__item">${thumb(x)}<div class="ord-table__nm">${nameHtml(x)}${rvHtml(o, x)}</div></td>
             <td class="ord-table__qty">${x.qty}</td>
             <td class="ord-table__price">${esc(won(x.sum))}</td>
             ${i ? '' : `<td class="ord-table__st" rowspan="${n}">${stHtml(o)}${note(o)}<span class="ord-table__sum">${esc(t('ordTotal'))} ${esc(won(o.amount))}${o.points_used ? `<small>${esc(t('ordPts', { amount: won(o.points_used) }))}</small>` : ''}</span>${receipt(o)}${cancelBtn(o)}</td>`}
@@ -544,7 +552,7 @@
         return `<div class="ordb__ord">
           <div class="ordb__top"><span class="ordb__date">${esc(ymd(o.created_at))}</span><span class="ordb__no">${esc(o.id)}</span>${test(o)}${stOnly(o)}</div>
           ${notes ? `<div class="ordb__notes">${notes}</div>` : ''}
-          ${itemsOf(o).map((x) => `<div class="ordb__it">${thumb(x)}<div class="ordb__txt">${nameHtml(x)}<small>${esc(t('ordColQty'))} ${x.qty}</small><small class="ordb__pr">${esc(won(x.sum))}</small></div></div>`).join('')}
+          ${itemsOf(o).map((x) => `<div class="ordb__it">${thumb(x)}<div class="ordb__txt">${nameHtml(x)}<small>${esc(t('ordColQty'))} ${x.qty}</small><small class="ordb__pr">${esc(won(x.sum))}</small>${rvHtml(o, x)}</div></div>`).join('')}
           <div class="ordb__foot"><span class="ordb__sum">${esc(t('ordTotal'))} ${esc(won(o.amount))}${extra ? `<small>${extra}</small>` : ''}</span><span class="ordb__act">${receipt(o)}${cancelBtn(o)}</span></div>
           ${b ? `<p class="ordb__info">${b}</p>` : ''}
         </div>`;
@@ -661,6 +669,8 @@
       ords.addEventListener('click', (e) => {
         const x = e.target.closest('[data-ord-cancel]');
         if (x) { const o = (orders || []).find((r) => r.id === x.dataset.ordCancel); if (o && cancelMode(o)) openCancel(o); return; }
+        const rv = e.target.closest('[data-rv-item]');
+        if (rv) { const id = rv.dataset.rvItem; window.PM_REVIEWS.write({ productId: id, review: myRv[id] || null, orderedAt: rv.closest('[data-rv-at]').dataset.rvAt, done: (r) => { if (r) myRv[id] = r; else delete myRv[id]; render(); } }); return; }
         const b = e.target.closest('[data-ord-view]');
         if (!b) return;
         const next = b.dataset.ordView;
@@ -689,6 +699,7 @@
           await (window.PM_PRODUCTS_READY || Promise.resolve());   // 상품 이름 · 사진 (목록을 다 읽은 뒤)
           orders = data || [];
           render();
+          loadRv();
         } catch (err) {
           console.error(err);
           ordMsg.textContent = t('ordLoadFail');

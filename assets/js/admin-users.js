@@ -37,6 +37,7 @@
     insufficient: '보유 적립금보다 많이 차감할 수 없습니다.',
     note_required: '사유를 적어 주세요.',
     amount_invalid: '금액을 확인해 주세요 (1원 ~ 1,000만 원).',
+    review_missing: '이미 지워진 리뷰입니다. 목록을 새로 열어 주세요.',
     'not admin': '관리자 계정만 할 수 있습니다.',
   };
   const errText = (err) => {
@@ -62,6 +63,7 @@
       <div class="adu-tabs" role="tablist">
         <button class="pill" type="button" role="tab" data-adu-tab="members">가입자</button>
         <button class="pill" type="button" role="tab" data-adu-tab="inquiries">1:1 문의<b class="adu-tab__n" data-adu-inq-n hidden></b></button>
+        <button class="pill" type="button" role="tab" data-adu-tab="reviews">리뷰</button>
         <button class="pill" type="button" role="tab" data-adu-tab="visits">방문 통계</button>
       </div>
       <section data-adu-sec="members">
@@ -78,6 +80,14 @@
           <button class="btn-line" type="submit">찾기</button>
         </form>
         <div data-adu-inqs><p class="adu__msg">불러오는 중…</p></div>
+      </section>
+      <section data-adu-sec="reviews" hidden>
+        <div class="ado-filter" data-adu-rv-filter role="group" aria-label="리뷰"></div>
+        <form class="adu-search" data-adu-rv-search role="search">
+          <input name="q" type="search" maxlength="60" autocomplete="off" placeholder="제품 · 내용 · 이름 · 주문번호" aria-label="리뷰 찾기">
+          <button class="btn-line" type="submit">찾기</button>
+        </form>
+        <div data-adu-rvs><p class="adu__msg">불러오는 중…</p></div>
       </section>
       <section data-adu-sec="visits" hidden><div data-adu-visits><p class="adu__msg">불러오는 중…</p></div></section>`;
     setTab(tab);
@@ -429,6 +439,87 @@
     loadInqs();
   });
 
+  /* ---------- 리뷰 (shop_reviews · supabase/web51 · 사장님 지시 2027-01-01) ----------
+     읽기 = 관리자 RLS · 숨기기 / 다시 보이기 = admin_review_hide (사유를 꼭 고름 · 쓴 분에게 그 사유가 보임)
+     별점이 낮다는 이유로는 숨기지 않음 — 사유 목록(RV_REASONS)은 i18n rvRuleHideText · rvR_* · 이용약관 제20조의2 · DB 와 같게 */
+  const RV_REASONS = { abuse: '욕설 · 비방', ad: '광고', privacy: '개인정보가 보임', unrelated: '제품과 관계없는 내용', rights: '남의 사진 · 글' };
+  const RV_PHOTO = 'https://qssrtzvipwvxcfszxomo.supabase.co/storage/v1/object/public/review-photos/';
+  let rvs = null;
+  let rvFilter = 'all';
+  let rvQuery = '';
+  let rvOpen = '';   // 숨기기 칸을 연 리뷰
+  const RV_FILTERS = [['all', '전체', () => true], ['low', '별점 3점 이하', (r) => r.rating <= 3], ['hidden', '숨김', (r) => !!r.hidden_at]];
+  const rvName = (r) => { const S = window.PM_SHOP; const p = S && S.find ? S.find(r.product_id) : null; return p ? `${S.nameOf(p, 'ko')}${p.sub ? ` · ${p.sub}` : ''}` : r.product_id; };
+  const renderRvFilter = () => {
+    const el = body.querySelector('[data-adu-rv-filter]');
+    if (el && rvs) el.innerHTML = RV_FILTERS.map(([k, label, f]) => `<button class="ado-chip${k === rvFilter ? ' is-active' : ''}" type="button" data-adu-rv-f="${k}" aria-pressed="${k === rvFilter}">${esc(label)} <b>${num(rvs.filter(f).length)}</b></button>`).join('');
+  };
+  const renderRvs = () => {
+    const el = body.querySelector('[data-adu-rvs]');
+    if (!el) return;
+    if (!rvs) { el.innerHTML = '<p class="adu__msg">리뷰를 불러오지 못했습니다. supabase/web51_reviews.sql 을 실행했는지 확인해 주세요.</p>'; return; }
+    const f = (RV_FILTERS.find((x) => x[0] === rvFilter) || RV_FILTERS[0])[2];
+    const q = rvQuery.toLowerCase();
+    const list = rvs.filter((r) => f(r) && (!q || [rvName(r), r.product_id, r.name, r.body, r.order_id].join(' ').toLowerCase().includes(q)));
+    el.innerHTML = list.length ? `<ul class="adm-cards adu-inqs">${list.map((r) => `<li class="adm-card adu-rv" data-id="${esc(r.id)}">
+        <p class="adm-card__top"><span>${esc(when(r.created_at))}${r.edited_at ? ` · ${esc(when(r.edited_at))} 고침` : ''}</span><span class="adm-card__tags">${r.hidden_at ? `<span class="adm-status adm-status--cancelreq">숨김 · ${esc(RV_REASONS[r.hidden_reason] || r.hidden_reason)}</span>` : ''}</span></p>
+        <p class="adm-card__title"><a href="/product/?id=${encodeURIComponent(r.product_id)}#reviews" target="_blank" rel="noopener">${esc(rvName(r))}</a></p>
+        <dl class="adm-card__dl">
+          <div><dt>별점</dt><dd><span class="rv-st" style="--p:${r.rating * 20}%" aria-hidden="true"></span> ${r.rating}점</dd></div>
+          <div><dt>쓴 분</dt><dd>${esc(r.name)} · ${r.user_id ? '회원' : '비회원'}${r.order_id ? ` · <a href="#sales" data-adu-inq-order="${esc(r.order_id)}">${esc(r.order_id)}</a>` : ''}</dd></div>
+          <div><dt>내용</dt><dd class="adm-card__msg">${esc(r.body)}</dd></div>
+        </dl>
+        ${(r.photos || []).length ? `<div class="adu-rv__ph">${r.photos.map((x) => `<a href="${esc(RV_PHOTO + x)}" target="_blank" rel="noopener"><img src="${esc(RV_PHOTO + x)}" alt="" loading="lazy"></a>`).join('')}</div>` : ''}
+        ${rvOpen === r.id ? `<form class="adu-inq__form" data-adu-rv-form novalidate>
+          <label class="adm-row__field"><span>숨기는 사유 (쓴 분에게 보입니다)</span><span class="select"><select name="reason"><option value="">골라 주세요</option>${Object.entries(RV_REASONS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select><svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></span></label>
+          <p class="adu__msg">별점이 낮거나 불만을 적었다는 이유로는 숨길 수 없습니다. 그런 리뷰는 1:1 문의나 연락으로 풀어 주세요.</p>
+          <p class="adm-ship__err" data-adu-rv-err hidden></p>
+          <div class="adm-ship__btns"><button class="btn-line" type="submit">숨기기</button><button class="btn-line" type="button" data-adu-rv-cancel>닫기</button></div>
+        </form>` : `<div class="adm-ship__btns">${r.hidden_at ? '<button class="btn-line" type="button" data-adu-rv-show>다시 보이기</button>' : '<button class="btn-line" type="button" data-adu-rv-hide>숨기기</button>'}</div>`}
+      </li>`).join('')}</ul>` : `<p class="adu__msg">${rvs.length ? '조건에 맞는 리뷰가 없습니다.' : '아직 올라온 리뷰가 없습니다. 제품을 받으신 분이 리뷰를 남기면 여기에 보입니다.'}</p>`;
+  };
+  const loadRvs = async () => {
+    const c = db();
+    if (!c) return;
+    const { data, error } = await c.from('shop_reviews').select('*').order('created_at', { ascending: false }).limit(500);
+    if (error) console.error(error);
+    rvs = error ? null : data || [];
+    renderRvFilter();
+    renderRvs();
+  };
+  const setRv = async (id, reason) => {
+    const { error } = await db().rpc('admin_review_hide', { p_id: id, p_reason: reason });
+    if (error) return error;
+    rvOpen = '';
+    toast(reason ? '리뷰를 숨겼습니다. 쓴 분에게는 사유가 보입니다.' : '리뷰를 다시 보이게 했습니다.');
+    await loadRvs();
+    return null;
+  };
+  body.addEventListener('click', async (e) => {
+    const f = e.target.closest('[data-adu-rv-f]');
+    if (f) { rvFilter = f.dataset.aduRvF; renderRvFilter(); renderRvs(); return; }
+    const li = e.target.closest('.adu-rv');
+    if (!li) return;
+    if (e.target.closest('[data-adu-rv-hide]')) { rvOpen = li.dataset.id; renderRvs(); const s = body.querySelector('[data-adu-rv-form] select'); if (s) s.focus(); return; }
+    if (e.target.closest('[data-adu-rv-cancel]')) { rvOpen = ''; renderRvs(); return; }
+    const s = e.target.closest('[data-adu-rv-show]');
+    if (s) { s.disabled = true; const er = await setRv(li.dataset.id, null); if (er) { s.disabled = false; toast(errText(er)); } }
+  });
+  body.addEventListener('submit', async (e) => {
+    const s = e.target.closest('[data-adu-rv-search]');
+    if (s) { e.preventDefault(); rvQuery = s.elements.q.value.trim(); renderRvs(); return; }
+    const f = e.target.closest('[data-adu-rv-form]');
+    if (!f) return;
+    e.preventDefault();
+    const err = f.querySelector('[data-adu-rv-err]');
+    const reason = f.elements.reason.value;
+    if (!reason) { err.textContent = '숨기는 사유를 골라 주세요.'; err.hidden = false; f.elements.reason.focus(); return; }
+    const b = f.querySelector('[type=submit]');
+    b.disabled = true;
+    const er = await setRv(f.closest('.adu-rv').dataset.id, reason);
+    if (er) { b.disabled = false; err.textContent = errText(er); err.hidden = false; }
+  });
+
   /* ---------- 이벤트 ---------- */
   body.addEventListener('click', (e) => {
     const t = e.target.closest('[data-adu-tab]');
@@ -559,6 +650,7 @@
     loadStats();
     loadMembers();
     loadInqs();
+    loadRvs();
   };
   document.addEventListener('pm:admin', (e) => {
     isAdmin = Boolean(e.detail);

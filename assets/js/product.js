@@ -762,6 +762,7 @@
         <h1 class="pd__name">${S.nameHtml(name)}</h1>
         <p class="pd__sci">${S.sciHtml(p)}</p>
         <p class="pd__price">${esc(p.price == null ? t('priceAsk') : S.money(p.price, lang))}</p>
+        ${window.PM_REVIEWS && window.PM_REVIEWS.reviewable(p) ? '<p class="pd__rv" data-rv-top hidden></p>' : ''}
         </div>${mapHtml()}</div>
         ${S.isPre(p) ? `<div class="pd__pre"><p class="pd__exact"><span>${esc(t(p.pre.closed ? 'preClosed' : 'preTag'))}</span>${esc(t('preShip', { date: S.dateText(p.pre.ship, lang) }))}${p.pre.until ? ` · ${esc(t('preUntil', { date: S.dateText(p.pre.until, lang, true) }))}` : ''}</p>${p.pre.closed ? '' : `<p class="pd__pre-text">${esc(t('preText'))}</p>`}</div>` : ''}
         ${p.exact ? `<p class="pd__exact"><span>${esc(t('exactShip'))}</span>${esc(t('exactShipText'))}</p>` : ''}
@@ -854,6 +855,7 @@
       if (img.complete) fit(); else img.addEventListener('load', fit, { once: true });
     });
     setupSib();   // 같은 속 줄: 칸 수 맞추기 · 화살표 · 지금 식물이 보이게
+    if (window.PM_REVIEWS) window.PM_REVIEWS.mount(p, main);   // 제품 리뷰 (PRODUCT · COLLAB 만 · reviews.js · 사장님 지시 2027-01-01)
   };
 
   main.addEventListener('click', (e) => {

@@ -19,6 +19,14 @@
   let order = null;
   let contact = '';
   let cxOpen = false;
+  let myRv = null;   // 이 주문으로 쓴 리뷰 { 제품 id: 리뷰 } (reviews.js · 사장님 지시 2027-01-01) — 비회원 주문만 · 회원 주문은 마이페이지에서
+  const rvHtml = (id) => { const b = window.PM_REVIEWS && order.status === 'delivered' && !order.member && !order.test ? window.PM_REVIEWS.btnHtml(id, myRv) : ''; return b ? `<span class="rv-item">${b}</span>` : ''; };
+  const loadRv = async () => {
+    const o = order;
+    if (!window.PM_REVIEWS || !o || o.status !== 'delivered' || o.member || o.test) return;
+    const m = await window.PM_REVIEWS.mine({ orderId: o.id, contact }).catch(() => null);
+    if (m && order === o) { myRv = m; render(); }
+  };
 
   const showErr = (msg) => { errEl.textContent = msg || ''; errEl.hidden = !msg; };
   const when = (iso) => { try { return new Date(iso).toLocaleString({ ko: 'ko-KR', en: 'en-US', ja: 'ja-JP' }[PM.getLang()] || 'ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return iso || ''; } };
@@ -46,7 +54,7 @@
       const name = p ? S.nameOf(p, lang) : it.name;
       return `<li class="olk-item">
           ${p && p.image ? `<a class="olk-item__img" href="/product/?id=${encodeURIComponent(p.id)}"><img src="${esc(p.image)}" alt="" loading="lazy"></a>` : '<span class="olk-item__img"></span>'}
-          <span class="olk-item__text"><span class="olk-item__name">${esc(name)}</span><span class="olk-item__meta">${esc(t('qty'))} ${esc(it.qty)} · ${esc(won(it.price * it.qty))}</span></span>
+          <span class="olk-item__text"><span class="olk-item__name">${esc(name)}</span><span class="olk-item__meta">${esc(t('qty'))} ${esc(it.qty)} · ${esc(won(it.price * it.qty))}</span>${rvHtml(it.id)}</span>
         </li>`;
     }).join('');
     const va = o.pay_info && o.pay_info.virtualAccount;
@@ -117,8 +125,10 @@
     order = r.data.order;
     contact = c;
     cxOpen = false;
+    myRv = null;
     showErr('');
     render();
+    loadRv();
     return true;
   };
 
@@ -131,6 +141,8 @@
     if (await lookup(id, c)) out.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   });
   out.addEventListener('click', (e) => {
+    const rv = e.target.closest('[data-rv-item]');
+    if (rv) { const id = rv.dataset.rvItem; window.PM_REVIEWS.write({ productId: id, review: myRv[id] || null, orderedAt: order.created_at, guest: { orderId: order.id, contact }, done: (r) => { if (r) myRv[id] = r; else delete myRv[id]; render(); } }); return; }
     if (e.target.closest('[data-olk-cx]')) { cxOpen = true; render(); const sel = out.querySelector('select[name=reason]'); if (sel) sel.focus(); return; }
     if (e.target.closest('[data-olk-cx-close]')) { cxOpen = false; render(); }
   });
