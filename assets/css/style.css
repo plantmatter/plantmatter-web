@@ -288,7 +288,7 @@ button, input, select { font: inherit; color: inherit; }
 .sci-code { font-style: normal; letter-spacing: .03em; white-space: nowrap; }   /* 계통 코드 (예: LA0515-05) · 학명 뒤 */
 .pd__price { margin-top: 20px; font-size: 22px; letter-spacing: .01em; }
 .pd__exact { margin-top: 16px; font-size: 13px; line-height: 1.7; color: var(--mid); }
-.pd__exact span { display: inline-block; margin-right: 10px; padding: 3px 9px; border: 1px solid var(--text); font-size: 11px; letter-spacing: .06em; color: var(--text); }
+.pd__exact span { display: inline-block; margin-right: 10px; padding: 3px 11px; border: 1px solid var(--text); border-radius: 999px; font-size: 11px; letter-spacing: .06em; color: var(--text); }
 .pd__desc { margin-top: 28px; font-size: 14px; line-height: 1.9; color: var(--mid); white-space: pre-line; }
 /* 같은 속 식물 줄 (product.js · 예: 피커스) — 사진 · 이름, 지금 식물은 테두리, 많으면 옆으로 밀기 */
 .pd-sib { margin-top: 28px; }
