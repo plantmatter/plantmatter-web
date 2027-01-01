@@ -39,7 +39,7 @@
      재배 정보 줄은 스마트스토어 'PLANT MATTER SPECIMEN INFO.' 와 같은 내용 ----------
      Supabase specimen = { place{ko,en,ja}, method, form, rooted, size{min,max} cm } (supabase/web14_plant_specimen.sql)
      없는 칸은 줄이 안 보임 · 문구는 i18n.js 의 sp… */
-  const SP = { method: ['division', 'cutting', 'leaf_cutting', 'division_cutting', 'seed', 'tissue'], form: ['pot', 'bareroot', 'cutting'], rooted: ['rooted', 'rooting', 'unrooted'] };
+  const SP = { method: ['division', 'cutting', 'leaf_cutting', 'division_cutting', 'seed', 'tissue'], form: ['pot', 'bareroot', 'cutting', 'mounted_plate'], rooted: ['rooted', 'rooting', 'unrooted'] };
   const cm = (n) => (Number.isFinite(Number(n)) && n !== '' && n != null ? String(Number(n)) : '');
   const row = (label, value, extra = '') => (value ? `<dt>${esc(t(label))}</dt><dd>${esc(value)}${extra}</dd>` : '');
   /* 자생지 기후 (Supabase climate · supabase/web17_plant_climate.sql) — 숫자만 저장, 표기는 언어마다 i18n.js

@@ -3,7 +3,7 @@
 --   specimen = {
 --     "place":  { "ko": "대한민국 / 책방의 게코", "en": "…", "ja": "…" },   -- 증식지 (영어 · 일본어 비면 한국어)
 --     "method": "division_cutting",   -- 증식 방식: division 분주 · cutting 삽목 · division_cutting 분주 및 삽목 · seed 실생 · tissue 조직 배양
---     "form":   "pot",                -- 판매 형태: pot 포트 식재주 · bareroot 베어루트 · cutting 삽수
+--     "form":   "pot",                -- 판매 형태: pot 포트 식재주 · bareroot 베어루트 · cutting 삽수 · mounted_plate 부작 (철판 포함)
 --     "rooted": "rooted",             -- 발근 여부: rooted 발근 완료 · rooting 발근 중 · unrooted 미발근
 --     "size":   { "min": 5, "max": 8 }      -- 판매 크기 cm (줄기 길이 기준)
 --   }

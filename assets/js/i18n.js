@@ -115,6 +115,7 @@ window.PM_I18N = {
     spForm_pot: '포트 식재주',
     spForm_bareroot: '베어루트 (뿌리 노출)',
     spForm_cutting: '삽수',
+    spForm_mounted_plate: '부작 (철판 포함)',   // 철판에 붙인 채로 보냄 (콘스탄티아 루페스트리스 · 2027-01-01)
     spRooted: '발근 상태',
     spRooted_rooted: '발근 완료',
     spRooted_rooting: '발근 중',
@@ -949,6 +950,7 @@ window.PM_I18N = {
     spForm_pot: 'Potted plant',
     spForm_bareroot: 'Bare root',
     spForm_cutting: 'Cutting',
+    spForm_mounted_plate: 'Mounted (metal plate included)',
     spRooted: 'Rooting status',
     spRooted_rooted: 'Fully rooted',
     spRooted_rooting: 'Rooting in progress',
@@ -1781,6 +1783,7 @@ window.PM_I18N = {
     spForm_pot: 'ポット苗',
     spForm_bareroot: '抜き苗',
     spForm_cutting: '挿し穂',
+    spForm_mounted_plate: '着生仕立て（鉄板付き）',
     spRooted: '発根状態',
     spRooted_rooted: '発根済み',
     spRooted_rooting: '発根中',
