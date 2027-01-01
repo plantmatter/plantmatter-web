@@ -64,11 +64,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://qssrtzvipwvxcfszxomo.supabase.co" crossorigin>   <!-- 제품 목록(Supabase)을 빨리 읽도록 미리 연결 -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;0,700;0,800;1,300;1,700&family=Noto+Sans+KR:wght@300;700&family=Noto+Sans+JP:wght@300;700&display=swap">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20270101e">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20270101g">
 </head>
 <body class="page-sub page-acct">
   <!-- 상단 바 · PLANT 메뉴 (공통: assets/js/layout.js) -->
-  <script src="/assets/js/layout.js?v=20270101e"></script>
+  <script src="/assets/js/layout.js?v=20270101g"></script>
   <script>PM_LAYOUT.top()</script>
 
   <!-- ───────── 로그인 · 마이페이지 (assets/js/account.js · auth.js) ───────── -->
@@ -221,6 +221,14 @@
               <div><dt data-i18n="ptsUsed">사용한 적립금</dt><dd data-pts-used>–</dd></div>
               <div><dt data-i18n="ptsPending">적립 예정</dt><dd data-pts-pending>–</dd></div>
             </dl>
+            <!-- 적립 방법 = 시안 A '줄 목록형' · 리뷰는 한 줄로 (사장님 지시 2027-01-01) — 금액을 바꾸면 i18n ptsHow* 도 -->
+            <h3 class="pts__h" data-i18n="ptsHow">적립 방법</h3>
+            <ul class="pts__how">
+              <li><span><span data-i18n="ptsHowBuy">구매</span><small data-i18n="ptsHowBuyNote">상품 금액 기준 · 배송 완료 시</small></span><b>1%</b></li>
+              <li><span><span data-i18n="ptsHowRev">제품 리뷰</span><small data-i18n="ptsHowRevText">일반 리뷰 300P · 글 20자 이상</small><small data-i18n="ptsHowRevPhoto">사진 리뷰 500P · 글 20자 이상 + 사진</small></span><b data-i18n="ptsHowRevAmt">최대 500P</b></li>
+              <li><span><span data-i18n="ptsHowJoin">회원가입</span><small data-i18n="ptsHowJoinNote">가입하실 때 한 번</small></span><b data-i18n="ptsHowJoinAmt">5,000P</b></li>
+            </ul>
+            <p class="pts__hown" data-i18n="ptsHowNote">리뷰 적립금은 식물을 제외한 제품에만, 제품마다 한 번 드립니다.</p>
             <div class="pts__head">
               <h3 class="pts__h" data-i18n="ptsHistory">적립금 이용 내역</h3>
               <select class="pts__filter" data-pts-filter aria-label="적립금 이용 내역 보기" data-i18n-attr="aria-label: ptsHistory">
@@ -236,15 +244,12 @@
             <h3 class="pts__h" data-i18n="ptsRules">적립금 사용기준 및 사용기한</h3>
             <ul class="pts__rules">
               <li data-i18n="ptsRule1">적립금은 PLANT MATTER 온라인몰(PC · 모바일)에서 1원 단위로 현금처럼 사용하실 수 있습니다.</li>
-              <li data-i18n="ptsRule2">배송이 완료되면 상품 금액(배송비 · 적립금 사용분 제외)의 1%가 적립됩니다. 비회원 주문은 적립되지 않습니다.</li>
+              <li data-i18n="ptsRule2">구매 적립금은 배송비와 적립금 사용분을 뺀 상품 금액을 기준으로 하며, 비회원 주문은 적립되지 않습니다.</li>
               <li data-i18n="ptsRule3">적립금은 유효기간 없이 사용하실 수 있으며, 회원 탈퇴 시 남은 적립금은 소멸됩니다.</li>
               <li data-i18n="ptsRule4">주문이 취소되면 사용하신 적립금은 바로 돌려드리고, 그 주문으로 적립된 적립금은 회수됩니다.</li>
               <li data-i18n="ptsRule5">적립금을 사용하고 남은 결제 금액은 0원이거나 1,000원 이상이어야 합니다.</li>
               <li data-i18n="ptsRule6">적립금은 현금으로 돌려받거나 다른 회원에게 양도할 수 없으며, 정책이 바뀌면 공지사항으로 미리 알려 드립니다.</li>
             </ul>
-            <table class="pts__rates">
-              <tbody><tr><th scope="row" data-i18n="ptsRateKind">결제</th><td>1%</td><td data-i18n="ptsRateNote">기본 적립률 · 배송 완료 시 적립</td></tr></tbody>
-            </table>
           </div>
         </section>
 
@@ -382,18 +387,18 @@
   <!-- 하단 · 검색 · 언어 창 (공통: assets/js/layout.js) -->
   <script>PM_LAYOUT.bottom()</script>
 
-  <script src="/assets/js/i18n.js?v=20270101e" defer></script>
-  <script src="/assets/js/main.js?v=20270101e" defer></script>
-  <script src="/assets/js/products.js?v=20270101e" defer></script>
-  <script src="/assets/js/shop.js?v=20270101e" defer></script>
-  <script src="/assets/js/cart.js?v=20270101e" defer></script>
-  <script src="/assets/js/reviews.js?v=20270101e" defer></script>
-  <script src="/assets/js/form.js?v=20270101e" defer></script>
-  <script src="/assets/js/postcode.js?v=20270101e" defer></script>
+  <script src="/assets/js/i18n.js?v=20270101g" defer></script>
+  <script src="/assets/js/main.js?v=20270101g" defer></script>
+  <script src="/assets/js/products.js?v=20270101g" defer></script>
+  <script src="/assets/js/shop.js?v=20270101g" defer></script>
+  <script src="/assets/js/cart.js?v=20270101g" defer></script>
+  <script src="/assets/js/reviews.js?v=20270101g" defer></script>
+  <script src="/assets/js/form.js?v=20270101g" defer></script>
+  <script src="/assets/js/postcode.js?v=20270101g" defer></script>
   <script src="/assets/vendor/supabase-2.118.0.js" defer></script>
-  <script src="/assets/js/auth.js?v=20270101e" defer></script>
-  <script src="/assets/js/account.js?v=20270101e" defer></script>
-  <script src="/assets/js/admin-users.js?v=20270101e" defer></script>
-  <script src="/assets/js/admin-orders.js?v=20270101e" defer></script>
+  <script src="/assets/js/auth.js?v=20270101g" defer></script>
+  <script src="/assets/js/account.js?v=20270101g" defer></script>
+  <script src="/assets/js/admin-users.js?v=20270101g" defer></script>
+  <script src="/assets/js/admin-orders.js?v=20270101g" defer></script>
 </body>
 </html>

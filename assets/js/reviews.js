@@ -1,7 +1,8 @@
 /* PLANT MATTER — 제품 리뷰 (사장님 지시 2027-01-01 '제품 및 콜라보 제품에는 리뷰가 가능하도록 식물은 리뷰 X' · 시안 B '별점 요약 + 목록')
-   ▸ 상품 화면(product.js): 사진 아래 넓은 칸 — 왼쪽 평균 별점 · 분포 · [리뷰 쓰기] · 운영 기준 / 오른쪽 목록(최신순 · 별점 높은 순 · 사진 리뷰만 · 더 보기)
+   ▸ 상품 화면(product.js): 사진 아래 넓은 칸 — 왼쪽 평균 별점 · 분포 · 적립금 · 운영 기준 / 오른쪽 목록(최신순 · 별점 높은 순 · 사진 리뷰만 · 더 보기)
      가격 아래 '★★★★★ 4.8 리뷰 12' (누르면 리뷰로) · 리뷰가 0개여도 같은 칸이 그대로 보임 (사장님 지시 2027-01-01 '리뷰 보이게 해놔') · PRODUCT · COLLAB 제품만 (식물에는 아무것도 나오지 않음)
-   ▸ 쓰기 창: 상품 화면 · 마이페이지 주문 및 배송(account.js) · 비회원 주문 조회(order-lookup.js)에서 같은 창 — 이미 썼으면 고치기 · 지우기
+   ▸ [리뷰 쓰기]는 구매 목록에만: 마이페이지 주문 및 배송(account.js) · 비회원 주문 조회(order-lookup.js)의 받은 제품 옆 — 이미 썼으면 [내 리뷰] (고치기 · 지우기)
+     상품 화면에는 쓰기 버튼을 두지 않음 (사장님 지시 2027-01-01 '리뷰 쓰기는 구매한 사람이 구매 목록에만 가야 보이게' · 시안 C '구매 목록 버튼형')
    ▸ 읽기 = Supabase 함수 product_reviews (supabase/web51) · 쓰기 = Edge Function shop-reviews (그 제품을 받으신 분만 · 서버가 확인)
    ▸ 운영 기준(쓸 수 있는 분 · 보이는 기간 · 별점 · 숨기는 기준 · 이의 제기)은 전자상거래법에 따라 리뷰가 보이는 화면에 함께 둠 — 기준을 바꾸면 i18n rvRule* · 이용약관 제20조의2 · 서버 · 관리자(admin-users.js RV_REASONS)를 같게
    ▸ 리뷰 적립금 (사장님 지시 2027-01-01 '일반 리뷰 300원 · 포토 리뷰 500원' · 시안 C '안내 칸형' · supabase/web52): 회원만 · 별점과 상관없이 · 제품마다 한 번 · 글 20자 이상
@@ -22,7 +23,7 @@
   const THUMBS = PC ? 3 : 4;     // 목록에서 보이는 사진 수 (넘으면 마지막 칸에 +N)
   const MAX_PHOTOS = 5;          // 서버 MAX_PHOTOS 와 같게
   const MAX_TEXT = 1000;
-  const RV_PTS = { text: 300, photo: 500, min: 20 };   // 리뷰 적립금 (P) · 글 최소 글자 수 — supabase/web52 private.review_points 와 같게 (i18n ptsRule2 · help.js · 이용약관 제16조의2 ⑨ 도)
+  const RV_PTS = { text: 300, photo: 500, min: 20 };   // 리뷰 적립금 (P) · 글 최소 글자 수 — supabase/web52 private.review_points 와 같게 (i18n ptsHowRev* · help.js · 이용약관 제16조의2 ⑨ 도)
   const LONG_SIDE = 1600;        // 올릴 때 긴 쪽 (촬영 정보는 이때 빠지고 서버가 한 번 더 뺌)
 
   const reviewable = (p) => !!p && !p.category && !!(p.line || p.collab);   // 식물 제외 (supabase/web51 shop_reviewable 과 같게)
@@ -85,13 +86,12 @@
     sec.hidden = !data;
     if (!data) { sec.innerHTML = ''; return; }
     sec.setAttribute('aria-label', t('rvTitle'));
-    const btn = `<button class="btn-line rv-btn" type="button" data-rv-write>${esc(t('rvWrite'))}</button>`;
     const d = data.dist;
     sec.innerHTML = `<div class="rv-sum">
         <h2 class="rv-h">${esc(t('rvTitle'))}<small>${data.count}</small></h2>
         <p class="rv-avg"><b>${esc(Number(data.avg || 0).toFixed(1))}</b>${stars(data.avg || 0, 'rv-st--l')}</p>
         <ul class="rv-dist">${[5, 4, 3, 2, 1].map((n) => `<li aria-label="${esc(t('rvDist', { n, c: d[n - 1] }))}"><span>${n}</span><i style="--w:${data.count ? (d[n - 1] / data.count) * 100 : 0}%"></i><em>${d[n - 1]}</em></li>`).join('')}</ul>
-        ${ptsHtml()}${btn}<p class="rv-who">${esc(t('rvWho'))}</p>${ruleHtml()}
+        ${ptsHtml()}${ruleHtml()}
       </div>
       <div class="rv-main">
         <div class="rv-bar"><div role="group" aria-label="${esc(t('rvSort'))}">${[['new', 'rvSortNew'], ['top', 'rvSortTop']].map(([k, l]) => `<button type="button" data-rv-sort="${k}" aria-pressed="${sort === k}">${esc(t(l))}</button>`).join('')}</div>
@@ -100,11 +100,11 @@
       </div>`;
   };
   /* 읽기: more 면 이어 붙임 · 아니면 처음부터 (정렬 · 사진만 바꿀 때는 목록만 바꿔 그림) */
-  const load = async ({ more = false, keep = 0 } = {}) => {
+  const load = async ({ more = false } = {}) => {
     const my = ++ticket;
     const have = more && data ? data.items.length : 0;
     try {
-      const d = await read({ p_product: p.id, p_sort: sort, p_photo: only, p_limit: more ? STEP : Math.max(FIRST, keep), p_offset: have });
+      const d = await read({ p_product: p.id, p_sort: sort, p_photo: only, p_limit: more ? STEP : FIRST, p_offset: have });
       if (my !== ticket) return;
       const was = data;
       if (more && was) { const ids = new Set(was.items.map((x) => x.id)); d.items = [...was.items, ...d.items.filter((x) => !ids.has(x.id))]; }
@@ -144,24 +144,8 @@
       if (f) { f.previousElementSibling.classList.remove('is-cut'); f.remove(); return; }
       const v = e.target.closest('[data-rv-view]');
       if (v) { const r = data.items.find((x) => x.id === v.dataset.rvView); if (r) openView(r.photos.map(photoUrl), Number(v.dataset.i) || 0); return; }
-      const w = e.target.closest('[data-rv-write]');
-      if (w) start(w);
     });
     sec.addEventListener('change', (e) => { if (e.target.matches('[data-rv-only]')) { only = e.target.checked; load(); } });
-  };
-
-  /* 상품 화면 [리뷰 쓰기]: 회원이면 받은 주문이 있는지 물어보고 창을 엶 · 로그인 전이면 로그인 / 비회원 주문 조회로 */
-  const start = async (btn) => {
-    const prod = p;
-    btn.disabled = true;
-    const tok = await token();
-    const r = tok ? await send({ action: 'mine', productId: prod.id }, tok) : null;
-    btn.disabled = false;
-    if (!r || (!r.ok && r.data.error === 'login')) { openGate(); return; }
-    if (!r.ok) { PM.toast(t('rvErrSend')); return; }
-    const mine = r.data.reviews[0] || null;
-    if (!mine && !r.data.order) { PM.toast(t('rvNotYet')); return; }
-    write({ productId: prod.id, review: mine, orderedAt: r.data.order && r.data.order.at });
   };
 
   /* ---------- 창 (주문 취소 창 .ocx 와 같은 모양) ---------- */
@@ -174,15 +158,6 @@
     d.showModal();
     return d;
   };
-  const openGate = () => {
-    const next = encodeURIComponent(`${location.pathname}${location.search}#reviews`);
-    const d = dialog('ocx rvg', `<div class="ocx__box"><p class="ocx__title" id="rvg-t">${esc(t('rvWrite'))}</p><p class="ocx__info">${esc(t('rvGate'))}</p>
-      <div class="rvg__btns"><a class="btn-buy" href="/account/?next=${next}">${esc(t('login'))}</a><a class="btn-line" href="/order/">${esc(t('olkGuestLink'))}</a></div>
-      <button class="rv-link" type="button" data-rv-close>${esc(t('close'))}</button></div>`);
-    d.setAttribute('aria-labelledby', 'rvg-t');
-    d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-rv-close]')) d.close(); });
-  };
-
   /* 사진 크게 보기: ‹ › · 화살표 키 · 바깥을 누르면 닫힘 */
   const openView = (urls, i) => {
     const AR = (x) => `<svg viewBox="0 0 10 18" aria-hidden="true"><path d="${x}"/></svg>`;
@@ -282,7 +257,7 @@
       const c = r.data && r.data.error;
       err.textContent = t(c === 'rating' ? 'rvErrStar' : c === 'text' ? 'rvErrText' : c === 'photo' || c === 'photo_save' ? 'rvErrPhoto' : c === 'not_received' || c === 'not_found' ? 'rvNotYet' : c === 'login' ? 'rvErrLogin' : c === 'exists' ? 'rvErrExists' : 'rvErrSend');
     };
-    const finish = (r, msg) => { d.close(); const diff = ((r && r.points) || 0) - had; PM.toast(`${t(msg)}${diff ? ` · ${t(diff > 0 ? 'rvPtsGot' : 'rvPtsLost', { n: Math.abs(diff) })}` : ''}`); if (p && p.id === productId) load({ keep: data ? data.items.length : 0 }); if (done) done(r); };
+    const finish = (r, msg) => { d.close(); const diff = ((r && r.points) || 0) - had; PM.toast(`${t(msg)}${diff ? ` · ${t(diff > 0 ? 'rvPtsGot' : 'rvPtsLost', { n: Math.abs(diff) })}` : ''}`); if (done) done(r); };
     form.addEventListener('click', async (e) => {
       const x = e.target.closest('[data-rv-x]');
       if (x) { const [gone] = photos.splice(Number(x.dataset.rvX), 1); if (gone && gone.blob) URL.revokeObjectURL(gone.url); err.textContent = ''; paintPh(); return; }
@@ -323,11 +298,12 @@
     const r = await send({ action: 'mine', ...(guest || {}) }, tok);
     return r.ok ? Object.fromEntries(r.data.reviews.map((x) => [x.productId, x])) : null;
   };
-  /* 받은 제품 옆 [리뷰 쓰기] · 이미 썼으면 [내 리뷰] (숨긴 리뷰면 사유도) — map 이 없으면(아직 못 읽음) 아무것도 없음 */
-  const btnHtml = (productId, map) => {
+  /* 받은 제품 옆 둥근 [리뷰 쓰기] + '최대 500P'(회원만) · 이미 썼으면 밑줄 글씨 [내 리뷰] (숨긴 리뷰면 표시도) — map 이 없으면(아직 못 읽음) 아무것도 없음 */
+  const btnHtml = (productId, map, guest = false) => {
     if (!map || !reviewable(S.find(productId))) return '';
     const r = map[productId];
-    return `<button class="rv-link" type="button" data-rv-item="${esc(productId)}">${esc(t(r ? 'rvMine' : 'rvWrite'))}</button>${r && r.hidden ? `<small class="rv-hid">${esc(t('rvHiddenTag'))}</small>` : ''}`;
+    if (!r) return `<button class="rv-go" type="button" data-rv-item="${esc(productId)}">${esc(t('rvWrite'))}</button>${guest ? '' : `<small class="rv-max">${esc(t('rvPtsMax', { n: RV_PTS.photo }))}</small>`}`;
+    return `<button class="rv-link" type="button" data-rv-item="${esc(productId)}">${esc(t('rvMine'))}</button>${r.hidden ? `<small class="rv-hid">${esc(t('rvHiddenTag'))}</small>` : ''}`;
   };
 
   window.PM_REVIEWS = { reviewable, mount, write, mine, btnHtml };
