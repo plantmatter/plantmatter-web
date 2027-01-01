@@ -1005,6 +1005,7 @@
     const extraWho = () => {
       const p = A.socialOnly();
       extraView.querySelector('[data-extra-who]').innerHTML = p ? `<i class="is-${p}">${SOC_ICON[p]}</i>${esc(t('socWho', { name: t(`socName_${p}`) }))}` : '';
+      extraView.querySelector('[data-extra-privacy]').textContent = p ? t('privacyTextSoc', { got: t(`socGot_${p}`) }) : t('privacyText');   // 고른 회사에서 받은 정보만 적음
     };
     PM.onLang(extraWho);
     const openExtra = () => {
