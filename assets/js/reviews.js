@@ -23,7 +23,7 @@
   const THUMBS = PC ? 3 : 4;     // 목록에서 보이는 사진 수 (넘으면 마지막 칸에 +N)
   const MAX_PHOTOS = 5;          // 서버 MAX_PHOTOS 와 같게
   const MAX_TEXT = 1000;
-  const RV_PTS = { text: 300, photo: 500, min: 20 };   // 리뷰 적립금 (P) · 글 최소 글자 수 — supabase/web52 private.review_points 와 같게 (i18n ptsRule2 · help.js · 이용약관 제16조의2 ⑨ 도)
+  const RV_PTS = { text: 300, photo: 500, min: 20 };   // 리뷰 적립금 (P) · 글 최소 글자 수 — supabase/web52 private.review_points 와 같게 (i18n ptsHowRev* · help.js · 이용약관 제16조의2 ⑨ 도)
   const LONG_SIDE = 1600;        // 올릴 때 긴 쪽 (촬영 정보는 이때 빠지고 서버가 한 번 더 뺌)
 
   const reviewable = (p) => !!p && !p.category && !!(p.line || p.collab);   // 식물 제외 (supabase/web51 shop_reviewable 과 같게)

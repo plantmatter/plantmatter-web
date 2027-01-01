@@ -841,7 +841,7 @@
        화면은 탬버린즈 적립금 화면 참고 (사장님 지시 2026-12-18): 적립금 현황(현재 · 사용한 · 적립 예정) · 이용 내역(전체 · 적립 · 사용) · 사용기준
        현재 = my_points · 사용한 = 결제에 쓴 적립금 − 취소로 돌려받은 것 · 적립 예정 = 입금 대기 · 결제 완료 · 배송 중인 실제 주문
        테스트 결제 주문은 적립되지 않음 · 단위는 P (1P = 1원)
-       적립률을 바꾸면 supabase 의 shop_points_rate() · checkout.js 의 POINT_RATE · i18n ptsRule2 도 같게 */
+       적립률을 바꾸면 supabase 의 shop_points_rate() · checkout.js 의 POINT_RATE · 적립 방법(account/index.html 의 1%) 도 같게 */
     const POINT_RATE = 0.01;
     const loadPoints = (() => {
       const box = root.querySelector('[data-points]');
