@@ -109,7 +109,7 @@
     const q = new URLSearchParams(location.search);
     if (!q.get('sns')) return null;
     const h = new URLSearchParams(location.hash.slice(1));
-    const r = { code: q.get('code'), error: q.get('error') || h.get('error'), errorCode: q.get('error_code') || h.get('error_code') || '', text: q.get('error_description') || h.get('error_description') || '' };
+    const r = { from: q.get('sns'), code: q.get('code'), error: q.get('error') || h.get('error'), errorCode: q.get('error_code') || h.get('error_code') || '', text: q.get('error_description') || h.get('error_description') || '' };
     ['sns', 'code', 'state', 'error', 'error_code', 'error_description'].forEach((k) => q.delete(k));
     history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : ''));
     return r;
@@ -1010,10 +1010,21 @@
       extraView.querySelector('[data-extra-privacy]').textContent = p ? t('privacyTextSoc', { got: t(`socGot_${p}`) }) : t('privacyText');   // 고른 회사에서 받은 정보만 적음
     };
     PM.onLang(extraWho);
-    const openExtra = () => {
+    const openExtra = async () => {
       extraWho();
-      const m = (A.user() && A.user().user_metadata) || {};
+      const u = A.user();
+      const m = (u && u.user_metadata) || {};
       if (!extraForm.elements.real_name.value && A.socialOnly() === 'google') extraForm.elements.real_name.value = String(m.full_name || '').trim().slice(0, 40);   // 카카오는 별명이라 채우지 않음
+      if (A.socialOnly() === 'naver') {   // 네이버: 이름 · 휴대폰 번호를 받아 미리 채움 (고칠 수 있음) — 늦으면 빈 칸으로 먼저 열고, 그사이 적지 않은 칸만 나중에 채움
+        const fill = A.naverProfile().then((p) => {
+          if (!A.user() || A.user().id !== u.id) return;
+          [['real_name', p.name, FORM.rules.realname], ['phone', p.phone, FORM.rules.mobile]].forEach(([n, v, ok]) => {
+            if (v && !extraForm.elements[n].value && ok(v) === true) { extraForm.elements[n].value = v; extraCheck.setErr(extraForm.elements[n], null); }
+          });
+        });
+        await Promise.race([fill, new Promise((go) => { setTimeout(go, 3000); })]);
+        if (!A.user() || A.user().id !== u.id) return;
+      }
       showErr(extraForm, null);
       show('extra');
       window.scrollTo(0, 0);
@@ -1131,7 +1142,7 @@
         }
         try {
           const before = u && u.id;
-          await (back.token ? A.googleFinish(back) : A.socialFinish(back.code));   // → onChange 가 마이페이지 또는 '추가 정보'를 엶
+          await (back.token ? A.googleFinish(back) : A.socialFinish(back.code, back.from));   // → onChange 가 마이페이지 또는 '추가 정보'를 엶
           if (!A.socialOnly()) { PM.toast(t('loggedIn')); if (goNext()) return; }   // 처음 가입하는 중이면 '로그인했습니다'는 아직
           if (before === A.user().id) openMy();   // 이미 그 계정으로 로그인돼 있었으면 onChange 가 불리지 않음
         } catch (err) {

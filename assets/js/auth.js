@@ -59,6 +59,8 @@
      갔다가 돌아오는 동안만 쓰는 확인 값(PKCE)은 따로 둔 클라이언트(pm-oauth)에 담아 메일 코드 가입 · 비밀번호 찾기와 섞이지 않게 하고, 돌아오면 바로 지움 */
   const SOCIAL = { naver: 'custom:naver', kakao: 'kakao', google: 'google' };
   const SOCIAL_KEY = 'pm-oauth';
+  const NAVER_PROFILE = `${CONFIG.url}/functions/v1/naver-profile`;
+  let naverToken = '';   // 방금 네이버로 로그인하며 받은 접근 토큰 — 가입 화면을 채울 때 한 번 쓰고 버림 (기기에 저장하지 않음)
   const socialClient = () => window.supabase.createClient(CONFIG.url, CONFIG.key, {
     auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: false, detectSessionInUrl: false, storageKey: SOCIAL_KEY },
   });
@@ -131,17 +133,28 @@
       if (error) throw error;
       location.href = data.url;
     },
-    async socialFinish(code) {
+    async socialFinish(code, from) {
       const c = need();
       try {
         const r = await socialClient().auth.exchangeCodeForSession(code);
         if (r.error) throw r.error;
-        const { access_token, refresh_token } = r.data.session;
+        const { access_token, refresh_token, provider_token } = r.data.session;
+        naverToken = (from === 'naver' && provider_token) || '';   // setSession 이 화면을 바꾸기 전에
         const s = await c.auth.setSession({ access_token, refresh_token });
         if (s.error) throw s.error;
         setUser(s.data.user);
         return user;
       } finally { clearSocial(); }
+    },
+    /* 네이버로 처음 온 분의 이름 · 휴대폰 번호 (사장님 지시 2027-01-02) — 동의하지 않았거나 못 읽으면 빈 값 → 가입 화면에서 직접 넣음 · 서버 supabase/functions/naver-profile */
+    async naverProfile() {
+      const token = naverToken;
+      naverToken = '';
+      if (!token) return {};
+      try {
+        const r = await fetch(NAVER_PROFILE, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CONFIG.key, Authorization: `Bearer ${await api.accessToken()}` }, body: JSON.stringify({ token }) });
+        return r.ok ? await r.json() : {};
+      } catch (e) { return {}; }
     },
     /* 구글에서 바로 돌아온 주소(/account/#state=…&id_token=… 또는 error=…)면 읽고 주소창은 바로 정리 — 우리가 보낸 요청(state)이 아니면 로그인하지 않음 */
     googleBack() {
