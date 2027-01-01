@@ -62,6 +62,16 @@
   const socialClient = () => window.supabase.createClient(CONFIG.url, CONFIG.key, {
     auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: false, detectSessionInUrl: false, storageKey: SOCIAL_KEY },
   });
+  /* 구글은 Supabase 를 거치지 않고 우리 주소(/account/)로 바로 돌아옴 (사장님 지시 2027-01-02 — 거치면 구글 화면에 'qssr….supabase.co(으)로 이동'이 보임)
+     구글이 준 확인서(id_token)를 주소의 # 뒤로 받아 signInWithIdToken 으로 로그인 · 계정과 이어지는 규칙은 예전과 같음
+     id = 구글 클라이언트 ID (구글 로그인 주소에 그대로 보이는 공개 값 · 시크릿 아님) · on: true = 모두 / 'test' = ?social=test 에서만 (나머지는 예전 방식)
+     hosts 의 https://…/account/ 두 주소가 구글 콘솔 '승인된 리디렉션 URI' 에 있어야 함 */
+  const GOOGLE = { id: '445479592768-uucd8mk8lk6fttnmh6iir75683i9lho9.apps.googleusercontent.com', hosts: ['plantmatter.kr', 'm.plantmatter.kr'], back: '/account/', on: 'test' };
+  const GOOGLE_KEY = `${SOCIAL_KEY}-google`;
+  const googleDirect = () => GOOGLE.hosts.includes(location.hostname) && Boolean(window.crypto && crypto.subtle)
+    && (GOOGLE.on === true || (GOOGLE.on === 'test' && new URLSearchParams(location.search).get('social') === 'test'));
+  const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const randomHex = () => hex(crypto.getRandomValues(new Uint8Array(32)));
   const clearSocial = () => {
     try { Object.keys(localStorage).filter((k) => k.startsWith(SOCIAL_KEY)).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* 저장소를 못 쓰면 남은 것도 없음 */ }
   };
@@ -99,6 +109,21 @@
     /* 간편 로그인: 그 회사 로그인 화면으로 → 끝나면 redirectTo 로 돌아옴 (주소의 code 를 socialFinish 로) */
     async socialStart(p, redirectTo) {
       need();
+      if (p === 'google' && googleDirect()) {
+        const nonce = randomHex();
+        const state = randomHex();
+        localStorage.setItem(GOOGLE_KEY, JSON.stringify({ nonce, state, to: redirectTo }));
+        location.href = `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
+          client_id: GOOGLE.id,
+          redirect_uri: location.origin + GOOGLE.back,
+          response_type: 'id_token',
+          scope: 'openid email profile',
+          nonce: hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(nonce))),   // 확인서에는 이 값이 적혀 오고, Supabase 가 원래 값과 맞춰 봄
+          state,
+          prompt: 'select_account',   // 어느 계정인지 늘 고르게
+        })}`;
+        return;
+      }
       const { data, error } = await socialClient().auth.signInWithOAuth({
         provider: SOCIAL[p],
         options: { redirectTo, skipBrowserRedirect: true, ...(p === 'google' ? { queryParams: { prompt: 'select_account' } } : {}) },   // 구글: 어느 계정인지 늘 고르게
@@ -117,6 +142,26 @@
         setUser(s.data.user);
         return user;
       } finally { clearSocial(); }
+    },
+    /* 구글에서 바로 돌아온 주소(/account/#state=…&id_token=… 또는 error=…)면 읽고 주소창은 바로 정리 — 우리가 보낸 요청(state)이 아니면 로그인하지 않음 */
+    googleBack() {
+      const h = new URLSearchParams(location.hash.slice(1));
+      if (!h.get('state') || !(h.get('id_token') || h.get('error'))) return null;
+      let sent = null;
+      try { sent = JSON.parse(localStorage.getItem(GOOGLE_KEY)); } catch (e) { /* 없음 */ }
+      clearSocial();
+      const ok = Boolean(sent && sent.state === h.get('state'));
+      const q = new URLSearchParams(ok ? new URL(sent.to, location.origin).search : '');   // 로그인 뒤 갈 곳(next)
+      q.delete('sns');
+      history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : ''));
+      if (!ok) return { error: 'state', errorCode: '', text: '' };
+      return h.get('id_token') ? { token: h.get('id_token'), nonce: sent.nonce } : { error: h.get('error'), errorCode: '', text: '' };
+    },
+    async googleFinish({ token, nonce }) {
+      const { data, error } = await need().auth.signInWithIdToken({ provider: 'google', token, nonce });
+      if (error) throw error;
+      setUser(data.user);
+      return user;
     },
     /* 간편 로그인으로만 쓰는 회원이면 그 이름('naver' · 'kakao' · 'google'), 이메일(앱 포함) · 애플 계정이 있으면 '' — 비밀번호가 없는 회원인지 볼 때도 */
     socialOnly() {
