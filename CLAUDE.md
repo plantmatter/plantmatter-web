@@ -466,16 +466,17 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - **처음 온 분은 '추가 정보' 한 번**(이름 · 아이디 · 휴대폰 번호 · 동의 · 주소는 주문할 때) — 휴대폰 번호 하나 = 계정 하나 · 가입 적립금 번호마다 한 번을 그대로 지키려고 · 끝내지 않고 나가면 다음에 로그인하거나 결제 화면으로 갈 때 다시 이 화면 (account.js `openExtra` · checkout.js)
   이미 가입된 번호면 '전에 가입하신 방법으로 로그인해 주세요' · 카카오 · 구글의 확인된 이메일이 기존 회원 이메일과 같으면 Supabase 가 그 계정에 이어 줌 · 네이버는 이메일을 받지 않음(확인된 이메일인지 알 수 없어 남의 계정에 이어질 위험) → 이어지지 않음
   간편 로그인으로만 쓰는 회원은 회원 정보에 '로그인 방법' 줄 · '비밀번호 변경' 메뉴는 숨김 · 이메일이 없으면 이메일 줄도 숨김 (auth.js `socialOnly`)
-- **지금 (2027-01-02) = 카카오 · 구글이 손님에게 열림** (shop.js `social.kakao` · `social.google` · `socialFrom` 2027-01-02 · 둘 다 사장님이 실제로 로그인해 확인함) · 네이버는 키를 넣고 `social` 을 true 로 하면 보임 (그 전에는 버튼이 안 보임)
+- **지금 (2027-01-02) = 카카오 · 구글이 손님에게 열림** (shop.js `social.kakao` · `social.google` · `socialFrom` 2027-01-02 · 둘 다 사장님이 실제로 로그인해 확인함) · **네이버는 `'test'` = 시험 주소에서만** (사장님 시험 · 네이버 검수 승인 뒤 true)
   `social` 값이 `'test'` 면 시험 주소 `/account/?social=test` 에서만 그 버튼이 보임 (손님에게는 안 보임)
   **구글 화면의 '(…)로 이동' = plantmatter.kr** (사장님 지시 2027-01-02 '이상한 숫자랑 영어 막 뜨고'): Supabase 를 거치면 구글이 `qssr….supabase.co(으)로 이동`이라고 보여 줌 → 구글이 우리 주소(/account/)로 바로 돌려주고 확인서(id_token)로 로그인 (auth.js `GOOGLE` · `googleBack` · `googleFinish`)
-  구글 콘솔 '승인된 리디렉션 URI' 에 `https://plantmatter.kr/account/` · `https://m.plantmatter.kr/account/` 가 있어야 함 (사장님이 넣음 · supabase.co 주소도 지우지 말 것) · `GOOGLE.on` = 'test' 면 `?social=test` 에서만 새 방식, true 면 모두 · 클라이언트 ID 는 공개 값(시크릿 아님) · 구글 클라이언트를 새로 만들면 Supabase 와 auth.js 의 ID 를 함께 바꿀 것
+  구글 콘솔 '승인된 리디렉션 URI' 에 `https://plantmatter.kr/account/` · `https://m.plantmatter.kr/account/` 가 있어야 함 (사장님이 넣음 · supabase.co 주소도 지우지 말 것) · **지금은 모두 새 방식**(`GOOGLE.on: true` · 사장님 실제 로그인 확인 2027-01-02) · 'test' 로 바꾸면 `?social=test` 에서만 새 방식이고 나머지는 예전 방식(Supabase 거침) · 클라이언트 ID 는 공개 값(시크릿 아님) · 구글 클라이언트를 새로 만들면 Supabase 와 auth.js 의 ID 를 함께 바꿀 것
   **구글 키 넣음 (2027-01-02 · 사장님이 직접)** — 가짜 코드로 ID · 시크릿 · 돌아오는 주소가 맞는 것 확인 → 시험 주소로 사장님 실제 로그인 성공 → 같은 날 `google: true` · 구글 콘솔 '대상'이 '테스트' 상태면 등록한 계정만 로그인되므로(access_denied) '앱 게시'가 되어 있어야 함 · 구글 브랜딩에 로고를 올리면 심사를 받아야 할 수 있어 비워 둠
 - **(예전) 세 버튼이 흐리게 잠겨 보임 + '정식 오픈 후 이용하실 수 있습니다'** (결제 에스크로 · 회원가입 버튼과 같은 방식) — shop.js `config.social` (그 회사 키를 Supabase 에 넣은 곳만 true) · `socialState`
   **오픈할 때**: `joinOpen: true` 와 함께 저절로 열림 (`social` 이 true 인 곳만 보이고 false 인 곳은 안 보임) · 오픈 전 확인은 `/account/?social=test` (true 인 곳만 눌러짐 · 새 가입은 서버가 `signup_closed` 로 막음)
 - 서버: supabase/web55_social_login.sql — **2027-01-02 적용함** (사장님 승인 '서버 설정 적용' · 오픈 전 간편 가입 막기 · 이메일 없는 회원의 번호 지키기 · 가입 적립금 번호마다 한 번 · 실제 DB 에서 되돌리는 시험으로 확인) · web45 · web50 을 다시 실행하면 web55 도 다시
   Supabase 설정(사장님이 키를 직접 넣음 — 키는 채팅 · 저장소에 두지 않음): Authentication › Sign In / Providers 에 Kakao · Google · 사용자 지정 OIDC `custom:naver`(발급자 `https://nid.naver.com` · 범위 openid · 이메일 없이 허용) · URL Configuration 의 Redirect URLs 에 `https://plantmatter.kr/**` · `https://m.plantmatter.kr/**` (2027-01-02 넣음)
-  **카카오 키 넣음 (2027-01-02 · 사장님 지시 '너가 넣어')** — Supabase Kakao 켬 · 이메일 없이 허용 · shop.js `social.kakao: true` · 클라이언트 시크릿이 채팅에 남았으므로 **카카오에서 재발급해 Supabase 에 새로 넣을 것** · 네이버 키는 아직 없음
+  **카카오 키 넣음 (2027-01-02 · 사장님 지시 '너가 넣어')** — Supabase Kakao 켬 · 이메일 없이 허용 · shop.js `social.kakao: true` · 클라이언트 시크릿이 채팅에 남았으므로 **카카오에서 재발급해 Supabase 에 새로 넣을 것** 
+  **네이버 키 넣음 (2027-01-02 · 사장님이 직접 · 사용자 지정 `custom:naver`)** — ID · 시크릿 · 돌아오는 주소가 맞는 것 확인(틀린 시크릿이면 네이버가 invalid_client · 맞으면 가짜 코드에 invalid_grant) · 네이버 앱이 '개발 중'이면 등록한 아이디만 로그인됨 → **손님에게 열려면(`naver: true`) 네이버 검수 승인이 먼저**
   **카카오 실제 로그인 확인함 (2027-01-02 · 사장님 계정으로 '추가 정보' 화면까지 · 같은 날 가입 완료 · 적립금 1,000P 지급까지)** — 카카오 디벨로퍼스 동의항목(닉네임 · 프로필 사진 · 카카오계정 이메일)이 하나라도 꺼져 있으면 카카오 화면에 KOE205 (이메일은 비즈 앱이어야 켤 수 있음)
   **Supabase 기본 주소(Site URL) = https://plantmatter.kr** (2027-01-02 사장님 승인 · 예전 http://localhost:3000 — 로그인 정보가 만료된 채 돌아온 손님이 열리지 않는 주소로 갔음) · 앱과 함께 쓰는 설정
   카카오가 안 되면 Supabase auth_logs 의 오류 글을 볼 것: 'user management has to be configured' = 카카오 디벨로퍼스의 카카오 로그인 사용 설정이 OFF

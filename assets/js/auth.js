@@ -66,7 +66,7 @@
      구글이 준 확인서(id_token)를 주소의 # 뒤로 받아 signInWithIdToken 으로 로그인 · 계정과 이어지는 규칙은 예전과 같음
      id = 구글 클라이언트 ID (구글 로그인 주소에 그대로 보이는 공개 값 · 시크릿 아님) · on: true = 모두 / 'test' = ?social=test 에서만 (나머지는 예전 방식)
      hosts 의 https://…/account/ 두 주소가 구글 콘솔 '승인된 리디렉션 URI' 에 있어야 함 */
-  const GOOGLE = { id: '445479592768-uucd8mk8lk6fttnmh6iir75683i9lho9.apps.googleusercontent.com', hosts: ['plantmatter.kr', 'm.plantmatter.kr'], back: '/account/', on: 'test' };
+  const GOOGLE = { id: '445479592768-uucd8mk8lk6fttnmh6iir75683i9lho9.apps.googleusercontent.com', hosts: ['plantmatter.kr', 'm.plantmatter.kr'], back: '/account/', on: true };
   const GOOGLE_KEY = `${SOCIAL_KEY}-google`;
   const googleDirect = () => GOOGLE.hosts.includes(location.hostname) && Boolean(window.crypto && crypto.subtle)
     && (GOOGLE.on === true || (GOOGLE.on === 'test' && new URLSearchParams(location.search).get('social') === 'test'));
