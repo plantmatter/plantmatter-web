@@ -283,6 +283,7 @@ window.PM_I18N = {
     payBank: '실시간 계좌이체',
     payVbank: '무통장입금 (가상계좌)',
     payNote: '결제는 KG이니시스 결제창에서 안전하게 진행됩니다. 무통장입금은 주문 후 3일 안에 안내된 계좌로 입금해 주세요.',
+    payNoteCard: '결제는 KG이니시스 결제창에서 안전하게 진행됩니다. 계좌이체와 무통장입금은 2027년 1월 8일부터 이용하실 수 있습니다.',   /* 카드만 받는 동안 (shop.js config.cashOpen) */
     payAgree: '주문 내용을 확인했으며, 결제에 동의합니다. (필수)',
     payAgreeErr: '주문 내용 확인 및 결제 동의에 체크해 주세요.',
     payError: '결제를 진행하지 못했습니다. {msg}',
@@ -1148,6 +1149,7 @@ window.PM_I18N = {
     payBank: 'Real-time bank transfer',
     payVbank: 'Bank deposit (virtual account)',
     payNote: 'Payment is processed securely in the KG Inicis payment window. For bank deposit, please transfer to the account shown within 3 days.',
+    payNoteCard: 'Payment is processed securely in the KG Inicis payment window. Bank transfer and bank deposit will be available from January 8, 2027.',
     payAgree: 'I have checked my order and agree to the payment. (required)',
     payAgreeErr: 'Please confirm your order and agree to the payment.',
     payError: 'The payment could not be completed. {msg}',
@@ -2013,6 +2015,7 @@ window.PM_I18N = {
     payBank: 'リアルタイム口座振替',
     payVbank: '銀行振込（バーチャル口座）',
     payNote: 'お支払いはKG INICISの決済画面で安全に行われます。銀行振込はご注文後3日以内に案内された口座へお振り込みください。',
+    payNoteCard: 'お支払いはKG INICISの決済画面で安全に行われます。口座振替と銀行振込は2027年1月8日からご利用いただけます。',
     payAgree: '注文内容を確認し、決済に同意します。（必須）',
     payAgreeErr: '注文内容の確認と決済への同意にチェックしてください。',
     payError: '決済を完了できませんでした。{msg}',

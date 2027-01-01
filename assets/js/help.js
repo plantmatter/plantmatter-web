@@ -50,7 +50,7 @@
       noAnswer: '원하는 답이 없나요?',
       ask: (x) => `${x} 1:1 문의하기`,
       order: [
-        ['어떤 결제 수단을 쓸 수 있나요?', '신용 · 체크카드, 실시간 계좌이체, 무통장입금(가상계좌)으로 결제할 수 있습니다. 회원은 쿠폰과 적립금도 함께 쓸 수 있습니다.'],
+        ['어떤 결제 수단을 쓸 수 있나요?', '신용 · 체크카드로 결제할 수 있습니다. 실시간 계좌이체와 무통장입금(가상계좌)은 2027년 1월 8일부터 쓸 수 있습니다. 회원은 쿠폰과 적립금도 함께 쓸 수 있습니다.'],
         ['주문을 취소하고 싶어요.', () => t('polCancelText'), [() => t('footOrders'), '/order/']],
         ['영수증은 어디서 받나요?', '결제가 끝나면 주문 내역과 결제 금액이 담긴 구매 영수증을 이메일로 보내 드립니다.'],
       ],
@@ -85,7 +85,7 @@
       noAnswer: "Didn't find your answer?",
       ask: (x) => `Ask about ${x}`,
       order: [
-        ['Which payment methods can I use?', 'You can pay by credit or debit card, real-time bank transfer, or bank deposit (virtual account). Members can also use coupons and points.'],
+        ['Which payment methods can I use?', 'You can pay by credit or debit card. Real-time bank transfer and bank deposit (virtual account) will be available from January 8, 2027. Members can also use coupons and points.'],
         ['I want to cancel my order.', () => t('polCancelText'), [() => t('footOrders'), '/order/']],
         ['Where do I get a receipt?', 'Once payment is complete, we email you a purchase receipt with your order details and the amount paid.'],
       ],
@@ -120,7 +120,7 @@
       noAnswer: '答えが見つかりませんか？',
       ask: (x) => `${x}について問い合わせる`,
       order: [
-        ['どの決済方法が使えますか？', 'クレジット・デビットカード、リアルタイム口座振替、銀行振込(仮想口座)でお支払いいただけます。会員の方はクーポンとポイントも併用できます。'],
+        ['どの決済方法が使えますか？', 'クレジット・デビットカードでお支払いいただけます。リアルタイム口座振替と銀行振込(仮想口座)は2027年1月8日からご利用いただけます。会員の方はクーポンとポイントも併用できます。'],
         ['注文をキャンセルしたいです。', () => t('polCancelText'), [() => t('footOrders'), '/order/']],
         ['領収書はどこで受け取れますか？', '決済が完了すると、ご注文内容とお支払い金額を記載した購入領収書をメールでお送りします。'],
       ],

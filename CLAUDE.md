@@ -241,6 +241,8 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
   카드사 심사는 카드사마다 끝나는 날이 다를 수 있어 예전엔 다른 카드사 · 계좌이체 · 가상계좌를 '아직 확인 전'으로 적어 두었음 → **결제 확인 완료** (사장님 확인 2026-12-31 '결제는 확인 완료했어') · 실패하면 결과 화면에 이니시스 코드 · 메시지가 그대로 보임 (shop-payment `handleNext`)
 - **'결제 서비스 준비 중' 안내는 내림 (사장님 지시 2026-12-28 '이거 지우자' · 첫 실결제 확인 뒤)** — shop.js `config.payNotice: false` · 예전(2026-12-23 '안내만 올려두고 버튼은 열어놔')엔 true 로 장바구니 합계 아래 · 주문/결제 화면 제목 아래에 '결제 서비스 준비 중입니다 · 지금은 결제가 되지 않을 수 있습니다. 결제가 되지 않으면 알려 주세요. [1:1 문의하기]' (i18n `payNotice*` · `.co__closed--soft`) · 다시 띄우려면 true
 - **결제 열림 (지금 · 2027-01-02)** (사장님 지시 2027-01-02 '아니 지금부터 우선은 다 열어두자'): 서버 `PAY_OPEN = true` · 두 저장소 shop.js `payOpen: true` — 다시 막으려면 아래처럼 둘 다 false
+- **지금은 카드만 받음 — 계좌이체 · 무통장입금은 뺌** (사장님 지시 2027-01-02 '카드만 받기' · 현금 결제는 손님이 에스크로를 고를 수 있어야 하는데 에스크로가 2027-01-08 에 올라가므로): shop.js `cashOpen: false`(결제 화면에서 두 칸을 빼고 안내 i18n `payNoteCard`) + 결제 서버 `CASH_OPEN = false`(→ 503 `cash_closed`) · 도움말 답(help.js)도 '1월 8일부터'
+  **1월 8일에 에스크로를 올릴 때 네 값을 함께 true**: shop.js `cashOpen` · `escrowOpen` + 서버 `CASH_OPEN` · `ESCROW_OPEN` · 도움말 답을 세 가지 수단으로 되돌림 · 에스크로가 늦어지면 날짜 글도 고칠 것
 - **(예전) 정식 오픈 전 — 결제를 막아 둠** (사장님 지시 2026-12-31 '정식 오픈 전에는 결제는 불가능하게'): 사이트 shop.js `config.payOpen: false` + 결제 서버 shop-payment `PAY_OPEN = false` (둘 다 — 화면을 거치지 않은 주문도 503 `closed` · 막기 전에 띄워 둔 결제창도 승인하지 않아 돈이 빠지지 않음)
   **오픈할 때**: 서버 `PAY_OPEN = true` → shop-payment 다시 배포(verify_jwt=false) → 두 저장소 shop.js `payOpen: true` · 배포 버전 올림 · make_ja_pages · make_share_pages → 적은 금액으로 실결제 한 번 확인 · 가상계좌 입금통보 · 주문 조회 · 취소 · 발송 · 재입고 알림은 막혀 있는 동안에도 됨
 - **회원가입 열림 (지금 · 2027-01-02 · 같은 지시)**: DB `private.shop_signup_open()` = true (supabase/web58_signup_open.sql) · 두 저장소 shop.js `joinOpen: true` — 다시 막으려면 둘 다 false
