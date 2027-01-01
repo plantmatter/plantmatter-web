@@ -1,6 +1,6 @@
 /* PLANT MATTER — 제품 리뷰 (사장님 지시 2027-01-01 '제품 및 콜라보 제품에는 리뷰가 가능하도록 식물은 리뷰 X' · 시안 B '별점 요약 + 목록')
    ▸ 상품 화면(product.js): 사진 아래 넓은 칸 — 왼쪽 평균 별점 · 분포 · [리뷰 쓰기] · 운영 기준 / 오른쪽 목록(최신순 · 별점 높은 순 · 사진 리뷰만 · 더 보기)
-     가격 아래 '★★★★★ 4.8 리뷰 12' (누르면 리뷰로) · 리뷰가 없으면 한 줄 안내만 · PRODUCT · COLLAB 제품만 (식물에는 아무것도 나오지 않음)
+     가격 아래 '★★★★★ 4.8 리뷰 12' (누르면 리뷰로) · 리뷰가 0개여도 같은 칸이 그대로 보임 (사장님 지시 2027-01-01 '리뷰 보이게 해놔') · PRODUCT · COLLAB 제품만 (식물에는 아무것도 나오지 않음)
    ▸ 쓰기 창: 상품 화면 · 마이페이지 주문 및 배송(account.js) · 비회원 주문 조회(order-lookup.js)에서 같은 창 — 이미 썼으면 고치기 · 지우기
    ▸ 읽기 = Supabase 함수 product_reviews (supabase/web51) · 쓰기 = Edge Function shop-reviews (그 제품을 받으신 분만 · 서버가 확인)
    ▸ 운영 기준(쓸 수 있는 분 · 보이는 기간 · 별점 · 숨기는 기준 · 이의 제기)은 전자상거래법에 따라 리뷰가 보이는 화면에 함께 둠 — 기준을 바꾸면 i18n rvRule* · 이용약관 제20조의2 · 서버 · 관리자(admin-users.js RV_REASONS)를 같게
@@ -63,34 +63,29 @@
         <p class="rv-x${long ? ' is-cut' : ''}" lang="${langOf(r.body)}">${esc(r.body)}</p>${long ? `<button class="rv-link" type="button" data-rv-full>${esc(t('rvReadMore'))}</button>` : ''}
       </div>${n ? `<div class="rv-ph">${r.photos.slice(0, THUMBS).map((x, i) => `<button type="button" data-rv-view="${esc(r.id)}" data-i="${i}" aria-label="${esc(t('rvPhotoOf', { name: r.name, n: i + 1 }))}"><img src="${esc(photoUrl(x))}" alt="" loading="lazy">${i === THUMBS - 1 && n > THUMBS ? `<b>+${n - THUMBS}</b>` : ''}</button>`).join('')}</div>` : ''}</li>`;
   };
-  const listHtml = () => `${data.items.length ? `<ul class="rv-list">${data.items.map(itemHtml).join('')}</ul>` : `<p class="rv-nop">${esc(t('rvNoPhoto'))}</p>`}
+  const listHtml = () => `${data.items.length ? `<ul class="rv-list">${data.items.map(itemHtml).join('')}</ul>` : `<p class="rv-nop${data.count ? '' : ' is-none'}">${esc(t(data.count ? 'rvNoPhoto' : 'rvNone'))}</p>`}
       ${data.total > data.items.length ? `<p class="rv-more"><button class="rv-link" type="button" data-rv-more>${esc(t('rvMore', { n: data.total - data.items.length }))}</button></p>` : ''}`;
   const draw = () => {
     const top = document.querySelector('[data-rv-top]');
     if (top) {
-      top.hidden = !(data && data.count);
-      top.innerHTML = data && data.count ? `<a href="#reviews" data-rv-go>${stars(data.avg)}<span>${esc(Number(data.avg).toFixed(1))}</span><u>${esc(t('rvCount', { n: data.count }))}</u></a>` : '';
+      top.hidden = !data;
+      top.innerHTML = data ? `<a href="#reviews" data-rv-go>${stars(data.avg || 0)}${data.count ? `<span>${esc(Number(data.avg).toFixed(1))}</span>` : ''}<u>${esc(t('rvCount', { n: data.count }))}</u></a>` : '';
     }
     if (!sec) return;
     sec.hidden = !data;
     if (!data) { sec.innerHTML = ''; return; }
     sec.setAttribute('aria-label', t('rvTitle'));
-    sec.classList.toggle('is-none', !data.count);
     const btn = `<button class="btn-line rv-btn" type="button" data-rv-write>${esc(t('rvWrite'))}</button>`;
-    if (!data.count) {
-      sec.innerHTML = `<p class="rv-none"><b>${esc(t('rvTitle'))} <span>0</span></b> <span>${esc(t('rvNone'))}</span> <span>${esc(t('rvWho'))}</span></p>${btn}`;
-      return;
-    }
     const d = data.dist;
     sec.innerHTML = `<div class="rv-sum">
         <h2 class="rv-h">${esc(t('rvTitle'))}<small>${data.count}</small></h2>
-        <p class="rv-avg"><b>${esc(Number(data.avg).toFixed(1))}</b>${stars(data.avg, 'rv-st--l')}</p>
-        <ul class="rv-dist">${[5, 4, 3, 2, 1].map((n) => `<li aria-label="${esc(t('rvDist', { n, c: d[n - 1] }))}"><span>${n}</span><i style="--w:${(d[n - 1] / data.count) * 100}%"></i><em>${d[n - 1]}</em></li>`).join('')}</ul>
+        <p class="rv-avg"><b>${esc(Number(data.avg || 0).toFixed(1))}</b>${stars(data.avg || 0, 'rv-st--l')}</p>
+        <ul class="rv-dist">${[5, 4, 3, 2, 1].map((n) => `<li aria-label="${esc(t('rvDist', { n, c: d[n - 1] }))}"><span>${n}</span><i style="--w:${data.count ? (d[n - 1] / data.count) * 100 : 0}%"></i><em>${d[n - 1]}</em></li>`).join('')}</ul>
         ${btn}<p class="rv-who">${esc(t('rvWho'))}</p>${ruleHtml()}
       </div>
       <div class="rv-main">
         <div class="rv-bar"><div role="group" aria-label="${esc(t('rvSort'))}">${[['new', 'rvSortNew'], ['top', 'rvSortTop']].map(([k, l]) => `<button type="button" data-rv-sort="${k}" aria-pressed="${sort === k}">${esc(t(l))}</button>`).join('')}</div>
-          ${data.photos ? `<label class="check list__sale"><input type="checkbox" data-rv-only${only ? ' checked' : ''}><span class="check__box" aria-hidden="true"></span><span>${esc(t('rvPhotoOnly'))}</span></label>` : ''}</div>
+          ${data.photos || !data.count ? `<label class="check list__sale"><input type="checkbox" data-rv-only${only ? ' checked' : ''}><span class="check__box" aria-hidden="true"></span><span>${esc(t('rvPhotoOnly'))}</span></label>` : ''}</div>
         <div data-rv-list>${listHtml()}</div>
       </div>`;
   };
@@ -104,7 +99,7 @@
       const was = data;
       if (more && was) { const ids = new Set(was.items.map((x) => x.id)); d.items = [...was.items, ...d.items.filter((x) => !ids.has(x.id))]; }
       data = d;
-      const list = sec && was && was.count && d.count ? sec.querySelector('[data-rv-list]') : null;
+      const list = sec && was ? sec.querySelector('[data-rv-list]') : null;
       if (list && was.count === d.count && was.avg === d.avg) { list.innerHTML = listHtml(); if (!more && list.animate && !calm()) list.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: 'ease' }); } else draw();
     } catch (e) { console.warn(e); if (my === ticket && !data) draw(); }   // 못 읽으면 리뷰 칸을 보이지 않음
   };
