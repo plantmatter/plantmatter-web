@@ -477,6 +477,7 @@ window.PM_I18N = {
     myAdmin: '관리자',
     myAdminUsers: '이용자 관리',
     myAdminSales: '주문 관리',
+    myAdminStats: '매출 관리',
     myAdminPages: '페이지 관리',
     perkTitle: '적립금 · 쿠폰',   // 마이페이지 메뉴 · 첫 화면 (시안 C · 사장님 지시 2027-01-02)
     perkPtsGo: '내역 · 적립 방법 보기',
@@ -1344,6 +1345,7 @@ window.PM_I18N = {
     myAdmin: 'Admin',
     myAdminUsers: 'Members',
     myAdminSales: 'Orders',
+    myAdminStats: 'Sales',
     myAdminPages: 'Site pages',
     perkTitle: 'Points · Coupons',
     perkPtsGo: 'History · Ways to earn',
@@ -2211,6 +2213,7 @@ window.PM_I18N = {
     myAdmin: '管理者',
     myAdminUsers: '会員管理',
     myAdminSales: '注文管理',
+    myAdminStats: '売上管理',
     myAdminPages: 'ページ管理',
     perkTitle: 'ポイント・クーポン',
     perkPtsGo: '履歴・貯め方を見る',
