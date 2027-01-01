@@ -1,6 +1,7 @@
 /* PLANT MATTER — 쿠폰 (손님 쪽 · 사장님 지시 2027-01-01 '쇼핑 정보에 쿠폰 탭을 만들자')
    PC(plantmatter-web)와 모바일(plantmatter-mobile) 저장소에 같은 파일이 있으니 둘 다 고쳐 주세요.
-   ▸ 마이페이지 › 쇼핑정보 › 쿠폰 (#coupons) = 시안 B '쿠폰 카드형': [사용 가능 · 지난 쿠폰] → 코드 등록 → 쿠폰 카드 → 쿠폰 사용 안내(눌러서 펼침)
+   ▸ 마이페이지 › 쇼핑정보 › 적립금 · 쿠폰 (#perks) = 시안 C '요약 카드형' (사장님 지시 2027-01-02) → 쿠폰 카드를 누르면 쿠폰 칸
+   ▸ 쿠폰 칸 (#coupons) = 시안 B '쿠폰 카드형': [사용 가능 · 지난 쿠폰] → 코드 등록 → 쿠폰 카드 → 쿠폰 사용 안내(눌러서 펼침)
    ▸ 결제 화면의 쿠폰 칸(checkout.js)도 여기 함수로 이름 · 금액 · 할인 금액을 구함
    규칙: 회원만 · 한 주문에 한 장 · 적립금과 함께 · 발송 전 취소하면 돌려줌 — 표 · 함수는 supabase/web53 (할인 금액은 서버가 다시 계산)
    만들기 · 중단은 마이페이지 › 관리자 › 이용자 관리 › 쿠폰 (admin-coupons.js) */
@@ -46,7 +47,61 @@
     } catch (err) { console.error(err); return null; }
   };
 
-  /* ---------- 마이페이지 칸 ---------- */
+  /* 코드 등록 칸 — 쿠폰 칸과 '적립금 · 쿠폰' 첫 화면이 같이 씀 · done = 등록된 뒤 할 일 */
+  const CODE_HTML = `<form class="cpn-code" data-cpn-form novalidate><input name="code" type="text" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"><button type="submit"></button></form>
+      <p class="cpn-err" data-cpn-err role="alert" hidden></p>`;
+  const codeForm = (form, errEl, done) => {
+    const input = form.elements.code;
+    const btn = form.querySelector('button');
+    const showErr = (k) => { errEl.textContent = k ? t(k) : ''; errEl.hidden = !k; };
+    form.addEventListener('input', () => showErr(''));
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const code = input.value.trim();
+      if (!code) { input.focus(); return; }
+      btn.disabled = true;
+      let r = null;
+      try { const { data, error } = await client().rpc('coupon_register', { p_code: code }); if (error) throw error; r = data; } catch (err) { console.error(err); }
+      btn.disabled = false;
+      if (!r || !r.ok) { showErr(r && ['code', 'have', 'soon', 'ended', 'rate', 'login'].includes(r.error) ? `cpnErr_${r.error}` : 'cpnErr_fail'); input.focus(); return; }
+      showErr('');
+      input.value = '';
+      input.blur();
+      PM.toast(t('cpnAdded'));
+      done();
+    });
+    return { showErr, label: () => { input.placeholder = t('cpnCode'); input.setAttribute('aria-label', t('cpnCode')); btn.textContent = t('cpnAdd'); } };
+  };
+
+  /* ---------- 마이페이지 '적립금 · 쿠폰' 첫 화면의 쿠폰 카드 (시안 C): 장수 + 기한이 가까운 두 장 · 코드 등록 ---------- */
+  const brief = (box) => {
+    if (!box) return () => {};
+    const nEl = box.querySelector('[data-perk-n]');
+    const rowsEl = box.querySelector('[data-perk-cpn]');
+    const codeBox = box.querySelector('[data-perk-code]');
+    codeBox.innerHTML = CODE_HTML;
+    let list;          // undefined 불러오는 중 · null 실패 · 쓸 수 있는 쿠폰 (기한이 가까운 것부터 — my_coupons 순서)
+    let who = '';
+    const row = (c) => { const left = leftText(c); return `<span class="perk__r"><span>${esc(valueText(c))}</span>${left ? `<em>${esc(left)}</em>` : `<span>${esc(untilText(c))}</span>`}</span>`; };
+    const render = () => {
+      nEl.textContent = list ? t('perkCount', { n: list.length }) : list === null ? '–' : '…';
+      rowsEl.innerHTML = list === undefined ? '' : list && list.length ? list.slice(0, 2).map(row).join('') : `<span class="perk__r">${esc(t(list ? 'cpnEmpty' : 'cpnLoadFail'))}</span>`;
+      code.label();
+    };
+    const load = async () => {
+      const u = window.PM_AUTH && window.PM_AUTH.user();
+      if (!u) return;
+      if (who !== u.id || !list) { who = u.id; list = undefined; code.showErr(''); render(); }
+      const next = await mine();
+      if (next || !list) { list = next && next.filter((c) => c.state === 'ready'); render(); }
+    };
+    const code = codeForm(codeBox.querySelector('form'), codeBox.querySelector('[data-cpn-err]'), load);
+    PM.onLang(render);
+    render();
+    return load;
+  };
+
+  /* ---------- 마이페이지 쿠폰 칸 ---------- */
   const panel = (box) => {
     if (!box) return () => {};
     let list;          // undefined 불러오는 중 · null 실패
@@ -54,14 +109,12 @@
     const arrow = '<svg viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>';
     box.innerHTML = `
       <div class="cpn-tabs" role="group" data-cpn-tabs></div>
-      <form class="cpn-code" data-cpn-form novalidate><input name="code" type="text" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"><button type="submit"></button></form>
-      <p class="cpn-err" data-cpn-err role="alert" hidden></p>
+      ${CODE_HTML}
       <div data-cpn-list></div>
       <details class="cpn-rules"><summary><span data-cpn-rh></span>${arrow}</summary><ul></ul></details>`;
     const q = (s) => box.querySelector(s);
     const form = q('[data-cpn-form]');
     const errEl = q('[data-cpn-err]');
-    const showErr = (k) => { errEl.textContent = k ? t(k) : ''; errEl.hidden = !k; };
     const card = (c) => {
       const past = c.state !== 'ready';
       const foot = c.state === 'used' ? t('cpnUsed', { date: ymd(new Date(new Date(c.used_at).getTime() + 9 * 3600e3).toISOString()) }) : c.state === 'expired' ? t('cpnExpired') : c.state === 'stopped' ? t('cpnStopped') : '';
@@ -75,10 +128,8 @@
       q('[data-cpn-tabs]').setAttribute('aria-label', t('cpnTitle'));
       q('[data-cpn-tabs]').innerHTML = tab('ready', 'cpnReady', ready.length) + tab('past', 'cpnPast', past.length);
       form.hidden = view !== 'ready';
-      form.elements.code.placeholder = t('cpnCode');
-      form.elements.code.setAttribute('aria-label', t('cpnCode'));
-      form.querySelector('button').textContent = t('cpnAdd');
-      if (view !== 'ready') showErr('');
+      code.label();
+      if (view !== 'ready') code.showErr('');
       const rows = view === 'ready' ? ready : past;
       q('[data-cpn-list]').innerHTML = list === undefined ? `<p class="cpn-none">${esc(t('loading'))}</p>` : list === null ? `<p class="cpn-none">${esc(t('cpnLoadFail'))}</p>`
         : rows.length ? `<ul class="cpn-cards">${rows.map(card).join('')}</ul>` : `<p class="cpn-none">${esc(t(view === 'ready' ? 'cpnEmpty' : 'cpnPastEmpty'))}</p>`;
@@ -95,22 +146,7 @@
       if (next || !list) { list = next; render(); }
     };
     box.addEventListener('click', (e) => { const b = e.target.closest('[data-cpn-view]'); if (b && b.dataset.cpnView !== view) { view = b.dataset.cpnView; render(); box.querySelector(`[data-cpn-view="${view}"]`).focus({ preventScroll: true }); } });
-    form.addEventListener('input', () => showErr(''));
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const input = form.elements.code;
-      const code = input.value.trim();
-      if (!code) { input.focus(); return; }
-      const btn = form.querySelector('button');
-      btn.disabled = true;
-      let r = null;
-      try { const { data, error } = await client().rpc('coupon_register', { p_code: code }); if (error) throw error; r = data; } catch (err) { console.error(err); }
-      btn.disabled = false;
-      if (!r || !r.ok) { showErr(r && ['code', 'have', 'soon', 'ended', 'rate', 'login'].includes(r.error) ? `cpnErr_${r.error}` : 'cpnErr_fail'); input.focus(); return; }
-      showErr('');
-      input.value = '';
-      input.blur();
-      PM.toast(t('cpnAdded'));
+    const code = codeForm(form, errEl, async () => {
       const next = await mine();   // 목록은 그대로 둔 채 새 쿠폰만 더해지게
       if (next) list = next;
       render();
@@ -120,5 +156,5 @@
     return load;
   };
 
-  window.PM_COUPON = { mine, offOf, nameOf, valueHtml, valueText, untilText, money, panel };
+  window.PM_COUPON = { mine, offOf, nameOf, valueHtml, valueText, untilText, money, panel, brief };
 })();
