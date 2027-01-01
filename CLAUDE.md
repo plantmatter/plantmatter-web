@@ -462,8 +462,8 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
   간편 로그인으로만 쓰는 회원은 회원 정보에 '로그인 방법' 줄 · '비밀번호 변경' 메뉴는 숨김 · 이메일이 없으면 이메일 줄도 숨김 (auth.js `socialOnly`)
 - **지금 = 세 버튼이 흐리게 잠겨 보임 + '정식 오픈 후 이용하실 수 있습니다'** (결제 에스크로 · 회원가입 버튼과 같은 방식) — shop.js `config.social` (그 회사 키를 Supabase 에 넣은 곳만 true) · `socialState`
   **오픈할 때**: `joinOpen: true` 와 함께 저절로 열림 (`social` 이 true 인 곳만 보이고 false 인 곳은 안 보임) · 오픈 전 확인은 `/account/?social=test` (true 인 곳만 눌러짐 · 새 가입은 서버가 `signup_closed` 로 막음)
-- 서버: supabase/web55_social_login.sql — **아직 적용 전** (오픈 전 간편 가입 막기 · 이메일 없는 회원의 번호 지키기 · 가입 적립금) · **적용하기 전에는 `social` 을 true 로 바꾸지 말 것** · web45 · web50 을 다시 실행하면 web55 도 다시
-  Supabase 설정(사장님이 키를 직접 넣음 — 키는 채팅 · 저장소에 두지 않음): Authentication › Sign In / Providers 에 Kakao · Google · 사용자 지정 OIDC `custom:naver`(발급자 `https://nid.naver.com` · 범위 openid · 이메일 없이 허용) · URL Configuration 의 Redirect URLs 에 `https://plantmatter.kr/**` · `https://m.plantmatter.kr/**` (2027-01-02 에는 비어 있음)
+- 서버: supabase/web55_social_login.sql — **2027-01-02 적용함** (사장님 승인 '서버 설정 적용' · 오픈 전 간편 가입 막기 · 이메일 없는 회원의 번호 지키기 · 가입 적립금 번호마다 한 번 · 실제 DB 에서 되돌리는 시험으로 확인) · web45 · web50 을 다시 실행하면 web55 도 다시
+  Supabase 설정(사장님이 키를 직접 넣음 — 키는 채팅 · 저장소에 두지 않음): Authentication › Sign In / Providers 에 Kakao · Google · 사용자 지정 OIDC `custom:naver`(발급자 `https://nid.naver.com` · 범위 openid · 이메일 없이 허용) · URL Configuration 의 Redirect URLs 에 `https://plantmatter.kr/**` · `https://m.plantmatter.kr/**` (2027-01-02 넣음) · 세 회사 키는 아직 없음
   세 회사에 등록할 돌아오는 주소(Callback) = `https://qssrtzvipwvxcfszxomo.supabase.co/auth/v1/callback`
   켜기 전에 개인정보처리방침에 세 회사에서 받는 항목을 넣고 공지할 것 (지금은 받는 정보가 없어 넣지 않음)
 
