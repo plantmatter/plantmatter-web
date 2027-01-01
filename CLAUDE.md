@@ -463,11 +463,13 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - **지금 = 세 버튼이 흐리게 잠겨 보임 + '정식 오픈 후 이용하실 수 있습니다'** (결제 에스크로 · 회원가입 버튼과 같은 방식) — shop.js `config.social` (그 회사 키를 Supabase 에 넣은 곳만 true) · `socialState`
   **오픈할 때**: `joinOpen: true` 와 함께 저절로 열림 (`social` 이 true 인 곳만 보이고 false 인 곳은 안 보임) · 오픈 전 확인은 `/account/?social=test` (true 인 곳만 눌러짐 · 새 가입은 서버가 `signup_closed` 로 막음)
 - 서버: supabase/web55_social_login.sql — **2027-01-02 적용함** (사장님 승인 '서버 설정 적용' · 오픈 전 간편 가입 막기 · 이메일 없는 회원의 번호 지키기 · 가입 적립금 번호마다 한 번 · 실제 DB 에서 되돌리는 시험으로 확인) · web45 · web50 을 다시 실행하면 web55 도 다시
-  Supabase 설정(사장님이 키를 직접 넣음 — 키는 채팅 · 저장소에 두지 않음): Authentication › Sign In / Providers 에 Kakao · Google · 사용자 지정 OIDC `custom:naver`(발급자 `https://nid.naver.com` · 범위 openid · 이메일 없이 허용) · URL Configuration 의 Redirect URLs 에 `https://plantmatter.kr/**` · `https://m.plantmatter.kr/**` (2027-01-02 넣음) · 세 회사 키는 아직 없음
+  Supabase 설정(사장님이 키를 직접 넣음 — 키는 채팅 · 저장소에 두지 않음): Authentication › Sign In / Providers 에 Kakao · Google · 사용자 지정 OIDC `custom:naver`(발급자 `https://nid.naver.com` · 범위 openid · 이메일 없이 허용) · URL Configuration 의 Redirect URLs 에 `https://plantmatter.kr/**` · `https://m.plantmatter.kr/**` (2027-01-02 넣음)
+  **카카오 키 넣음 (2027-01-02 · 사장님 지시 '너가 넣어')** — Supabase Kakao 켬 · 이메일 없이 허용 · shop.js `social.kakao: true` (손님에게는 잠긴 채 · 시험 주소에서만 눌러짐) · 클라이언트 시크릿이 채팅에 남았으므로 **정식 오픈 전에 카카오에서 재발급해 Supabase 에 새로 넣을 것** · 네이버 · 구글 키는 아직 없음
+  카카오가 안 되면 Supabase auth_logs 의 오류 글을 볼 것: 'user management has to be configured' = 카카오 디벨로퍼스의 카카오 로그인 사용 설정이 OFF
   세 회사에 등록할 돌아오는 주소(Callback) = `https://qssrtzvipwvxcfszxomo.supabase.co/auth/v1/callback`
 - **개인정보처리방침 · 공지 · 동의 문구 = 2027-01-15 시행으로 게시함** (사장님 승인 2027-01-02 '개정안 게시'): 처리 항목 '간편 로그인 · 가입' 줄 · 표 아래 문단 · 보유 기간 줄 · 13. 변경 문단 / 공지 '네이버 · 카카오 · 구글 로그인 및 개인정보처리방침 개정 안내' (한 · 영 · 일)
   받는 정보 = 네이버: 회원 식별값 / 카카오: 회원 식별값 · 닉네임 · 프로필 사진 주소 · 이메일 / 구글: 회원 식별값 · 이름 · 프로필 사진 주소 · 이메일 — **더 받게 되면(범위를 늘리면) 방침 · 공지 · i18n `socGot_*` 을 같게** · 닉네임과 프로필 사진 주소는 쓰지 않는다고 적었으므로 화면에 쓰지 말 것
-  **2027년 1월 15일 전에는 간편 로그인을 켜지 말 것** (정식 오픈이 더 빠르면 간편 로그인만 15일부터)
+  **2027년 1월 15일 전에는 손님에게 간편 로그인을 켜지 말 것** (정식 오픈이 더 빠르면 간편 로그인만 15일부터 — shop.js `config.socialFrom` 이 날짜로 막음 · 시험 주소만 예외)
   '추가 정보' 화면의 개인정보 동의 문구는 고른 회사에서 받은 정보만 적음 — i18n `privacyTextSoc` · `socGot_*` · account.js `extraWho` (이메일 가입의 `privacyText` 와 따로)
   **가입을 끝내지 않은 간편 로그인 계정은 처음 로그인한 날부터 30일 뒤 자동 삭제** — supabase/web56_social_cleanup.sql (cron `social-unfinished-cleanup` 매일 한국 새벽 2:20 · 앱에서 쓰는 계정 · 관리자는 제외 · 그 계정의 재입고 알림은 비회원 신청으로 남김)
 
