@@ -104,6 +104,8 @@
   };
   /* 그 회사에서 돌아온 주소(?sns=…&code=… 또는 error=…)를 읽고 주소창은 바로 정리 (새로고침해도 다시 처리하지 않게) */
   const socialBack = () => {
+    const g = A.googleBack();   // 구글은 우리 주소로 바로 돌아옴 (#id_token=…)
+    if (g) return g;
     const q = new URLSearchParams(location.search);
     if (!q.get('sns')) return null;
     const h = new URLSearchParams(location.hash.slice(1));
@@ -1123,13 +1125,13 @@
     A.ready.then(async (u) => {
       if (back) {
         const fail = (key) => { if (A.user()) openMy(); else { openLogin(); showErr(loginForm, key); } };
-        if (!back.code) {   // 그만두었거나(access_denied) 그 회사 · 서버가 거절
+        if (!back.code && !back.token) {   // 그만두었거나(access_denied) 그 회사 · 서버가 거절
           fail(A.errorKey({ code: back.errorCode, message: back.text }) || (back.error === 'access_denied' ? 'errSocialStop' : 'errSocial'));
           return;
         }
         try {
           const before = u && u.id;
-          await A.socialFinish(back.code);   // → onChange 가 마이페이지 또는 '추가 정보'를 엶
+          await (back.token ? A.googleFinish(back) : A.socialFinish(back.code));   // → onChange 가 마이페이지 또는 '추가 정보'를 엶
           if (!A.socialOnly()) { PM.toast(t('loggedIn')); if (goNext()) return; }   // 처음 가입하는 중이면 '로그인했습니다'는 아직
           if (before === A.user().id) openMy();   // 이미 그 계정으로 로그인돼 있었으면 onChange 가 불리지 않음
         } catch (err) {
