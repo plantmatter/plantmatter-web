@@ -153,11 +153,35 @@
       ${usePts ? `<div class="co-sum__use"><dt>${esc(t('coPtsUsed'))}</dt><dd>− ${esc(F ? F.fmt(Math.floor(usePts * Number(window.PM_FX[F.cur]) / (F.cur === 'JPY' ? 100 : 1)) * (F.cur === 'JPY' ? 100 : 1)) : won(usePts))}</dd></div>` : ''}
       <div class="co-sum__total"><dt>${esc(t('payTotal'))}</dt><dd>${esc(F ? F.fmt(localTotal) : won(amount))}</dd></div>${F ? `<div class="co-sum__krw"><dt>${esc(t('fxCharge'))}</dt><dd>${esc(won(amount))}</dd></div><p class="co-sum__fx">${esc(t('fxNote'))}</p>` : ''}
       ${member ? `<div class="co-sum__pts"><dt>${esc(t('coPoints'))}${S.isTest && S.isTest() ? `<small>${esc(t('coPointsTest'))}</small>` : ''}</dt><dd>${esc(won(Math.floor(Math.max(0, subtotal - usePts) * POINT_RATE)))}</dd></div>` : ''}`;
+    syncEsc();
     payBtn.textContent = closed() ? t('payClosedBtn') : amount === 0 && usePts ? t('payPointsBtn') : t('payBtn', { amount: won(amount) });
     syncClosed();
     syncPts();
     syncPre();
   };
+  /* ---------- 에스크로 고르기 (사장님 지시 2026-12-31 시안 B 체크형) ----------
+     계좌이체 · 무통장입금일 때만 결제 수단 아래에 · 지금은 보이기만 하고 잠겨 있음 (시안 B '오픈 안내형') · 에스크로 결제 기능은 claude/escrow 가지에 있음 → 2027-01-08 에 합침 */
+  let escBox = null;
+  const payMethod = () => (form.querySelector('input[name="payMethod"]:checked') || {}).value || 'CARD';
+  function syncEsc() {
+    const pays = paySec && paySec.querySelector('.co-pay');
+    if (!pays || !S.config.escrow) return;
+    if (!escBox) {
+      escBox = document.createElement('div');
+      escBox.className = 'co-esc';
+      escBox.innerHTML = '<label class="check"><input type="checkbox" name="escrow" aria-describedby="co-esc-note"><span class="check__box" aria-hidden="true"></span><span data-esc-opt></span></label><p id="co-esc-note" data-esc-note></p>';
+      pays.after(escBox);
+      paySec.addEventListener('change', (e) => { if (e.target.name === 'payMethod') syncEsc(); });
+    }
+    escBox.querySelector('[data-esc-opt]').textContent = t('escOpt');
+    const locked = S.escrowLocked(lines.map(({ p }) => p));   // 정식 오픈 전 잠금 (시안 B · config.escrowOpen)
+    const box = escBox.querySelector('input');
+    box.disabled = locked;
+    if (locked) box.checked = false;
+    escBox.classList.toggle('is-locked', locked);
+    escBox.querySelector('[data-esc-note]').textContent = t(locked ? 'escSoonNote' : 'escOptNote');
+    escBox.hidden = !['BANK', 'VBANK'].includes(payMethod());
+  }
   /* ---------- 프리오더: 발송 예정일 동의 (필수) · 일반 상품과 섞이면 막음 ---------- */
   let preBox = null;   // 동의 칸 (결제 동의 위)
   let mixEl = null;    // 섞였을 때 안내
