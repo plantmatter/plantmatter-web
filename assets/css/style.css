@@ -2115,10 +2115,10 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 .rv-btn { display: inline-flex; align-items: center; justify-content: center; width: auto; margin: 0; padding: 0 28px; font-size: 14px; letter-spacing: .02em; }
 .rv-who { margin: 12px 0 0; font-size: 12px; line-height: 1.7; color: var(--muted); }
 .rv-rule { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.7; color: var(--muted); }
-.rv-rule summary { display: flex; justify-content: space-between; color: var(--mid); cursor: pointer; list-style: none; }
+.rv-rule summary { display: flex; align-items: center; justify-content: space-between; color: var(--mid); cursor: pointer; list-style: none; }
 .rv-rule summary::-webkit-details-marker { display: none; }
-.rv-rule summary::after { content: '+'; font-weight: 300; }
-.rv-rule[open] summary::after { content: '−'; }
+.rv-rule summary svg { flex: none; width: 6px; height: 11px; margin-right: 3px; fill: none; stroke: currentColor; stroke-width: 1.3; transition: transform .25s var(--ease); }   /* '제품 정보' 줄(.acc__chev)과 같은 화살표 */
+.rv-rule[open] summary svg { transform: rotate(90deg); }
 .rv-rule dl { display: grid; gap: 8px; margin: 12px 0 0; }
 .rv-rule dt { color: var(--mid); }
 .rv-rule dd { margin: 0; }

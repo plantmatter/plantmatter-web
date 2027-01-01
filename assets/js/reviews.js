@@ -53,7 +53,8 @@
   let only = false;      // 사진 리뷰만
   let ticket = 0;
 
-  const ruleHtml = () => `<details class="rv-rule"${PC ? ' open' : ''}><summary>${esc(t('rvRuleTitle'))}</summary>
+  /* 처음엔 접혀 있음 · 화살표는 위 '제품 정보' 줄과 같은 모양 (사장님 지시 2027-01-01 '접혀 있는 것이 기본값, + 대신 화살표 모양으로') */
+  const ruleHtml = () => `<details class="rv-rule"><summary>${esc(t('rvRuleTitle'))}<svg viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg></summary>
       <dl>${['Who', 'Term', 'Star', 'Hide', 'Claim'].map((k) => `<div><dt>${esc(t(`rvRule${k}`))}</dt><dd>${esc(t(`rvRule${k}Text`))}</dd></div>`).join('')}</dl></details>`;
   const itemHtml = (r) => {
     const n = r.photos.length;
