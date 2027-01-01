@@ -484,7 +484,7 @@
   F.name_en.addEventListener('input', () => { if (!isPlantKind()) suggestId(F.name_en.value); });
 
   /* ---------- 식물 이름 구성 → 유통명 · 학명 · 영어 이름 ----------
-     속명 · 동정 한정어(종소명 앞: sp. aff. cf.) · 종소명 · 종하 분류 계급(종소명 뒤: subsp. var. f.) · 종하소명 · 명명자 · 별칭 및 식별명 */
+     속명 · 동정 한정어(종소명 앞: sp. aff. cf.) · 종소명 · 종하 분류 계급(종소명 뒤: subsp. var. fma.) · 종하소명 · 명명자 · 별칭 및 식별명 */
   const isPlantKind = () => F.where.value.startsWith('category:');
   /* 자생지 기후 칸: [climate 키, 최소 칸, 최대 칸, 허용 최소, 허용 최대, 이름] */
   const CLIMATE = [
@@ -541,8 +541,8 @@
     const w = String(it).trim().split(/\s+/).filter(Boolean);
     const t = { genus: w[0] || '', epithet: w.slice(1).join(' ') };
     let r = String(rest).trim();
-    const m = r.match(/^(sp\.|gen\.|aff\.|cf\.|var\.|subsp\.|f\.)\s*(.*)$/);
-    if (m) { t[['var.', 'subsp.', 'f.'].includes(m[1]) ? 'rank' : 'qualifier'] = m[1]; r = m[2]; }
+    const m = r.match(/^(sp\.|gen\.|aff\.|cf\.|var\.|subsp\.|fma\.|f\.)\s*(.*)$/);
+    if (m) { t[['var.', 'subsp.', 'fma.', 'f.'].includes(m[1]) ? 'rank' : 'qualifier'] = m[1] === 'f.' ? 'fma.' : m[1]; r = m[2]; }
     if (t.rank) { const w2 = r.split(/\s+/); if (w2[0] && !/^['‘’"“”]/.test(w2[0])) { t.infra = w2.shift(); r = w2.join(' '); } }
     const q = r.match(/['‘’"“”]([^'‘’"“”]+)['‘’"“”]/);
     if (q) { t.ident = q[1]; r = r.replace(q[0], '').trim(); }
@@ -585,9 +585,9 @@
     if (fam && !['sp.', 'gen.'].includes(t.qualifier)) return ['과 이름(…aceae)만 아는 식물은 동정 한정어를 sp. 또는 gen. 으로 골라 주세요.', 'tx_qual'];
     if (t.qualifier === 'sp.' && t.epithet) return ['sp. 는 종소명이 정해지지 않았다는 뜻이라 종소명과 함께 쓸 수 없습니다. 종소명을 비우거나 동정 한정어를 바꿔 주세요.', 'tx_epithet'];
     if ((t.qualifier === 'aff.' || t.qualifier === 'cf.') && !t.epithet) return [`${t.qualifier} 뒤에 올 종소명을 써 주세요. (예: Ficus ${t.qualifier} punctata)`, 'tx_epithet'];
-    if (t.rank && !t.epithet) return ['종하 분류 계급(subsp. · var. · f.)은 종소명 뒤에 붙습니다. 종소명을 써 주세요.', 'tx_epithet'];
+    if (t.rank && !t.epithet) return ['종하 분류 계급(subsp. · var. · fma.)은 종소명 뒤에 붙습니다. 종소명을 써 주세요.', 'tx_epithet'];
     if (t.rank && !t.infra) return [`${t.rank} 뒤에 올 종하소명을 써 주세요.`, 'tx_infra'];
-    if (t.infra && !t.rank) return ['종하소명을 쓰셨다면 종하 분류 계급(subsp. · var. · f.)을 골라 주세요.', 'tx_rank'];
+    if (t.infra && !t.rank) return ['종하소명을 쓰셨다면 종하 분류 계급(subsp. · var. · fma.)을 골라 주세요.', 'tx_rank'];
     return null;
   };
   /* 구분에 따라 칸 나누기: 식물이면 모델명 숨김, 제품이면 식물 칸(학명 · 계통 코드 · 개체 정보) 숨김 (값은 지우지 않음) */
