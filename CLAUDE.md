@@ -417,6 +417,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - 상단 로고 = layout.js `WORDMARK` (받은 PNG 를 따라 그린 SVG · 글자색 currentColor 라 어두운 첫 화면에서 흰색) · 화면 너비는 예전 그대로 (style.css `--logo-w` PC 200px · 모바일 148px, `aspect-ratio: 8016 / 640`)
 - 같은 로고로 바꾼 곳: 404 화면 `assets/img/wordmark.png` · 공유 미리보기 `og-logo.png` · 파비콘 `favicon-32/48.png`(로고의 P) — 바꾸면 주소 끝 `?v=` 를 올릴 것 (파비콘 · 공유 이미지는 브라우저 · SNS 가 오래 기억함)
 - **검색 결과 · 브라우저 탭 · 휴대폰 홈 화면 아이콘 = 지금 로고의 '가운데가 막힌 P'** (사장님 지시 2027-01-01 '플랜트매터 P를 넣어두자' · 'P 막힌거 하라고' — 아래가 트인 예전 P 는 쓰지 않음): 두 저장소 맨 위 `favicon.ico`(16 · 32 · 48) · `assets/img/favicon-192.png`(검색엔진이 쓰기 좋은 큰 것) · `apple-touch-icon.png` · `icon-512.png` — layout.js `WORDMARK` 첫 글자의 선으로 만듦 · 구글이 찾은 주소를 오래 기억하므로 favicon.ico · favicon-192.png 의 주소는 바꾸지 말 것 · 검색 결과에는 구글이 다시 읽은 뒤 나타남(며칠~몇 주)
+  **배경은 투명 · P 는 꽉 차게** (사장님 지시 2027-01-01 '흰회색 부분 안 보이게' — 흰 배경이면 구글이 까는 옅은 원 안에 흰 원이 또 보였음 · 구글의 옅은 원은 모든 사이트에 있어 없앨 수 없음): favicon.ico · favicon-32/48/192.png · `favicon.svg`(어두운 화면의 탭에서는 흰 P) · **휴대폰 홈 화면용 apple-touch-icon.png · icon-512.png 만 흰 배경** (아이폰은 투명한 곳을 검게 칠함)
 
 ## 로그인 정보 저장 (사장님 지시 2026-12-22 · 시안 C '저장된 계정')
 
