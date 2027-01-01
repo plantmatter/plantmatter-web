@@ -18,7 +18,7 @@
     joinOpen: true,          // 회원가입 받기 — 2027-01-02 엶 (DB private.shop_signup_open() 도 true) · 다시 막으려면 둘 다 false · 예전엔 막아 둠 (사장님 지시 2026-12-31 · 시안 B '버튼 잠금형'): 로그인 · 비회원 주문 조회 화면의 [회원가입]이 회색 '회원가입 오픈 준비 중' · /account/signup/ 은 로그인 화면으로
     /* 네이버 · 카카오 · 구글 로그인 · 회원가입 (사장님 지시 2027-01-02 · 시안 A '아래에 버튼 세 개') — 그 회사에 사이트를 등록하고 Supabase 에 키를 넣은 곳만 true
        정식 오픈 전(joinOpen false)에는 세 버튼이 흐리게 잠겨 보임 · 오픈 뒤에는 true 인 곳만 보임 · 오픈 전에 확인하려면 /account/?social=test (true 인 곳만 눌러짐 · 새 가입은 서버가 막음) */
-    social: { naver: false, kakao: true, google: 'test' },   // true = 손님에게 보임 · 'test' = 시험 주소(?social=test)에서만 · false = 안 보임
+    social: { naver: false, kakao: true, google: true },   // true = 손님에게 보임 · 'test' = 시험 주소(?social=test)에서만 · false = 안 보임
     socialFrom: '2027-01-02T00:00:00+09:00',   // 손님에게 보이는 날 = 간편 로그인을 넣은 개인정보처리방침 시행일 — 그 전에는 안 보임 (시험 주소 ?social=test 만 됨)
     cashOpen: false,         // 계좌이체 · 무통장입금 받기 — 에스크로를 고를 수 있게 될 때까지(2027-01-08) 빼고 카드만 (사장님 지시 2027-01-02 '카드만 받기') · 열 때 true + 결제 서버 CASH_OPEN 도 true · escrowOpen 과 함께
     escrow: true,            // 에스크로(구매안전서비스) 고르기 — 계좌이체 · 무통장입금일 때만 결제 화면에 체크 칸 (사장님 지시 2026-12-31 시안 B · false 면 숨김)
