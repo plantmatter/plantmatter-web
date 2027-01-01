@@ -486,9 +486,14 @@
       const stHtml = (o) => stOnly(o) + tagsHtml(o);
       /* 받은 제품(식물 제외) 옆 [리뷰 쓰기] · 이미 썼으면 [내 리뷰] (reviews.js · 사장님 지시 2027-01-01) — 내 리뷰를 읽은 뒤에 나타남 */
       let myRv = null;
-      const rvHtml = (o, x) => { const b = window.PM_REVIEWS && o.status === 'delivered' && !o.test && x.id ? window.PM_REVIEWS.btnHtml(x.id, myRv) : ''; return b ? `<span class="rv-item" data-rv-at="${esc(o.created_at)}">${b}</span>` : ''; };
+      let rvTest = false;   // 관리자 계정은 테스트 주문에도 (써 보기용 · 적립금 없음 · 사장님 지시 2027-01-01 · 서버 shop-reviews memberOrder 도 같게)
+      const rvOk = (o) => o.status === 'delivered' && (!o.test || rvTest);
+      const rvHtml = (o, x) => { const b = window.PM_REVIEWS && rvOk(o) && x.id ? window.PM_REVIEWS.btnHtml(x.id, myRv) : ''; return b ? `<span class="rv-item" data-rv-at="${esc(o.created_at)}"${o.test ? ' data-rv-test' : ''}>${b}</span>` : ''; };
       const loadRv = async () => {
-        if (!window.PM_REVIEWS || !(orders || []).some((o) => o.status === 'delivered' && !o.test)) return;
+        const got = (orders || []).filter((o) => o.status === 'delivered');
+        if (!window.PM_REVIEWS || !got.length) return;
+        if (got.some((o) => o.test)) { try { rvTest = A.isAdmin ? !!(await A.isAdmin()) : false; } catch (e) { rvTest = false; } }
+        if (!got.some(rvOk)) return;
         try { myRv = await window.PM_REVIEWS.mine(); } catch (e) { console.warn(e); }
         if (myRv) render();
       };
@@ -670,7 +675,7 @@
         const x = e.target.closest('[data-ord-cancel]');
         if (x) { const o = (orders || []).find((r) => r.id === x.dataset.ordCancel); if (o && cancelMode(o)) openCancel(o); return; }
         const rv = e.target.closest('[data-rv-item]');
-        if (rv) { const id = rv.dataset.rvItem; window.PM_REVIEWS.write({ productId: id, review: myRv[id] || null, orderedAt: rv.closest('[data-rv-at]').dataset.rvAt, done: (r) => { if (r) myRv[id] = r; else delete myRv[id]; render(); loadPoints(); } }); return; }   // 리뷰 적립금도 새로 읽음 (web52)
+        if (rv) { const id = rv.dataset.rvItem; window.PM_REVIEWS.write({ productId: id, review: myRv[id] || null, orderedAt: rv.closest('[data-rv-at]').dataset.rvAt, test: !!rv.closest('[data-rv-test]'), done: (r) => { if (r) myRv[id] = r; else delete myRv[id]; render(); loadPoints(); } }); return; }   // 리뷰 적립금도 새로 읽음 (web52)
         const b = e.target.closest('[data-ord-view]');
         if (!b) return;
         const next = b.dataset.ordView;

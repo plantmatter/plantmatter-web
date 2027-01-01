@@ -188,8 +188,8 @@
     } finally { URL.revokeObjectURL(url); }
   };
 
-  /* 쓰기 · 고치기 창 — { productId, review(있으면 고치기), orderedAt, guest: { orderId, contact }, done(review | null) } */
-  const write = ({ productId, review, orderedAt, guest, done }) => {
+  /* 쓰기 · 고치기 창 — { productId, review(있으면 고치기), orderedAt, guest: { orderId, contact }, test(관리자가 테스트 주문으로 써 볼 때), done(review | null) } */
+  const write = ({ productId, review, orderedAt, guest, test, done }) => {
     const prod = S.find(productId);
     if (!reviewable(prod)) return;
     const lang = PM.getLang();
@@ -204,7 +204,7 @@
         <div class="field"><label class="sr-only" for="rvw-b">${esc(t('rvText'))}</label><textarea id="rvw-b" name="body" rows="4" maxlength="${MAX_TEXT}" placeholder="${esc(t('rvPh'))}">${esc(review ? review.body : '')}</textarea></div>
         <div class="rvw__ph" data-rv-ph></div>
         ${guest || (review && review.hidden) ? '' : '<div class="rv-pts rv-pts--w" data-rv-pts></div>'}
-        <p class="rvw__note">${esc(t('rvPublic'))}${guest ? ` ${esc(t('rvPtsGuest'))}` : ''}</p>
+        <p class="rvw__note">${esc(t('rvPublic'))}${guest ? ` ${esc(t('rvPtsGuest'))}` : ''}${test ? '<br>테스트 주문이라 적립금은 쌓이지 않습니다. 확인한 뒤 지워 주세요.' : ''}</p>
         <p class="field__err ocx__err" aria-live="polite"></p>
         <div class="ocx__btns"><button class="btn-line" type="button" data-rv-close>${esc(t('cancel'))}</button><button class="btn-buy" type="submit">${esc(t(review ? 'rvSave' : 'rvSubmit'))}</button></div>
         ${review ? `<p class="rvw__del"><button class="rv-link" type="button" data-rv-del>${esc(t('rvDel'))}</button></p>` : ''}
