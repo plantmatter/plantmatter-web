@@ -324,8 +324,8 @@
     const { data, error } = await db().from('shop_points').select('kind,amount,note,order_id,created_at').eq('user_id', uid).order('created_at', { ascending: false }).limit(50);
     if (!list.isConnected) return;
     if (error) { list.innerHTML = `<li class="adu-hist__none">${esc(errText(error))}</li>`; return; }
-    const KIND = { earn: '배송 완료 적립', revoke: '적립 회수', adjust: '수동 조정', use: '결제에 사용', refund: '사용 취소로 반환', bonus: '가입 축하 적립금' };   // bonus = 회원가입 축하 5,000P (supabase/web46)
-    list.innerHTML = data.length ? data.map((r) => `<li><span class="adu-hist__d">${esc(when(r.created_at))}</span><span>${esc(KIND[r.kind] || r.kind)}${r.order_id ? ` · ${esc(r.order_id)}` : ''}${r.kind === 'adjust' && r.note ? ` · ${esc(r.note)}` : ''}</span><b class="${r.amount < 0 ? 'is-minus' : ''}">${r.amount > 0 ? '+' : '−'}${num(Math.abs(r.amount))}</b></li>`).join('') : '<li class="adu-hist__none">적립금 내역이 없습니다.</li>';
+    const KIND = { earn: '배송 완료 적립', revoke: '적립 회수', adjust: '수동 조정', use: '결제에 사용', refund: '사용 취소로 반환', bonus: '가입 축하 적립금', review: '리뷰 적립금' };   // review = 리뷰 300 · 500P (web52 · 빼기는 회수) · bonus = 회원가입 축하 5,000P (supabase/web46)
+    list.innerHTML = data.length ? data.map((r) => `<li><span class="adu-hist__d">${esc(when(r.created_at))}</span><span>${esc(KIND[r.kind] || r.kind)}${r.order_id ? ` · ${esc(r.order_id)}` : ''}${(r.kind === 'adjust' || r.kind === 'review') && r.note ? ` · ${esc(r.note)}` : ''}</span><b class="${r.amount < 0 ? 'is-minus' : ''}">${r.amount > 0 ? '+' : '−'}${num(Math.abs(r.amount))}</b></li>`).join('') : '<li class="adu-hist__none">적립금 내역이 없습니다.</li>';
   };
   const loadMembers = async () => {
     const el = body.querySelector('[data-adu-members]');
@@ -467,12 +467,13 @@
         <dl class="adm-card__dl">
           <div><dt>별점</dt><dd><span class="rv-st" style="--p:${r.rating * 20}%" aria-hidden="true"></span> ${r.rating}점</dd></div>
           <div><dt>쓴 분</dt><dd>${esc(r.name)} · ${r.user_id ? '회원' : '비회원'}${r.order_id ? ` · <a href="#sales" data-adu-inq-order="${esc(r.order_id)}">${esc(r.order_id)}</a>` : ''}</dd></div>
+          ${r.points ? `<div><dt>적립금</dt><dd>${num(r.points)}P 지급</dd></div>` : ''}
           <div><dt>내용</dt><dd class="adm-card__msg">${esc(r.body)}</dd></div>
         </dl>
         ${(r.photos || []).length ? `<div class="adu-rv__ph">${r.photos.map((x) => `<a href="${esc(RV_PHOTO + x)}" target="_blank" rel="noopener"><img src="${esc(RV_PHOTO + x)}" alt="" loading="lazy"></a>`).join('')}</div>` : ''}
         ${rvOpen === r.id ? `<form class="adu-inq__form" data-adu-rv-form novalidate>
           <label class="adm-row__field"><span>숨기는 사유 (쓴 분에게 보입니다)</span><span class="select"><select name="reason"><option value="">골라 주세요</option>${Object.entries(RV_REASONS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select><svg class="select__chev" viewBox="0 0 14 8" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></span></label>
-          <p class="adu__msg">별점이 낮거나 불만을 적었다는 이유로는 숨길 수 없습니다. 그런 리뷰는 1:1 문의나 연락으로 풀어 주세요.</p>
+          <p class="adu__msg">별점이 낮거나 불만을 적었다는 이유로는 숨길 수 없습니다. 그런 리뷰는 1:1 문의나 연락으로 풀어 주세요.${r.points ? ` 숨기면 이 리뷰로 드린 적립금 ${num(r.points)}P도 회수되고, 다시 보이게 하면 다시 드립니다.` : ''}</p>
           <p class="adm-ship__err" data-adu-rv-err hidden></p>
           <div class="adm-ship__btns"><button class="btn-line" type="submit">숨기기</button><button class="btn-line" type="button" data-adu-rv-cancel>닫기</button></div>
         </form>` : `<div class="adm-ship__btns">${r.hidden_at ? '<button class="btn-line" type="button" data-adu-rv-show>다시 보이기</button>' : '<button class="btn-line" type="button" data-adu-rv-hide>숨기기</button>'}</div>`}

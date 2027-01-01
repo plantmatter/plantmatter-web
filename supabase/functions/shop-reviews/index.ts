@@ -123,7 +123,7 @@ const removePhotos = async (paths: string[]) => {
   if (!r.ok) console.error('photo delete', r.status, await r.text());
 };
 
-const view = (r: Row) => ({ id: r.id, productId: r.product_id, orderId: r.order_id, rating: r.rating, body: r.body, photos: r.photos ?? [], at: r.created_at, edited: !!r.edited_at, hidden: r.hidden_reason ?? null });
+const view = (r: Row) => ({ id: r.id, productId: r.product_id, orderId: r.order_id, rating: r.rating, body: r.body, photos: r.photos ?? [], at: r.created_at, edited: !!r.edited_at, hidden: r.hidden_reason ?? null, points: r.points ?? 0 });   // points = 이 리뷰로 받은 적립금 (web52 트리거가 정함)
 
 /* 누구인지: 토큰이 맞으면 회원 · 아니면 비회원 주문 */
 type Who = { uid: string | null; order: Row | null };

@@ -4,6 +4,8 @@
    ▸ 쓰기 창: 상품 화면 · 마이페이지 주문 및 배송(account.js) · 비회원 주문 조회(order-lookup.js)에서 같은 창 — 이미 썼으면 고치기 · 지우기
    ▸ 읽기 = Supabase 함수 product_reviews (supabase/web51) · 쓰기 = Edge Function shop-reviews (그 제품을 받으신 분만 · 서버가 확인)
    ▸ 운영 기준(쓸 수 있는 분 · 보이는 기간 · 별점 · 숨기는 기준 · 이의 제기)은 전자상거래법에 따라 리뷰가 보이는 화면에 함께 둠 — 기준을 바꾸면 i18n rvRule* · 이용약관 제20조의2 · 서버 · 관리자(admin-users.js RV_REASONS)를 같게
+   ▸ 리뷰 적립금 (사장님 지시 2027-01-01 '일반 리뷰 300원 · 포토 리뷰 500원' · 시안 C '안내 칸형' · supabase/web52): 회원만 · 별점과 상관없이 · 제품마다 한 번 · 글 20자 이상
+     적립 · 회수는 DB 가 함 (지우기 · 숨기기 · 반품이면 회수) · 받은 리뷰에는 '적립금 지급' 표시(대가를 받은 후기 표시) — 지우지 말 것
    PC(plantmatter-web)와 모바일(plantmatter-mobile) 저장소에 같은 파일이 있으니 둘 다 고쳐 주세요. */
 (() => {
   const PM = window.PM;
@@ -20,6 +22,7 @@
   const THUMBS = PC ? 3 : 4;     // 목록에서 보이는 사진 수 (넘으면 마지막 칸에 +N)
   const MAX_PHOTOS = 5;          // 서버 MAX_PHOTOS 와 같게
   const MAX_TEXT = 1000;
+  const RV_PTS = { text: 300, photo: 500, min: 20 };   // 리뷰 적립금 (P) · 글 최소 글자 수 — supabase/web52 private.review_points 와 같게 (i18n ptsRule2 · help.js · 이용약관 제16조의2 ⑨ 도)
   const LONG_SIDE = 1600;        // 올릴 때 긴 쪽 (촬영 정보는 이때 빠지고 서버가 한 번 더 뺌)
 
   const reviewable = (p) => !!p && !p.category && !!(p.line || p.collab);   // 식물 제외 (supabase/web51 shop_reviewable 과 같게)
@@ -27,6 +30,9 @@
   const ymd = (iso) => { const d = new Date(new Date(iso).getTime() + 9 * 3600e3); return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10).replace(/-/g, '.'); };   // 한국 날짜
   const stars = (v, cls = '') => `<span class="rv-st ${cls}" style="--p:${Math.round(v * 2) * 10}%" role="img" aria-label="${esc(t('rvStar', { n: v }))}"></span>`;   // 반 칸 단위
   const langOf = (s) => (/[\u3040-\u30ff]/.test(s) ? 'ja' : /[\uac00-\ud7a3]/.test(s) ? 'ko' : 'en');   // 줄바꿈 규칙용 (쓴 말 그대로 보임)
+  const P = (n) => `${Number(n).toLocaleString('ko-KR')}P`;
+  const textLen = (v) => [...String(v || '').trim().replace(/\s+/g, ' ')].length;   // 띄어쓰기 여러 칸은 한 칸으로 (web52 와 같게)
+  const ptsFor = (len, n) => (len < RV_PTS.min ? 0 : n ? RV_PTS.photo : RV_PTS.text);
   const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ---------- 서버 ---------- */
@@ -55,12 +61,15 @@
 
   /* 처음엔 접혀 있음 · 화살표는 위 '제품 정보' 줄과 같은 모양 (사장님 지시 2027-01-01 '접혀 있는 것이 기본값, + 대신 화살표 모양으로') */
   const ruleHtml = () => `<details class="rv-rule"><summary>${esc(t('rvRuleTitle'))}<svg viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg></summary>
-      <dl>${['Who', 'Term', 'Star', 'Hide', 'Claim'].map((k) => `<div><dt>${esc(t(`rvRule${k}`))}</dt><dd>${esc(t(`rvRule${k}Text`))}</dd></div>`).join('')}</dl></details>`;
+      <dl>${['Who', 'Term', 'Star', 'Pts', 'Hide', 'Claim'].map((k) => `<div><dt>${esc(t(`rvRule${k}`))}</dt><dd>${esc(t(`rvRule${k}Text`, { a: RV_PTS.text, b: RV_PTS.photo, n: RV_PTS.min }))}</dd></div>`).join('')}</dl></details>`;
+  const ptsHtml = () => `<div class="rv-pts"><p class="rv-pts__t">${esc(t('rvPtsTitle'))}</p>
+      <p><span>${esc(t('rvPtsText'))}</span><b>${P(RV_PTS.text)}</b></p><p><span>${esc(t('rvPtsPhoto'))}</span><b>${P(RV_PTS.photo)}</b></p>
+      <small>${esc(t('rvPtsNote'))}</small></div>`;
   const itemHtml = (r) => {
     const n = r.photos.length;
     const long = r.body.length > 320 || r.body.split('\n').length > 8;
     return `<li class="rv-i"><div class="rv-i__t">
-        <p class="rv-meta">${stars(r.rating)}<span>${esc(r.name)}</span><time datetime="${esc(r.at)}">${esc(ymd(r.at))}</time>${r.edited ? `<span>${esc(t('rvEdited'))}</span>` : ''}</p>
+        <p class="rv-meta">${stars(r.rating)}<span>${esc(r.name)}</span><time datetime="${esc(r.at)}">${esc(ymd(r.at))}</time>${r.edited ? `<span>${esc(t('rvEdited'))}</span>` : ''}${r.paid ? `<span>${esc(t('rvPaid'))}</span>` : ''}</p>
         <p class="rv-x${long ? ' is-cut' : ''}" lang="${langOf(r.body)}">${esc(r.body)}</p>${long ? `<button class="rv-link" type="button" data-rv-full>${esc(t('rvReadMore'))}</button>` : ''}
       </div>${n ? `<div class="rv-ph">${r.photos.slice(0, THUMBS).map((x, i) => `<button type="button" data-rv-view="${esc(r.id)}" data-i="${i}" aria-label="${esc(t('rvPhotoOf', { name: r.name, n: i + 1 }))}"><img src="${esc(photoUrl(x))}" alt="" loading="lazy">${i === THUMBS - 1 && n > THUMBS ? `<b>+${n - THUMBS}</b>` : ''}</button>`).join('')}</div>` : ''}</li>`;
   };
@@ -82,7 +91,7 @@
         <h2 class="rv-h">${esc(t('rvTitle'))}<small>${data.count}</small></h2>
         <p class="rv-avg"><b>${esc(Number(data.avg || 0).toFixed(1))}</b>${stars(data.avg || 0, 'rv-st--l')}</p>
         <ul class="rv-dist">${[5, 4, 3, 2, 1].map((n) => `<li aria-label="${esc(t('rvDist', { n, c: d[n - 1] }))}"><span>${n}</span><i style="--w:${data.count ? (d[n - 1] / data.count) * 100 : 0}%"></i><em>${d[n - 1]}</em></li>`).join('')}</ul>
-        ${btn}<p class="rv-who">${esc(t('rvWho'))}</p>${ruleHtml()}
+        ${ptsHtml()}${btn}<p class="rv-who">${esc(t('rvWho'))}</p>${ruleHtml()}
       </div>
       <div class="rv-main">
         <div class="rv-bar"><div role="group" aria-label="${esc(t('rvSort'))}">${[['new', 'rvSortNew'], ['top', 'rvSortTop']].map(([k, l]) => `<button type="button" data-rv-sort="${k}" aria-pressed="${sort === k}">${esc(t(l))}</button>`).join('')}</div>
@@ -217,9 +226,10 @@
         <div class="rvw__p"><span>${prod.image ? `<img src="${esc(prod.image)}" alt="">` : ''}</span><p>${esc(S.nameOf(prod, lang))}${sub ? `<small>${esc(sub)}</small>` : ''}</p></div>
         ${review && review.hidden ? `<p class="rvw__hid">${esc(t('rvHidden', { reason: t(`rvR_${review.hidden}`) }))} <a href="/contact/?topic=etc">${esc(t('rvHiddenAsk'))}</a></p>` : ''}
         <fieldset class="rvw__st"><legend class="sr-only">${esc(t('rvRating'))}</legend>${[1, 2, 3, 4, 5].map((n) => `<label><input class="sr-only" type="radio" name="rating" value="${n}"${rating === n ? ' checked' : ''} aria-label="${esc(t('rvStar', { n }))}"><i></i></label>`).join('')}<span data-rv-pt></span></fieldset>
-        <div class="field"><label class="sr-only" for="rvw-b">${esc(t('rvText'))}</label><textarea id="rvw-b" name="body" rows="5" maxlength="${MAX_TEXT}" placeholder="${esc(t('rvPh'))}">${esc(review ? review.body : '')}</textarea></div>
+        <div class="field"><label class="sr-only" for="rvw-b">${esc(t('rvText'))}</label><textarea id="rvw-b" name="body" rows="4" maxlength="${MAX_TEXT}" placeholder="${esc(t('rvPh'))}">${esc(review ? review.body : '')}</textarea></div>
         <div class="rvw__ph" data-rv-ph></div>
-        <p class="rvw__note">${esc(t('rvPublic'))}</p>
+        ${guest || (review && review.hidden) ? '' : '<div class="rv-pts rv-pts--w" data-rv-pts></div>'}
+        <p class="rvw__note">${esc(t('rvPublic'))}${guest ? ` ${esc(t('rvPtsGuest'))}` : ''}</p>
         <p class="field__err ocx__err" aria-live="polite"></p>
         <div class="ocx__btns"><button class="btn-line" type="button" data-rv-close>${esc(t('cancel'))}</button><button class="btn-buy" type="submit">${esc(t(review ? 'rvSave' : 'rvSubmit'))}</button></div>
         ${review ? `<p class="rvw__del"><button class="rv-link" type="button" data-rv-del>${esc(t('rvDel'))}</button></p>` : ''}
@@ -229,13 +239,26 @@
     const err = d.querySelector('.ocx__err');
     const box = d.querySelector('[data-rv-ph]');
     const go = d.querySelector('[type=submit]');
+    const ptsBox = d.querySelector('[data-rv-pts]');   // 회원이 쓸 때만 (비회원 · 숨긴 리뷰에는 없음)
+    const had = (review && review.points) || 0;        // 이 리뷰로 이미 받은 적립금
     let busy = false;
     const paint = (v = rating) => { d.querySelectorAll('.rvw__st label').forEach((l, i) => l.classList.toggle('is-on', i < v)); d.querySelector('[data-rv-pt]').textContent = rating ? t('rvStar', { n: rating }) : t('rvPick'); };
+    /* 받을 적립금: 글 20자 이상 · 사진 1장 이상을 채우면 체크 */
+    const paintPts = () => {
+      if (!ptsBox) return;
+      const len = textLen(form.elements.body.value);
+      const sum = ptsFor(len, photos.length);
+      const row = (on, label, v) => `<p class="${on ? 'is-on' : ''}"><span><i aria-hidden="true">✓</i>${esc(label)}</span><b>${v}</b></p>`;
+      ptsBox.innerHTML = `${row(len >= RV_PTS.min, `${t('rvPtsLen', { n: RV_PTS.min })}${len && len < RV_PTS.min ? ` (${len})` : ''}`, P(RV_PTS.text))}${row(!!photos.length, t('rvPtsPic'), `+${P(RV_PTS.photo - RV_PTS.text)}`)}
+        <p class="rv-pts__s"><span>${esc(t(review ? 'rvPtsMine' : 'rvPtsSum'))}</span><b>${P(sum)}</b></p>${sum < had ? `<small>${esc(t('rvPtsBack', { n: had - sum }))}</small>` : ''}`;
+    };
     const paintPh = () => {
       box.innerHTML = `${photos.map((x, i) => `<span><img src="${esc(x.url)}" alt=""><button type="button" data-rv-x="${i}" aria-label="${esc(t('rvPhotoDel', { n: i + 1 }))}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg></button></span>`).join('')}
         ${photos.length < MAX_PHOTOS ? `<label class="rvw__add"><input class="sr-only" type="file" accept="image/jpeg,image/png,image/webp" multiple data-rv-file><b>+ ${esc(t('rvPhoto'))}</b><small>${photos.length} / ${MAX_PHOTOS}</small></label>` : ''}`;
+      paintPts();
     };
     paint(); paintPh();
+    form.elements.body.addEventListener('input', paintPts);
     const dirty = () => rating !== (review ? review.rating : 0) || form.elements.body.value.trim() !== (review ? review.body : '') || photos.some((x) => x.blob) || photos.length !== ((review && review.photos) || []).length;
     /* 쓰던 것이 있으면 바깥을 눌러도 닫지 않음 ([취소]로만) */
     d.addEventListener('click', (e) => { if (busy) return; if (e.target.closest('[data-rv-close]') || (e.target === d && !dirty())) d.close(); });
@@ -259,13 +282,13 @@
       const c = r.data && r.data.error;
       err.textContent = t(c === 'rating' ? 'rvErrStar' : c === 'text' ? 'rvErrText' : c === 'photo' || c === 'photo_save' ? 'rvErrPhoto' : c === 'not_received' || c === 'not_found' ? 'rvNotYet' : c === 'login' ? 'rvErrLogin' : c === 'exists' ? 'rvErrExists' : 'rvErrSend');
     };
-    const finish = (r, msg) => { d.close(); PM.toast(t(msg)); if (p && p.id === productId) load({ keep: data ? data.items.length : 0 }); if (done) done(r); };
+    const finish = (r, msg) => { d.close(); const diff = ((r && r.points) || 0) - had; PM.toast(`${t(msg)}${diff ? ` · ${t(diff > 0 ? 'rvPtsGot' : 'rvPtsLost', { n: Math.abs(diff) })}` : ''}`); if (p && p.id === productId) load({ keep: data ? data.items.length : 0 }); if (done) done(r); };
     form.addEventListener('click', async (e) => {
       const x = e.target.closest('[data-rv-x]');
       if (x) { const [gone] = photos.splice(Number(x.dataset.rvX), 1); if (gone && gone.blob) URL.revokeObjectURL(gone.url); err.textContent = ''; paintPh(); return; }
       const del = e.target.closest('[data-rv-del]');
       if (!del || busy) return;
-      if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = t('rvDelSure'); return; }   // 두 번 눌러야 지움
+      if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = had ? t('rvDelSurePts', { n: had }) : t('rvDelSure'); return; }   // 두 번 눌러야 지움
       busy = true; go.disabled = true; del.disabled = true;
       const r = await send({ action: 'remove', id: review.id, ...(guest || {}) }, guest ? null : await token());
       busy = false; go.disabled = false; del.disabled = false;
