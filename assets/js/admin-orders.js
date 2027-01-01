@@ -272,7 +272,7 @@
           ${o.email_error ? '<span class="adm-card__warn">메일 발송 실패</span>' : ''}</span></p>
         <dl class="adm-card__dl">
           <div><dt>주문번호</dt><dd>${esc(o.id)}</dd></div>
-          <div><dt>상품</dt><dd class="adm-card__msg">${(o.items || []).map((i) => `${esc(i.name)} × ${esc(i.qty)}  ${esc(won(i.price * i.qty))}`).join('\n')}${o.shipping ? `\n배송비 ${esc(won(o.shipping))}` : ''}${o.points_used ? `\n적립금 사용 −${esc(won(o.points_used))}` : ''}</dd></div>
+          <div><dt>상품</dt><dd class="adm-card__msg">${(o.items || []).map((i) => `${esc(i.name)} × ${esc(i.qty)}  ${esc(won(i.price * i.qty))}`).join('\n')}${o.shipping ? `\n배송비 ${esc(won(o.shipping))}` : ''}${o.coupon_off ? `\n쿠폰 −${esc(won(o.coupon_off))} (${esc(o.coupon_name || '')})` : ''}${o.points_used ? `\n적립금 사용 −${esc(won(o.points_used))}` : ''}</dd></div>
           <div><dt>결제 수단</dt><dd>${esc(methodName(o.method) || '—')}${o.receipt_url && /^https:\/\//.test(o.receipt_url) ? ` · <a href="${esc(o.receipt_url)}" target="_blank" rel="noopener">영수증</a>` : ''}</dd></div>
           ${va ? `<div><dt>입금 계좌</dt><dd>${esc(va.bank)} ${esc(va.accountNumber)}${va.dueDate ? ` (기한 ${esc(when(va.dueDate))})` : ''}</dd></div>` : ''}
           <div><dt>주문자</dt><dd>${esc(b.name || '')} · <a href="tel:${esc(b.phone || '')}">${esc(phoneFmt(b.phone))}</a><br><a href="mailto:${esc(b.email || '')}">${esc(b.email || '')}</a>${o.user_id ? ' · 회원' : ' · 비회원'}</dd></div>
