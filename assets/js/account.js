@@ -78,10 +78,12 @@
     const list = Object.keys(SOC_ICON).map((p) => [p, PM_SHOP.socialState(p)]).filter(([, s]) => s !== 'off');
     box.hidden = !list.length;
     if (!list.length) return;
-    const soon = list.every(([, s]) => s === 'soon');
+    const wait = list.filter(([, s]) => s === 'soon').map(([p]) => p);   // 흐리게 잠긴 곳
+    const soon = wait.length === list.length;
     const draw = () => {
       const line = `<p class="soc-or"><span>${esc(t(join ? 'socOrMail' : 'socOr'))}</span></p>`;
-      const btns = `<div class="soc${soon ? ' is-soon' : ''}">${list.map(([p, s]) => `<button class="soc__b is-${p}" type="button" data-soc="${p}"${s === 'soon' ? ' disabled' : ''}>${SOC_ICON[p]}<span>${esc(t(`${join ? 'socJoin' : 'socLogin'}_${p}`))}</span></button>`).join('')}</div>${soon ? `<p class="soc-note">${esc(t('socSoon'))}</p>` : ''}`;
+      const note = soon ? t('socSoon') : wait.length ? t('socSoonSome', { names: wait.map((p) => t(`socName_${p}`)).join(' · ') }) : '';
+      const btns = `<div class="soc">${list.map(([p, s]) => `<button class="soc__b is-${p}${s === 'soon' ? ' is-soon' : ''}" type="button" data-soc="${p}"${s === 'soon' ? ' disabled' : ''}>${SOC_ICON[p]}<span>${esc(t(`${join ? 'socJoin' : 'socLogin'}_${p}`))}</span></button>`).join('')}</div>${note ? `<p class="soc-note">${esc(note)}</p>` : ''}`;
       box.innerHTML = join ? btns + line : line + btns;
     };
     draw();
@@ -90,7 +92,7 @@
       const b = e.target.closest('[data-soc]');
       if (!b || b.disabled) return;
       showErr(form, null);
-      const all = [...box.querySelectorAll('[data-soc]')];
+      const all = [...box.querySelectorAll('[data-soc]:not(.is-soon)')];
       all.forEach((x) => { x.disabled = true; });
       const n = nextUrl();
       try {
@@ -100,7 +102,7 @@
         all.forEach((x) => { x.disabled = false; });
       }
     });
-    window.addEventListener('pageshow', (e) => { if (e.persisted && !soon) box.querySelectorAll('[data-soc]').forEach((x) => { x.disabled = false; }); });   // 로그인하다 '뒤로' 왔을 때
+    window.addEventListener('pageshow', (e) => { if (e.persisted) box.querySelectorAll('[data-soc]:not(.is-soon)').forEach((x) => { x.disabled = false; }); });   // 로그인하다 '뒤로' 왔을 때
   };
   /* 그 회사에서 돌아온 주소(?sns=…&code=… 또는 error=…)를 읽고 주소창은 바로 정리 (새로고침해도 다시 처리하지 않게) */
   const socialBack = () => {
