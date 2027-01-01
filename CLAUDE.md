@@ -472,6 +472,8 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - 서버: supabase/web55_social_login.sql — **2027-01-02 적용함** (사장님 승인 '서버 설정 적용' · 오픈 전 간편 가입 막기 · 이메일 없는 회원의 번호 지키기 · 가입 적립금 번호마다 한 번 · 실제 DB 에서 되돌리는 시험으로 확인) · web45 · web50 을 다시 실행하면 web55 도 다시
   Supabase 설정(사장님이 키를 직접 넣음 — 키는 채팅 · 저장소에 두지 않음): Authentication › Sign In / Providers 에 Kakao · Google · 사용자 지정 OIDC `custom:naver`(발급자 `https://nid.naver.com` · 범위 openid · 이메일 없이 허용) · URL Configuration 의 Redirect URLs 에 `https://plantmatter.kr/**` · `https://m.plantmatter.kr/**` (2027-01-02 넣음)
   **카카오 키 넣음 (2027-01-02 · 사장님 지시 '너가 넣어')** — Supabase Kakao 켬 · 이메일 없이 허용 · shop.js `social.kakao: true` · 클라이언트 시크릿이 채팅에 남았으므로 **카카오에서 재발급해 Supabase 에 새로 넣을 것** · 네이버 · 구글 키는 아직 없음
+  **카카오 실제 로그인 확인함 (2027-01-02 · 사장님 계정으로 '추가 정보' 화면까지)** — 카카오 디벨로퍼스 동의항목(닉네임 · 프로필 사진 · 카카오계정 이메일)이 하나라도 꺼져 있으면 카카오 화면에 KOE205 (이메일은 비즈 앱이어야 켤 수 있음)
+  **Supabase 기본 주소(Site URL) = https://plantmatter.kr** (2027-01-02 사장님 승인 · 예전 http://localhost:3000 — 로그인 정보가 만료된 채 돌아온 손님이 열리지 않는 주소로 갔음) · 앱과 함께 쓰는 설정
   카카오가 안 되면 Supabase auth_logs 의 오류 글을 볼 것: 'user management has to be configured' = 카카오 디벨로퍼스의 카카오 로그인 사용 설정이 OFF
   세 회사에 등록할 돌아오는 주소(Callback) = `https://qssrtzvipwvxcfszxomo.supabase.co/auth/v1/callback`
 - **개인정보처리방침 · 공지 · 동의 문구 = 2027-01-15 시행으로 게시함** (사장님 승인 2027-01-02 '개정안 게시'): 처리 항목 '간편 로그인 · 가입' 줄 · 표 아래 문단 · 보유 기간 줄 · 13. 변경 문단 / 공지 '네이버 · 카카오 · 구글 로그인 및 개인정보처리방침 개정 안내' (한 · 영 · 일)
