@@ -20,7 +20,7 @@
   let contact = '';
   let cxOpen = false;
   let myRv = null;   // 이 주문으로 쓴 리뷰 { 제품 id: 리뷰 } (reviews.js · 사장님 지시 2027-01-01) — 비회원 주문만 · 회원 주문은 마이페이지에서
-  const rvHtml = (id) => { const b = window.PM_REVIEWS && order.status === 'delivered' && !order.member && !order.test ? window.PM_REVIEWS.btnHtml(id, myRv) : ''; return b ? `<span class="rv-item">${b}</span>` : ''; };
+  const rvHtml = (id) => { const b = window.PM_REVIEWS && order.status === 'delivered' && !order.member && !order.test ? window.PM_REVIEWS.btnHtml(id, myRv, true) : ''; return b ? `<span class="rv-item">${b}</span>` : ''; };
   const loadRv = async () => {
     const o = order;
     if (!window.PM_REVIEWS || !o || o.status !== 'delivered' || o.member || o.test) return;
