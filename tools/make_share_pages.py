@@ -200,7 +200,7 @@ def page_html(p, img_url):
   <meta name="description" content="{e(desc)}">
   <meta name="robots" content="noindex">
   <link rel="canonical" href="{SITE}/product/?{e(q)}">
-  <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png?v=3">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png?v=4">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="PLANT MATTER">
   <meta property="og:title" content="{e(title)}">
