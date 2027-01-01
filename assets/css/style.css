@@ -2370,3 +2370,9 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 @media (hover: hover) { .perk__card:hover .perk__go svg { transform: translateX(3px); } }
 .perk__card:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .perk__code { margin-top: 20px; }
+
+/* ---------- 결제 화면 '주문자 정보와 같음' = 시안 A '회색 글씨형' (사장님 지시 2027-01-01) ----------
+   체크하면 받는 분 · 휴대폰 번호가 주문자 것으로 채워지고 회색 · 고칠 수 없음 (checkout.js syncSame) · 체크를 풀면 원래 입력 칸 */
+.co__recv.is-same .field label { color: #b0b0ad; }
+body:not(.page-adm) .co__recv.is-same .field input { border-bottom-color: #ececea; color: #9a9a97; cursor: default; }
+.co__recv.is-same .field input::placeholder { color: transparent; }   /* 주문자 칸이 아직 비어 있으면 '숫자만 입력' 안내 없이 빈 칸 */

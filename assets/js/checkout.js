@@ -406,11 +406,26 @@
 
   /* ---------- 입력 칸 ---------- */
   const check = window.PM_FORM.bind(form);
+  /* '주문자 정보와 같음' = 받는 분 · 휴대폰 번호를 주문자 것으로 채우고 회색 · 고칠 수 없게 (사장님 지시 2027-01-01 · 시안 A)
+     주문자 칸을 고치면 바로 따라 바뀜 · 체크를 풀면 전에 따로 적어 둔 값(없으면 빈 칸)으로 */
+  const RECV = { recvName: 'buyerName', recvPhone: 'buyerPhone' };
+  let ownRecv = {};   // 체크하기 전에 따로 적어 둔 받는 분
   const syncSame = () => {
-    recvEl.hidden = sameBox.checked;
-    F.recvName.required = F.recvPhone.required = !sameBox.checked;
+    const same = sameBox.checked;
+    recvEl.classList.toggle('is-same', same);
+    Object.entries(RECV).forEach(([to, from]) => {
+      const el = F[to];
+      el.required = !same;
+      el.readOnly = same;
+      if (same) { el.value = F[from].value; el.tabIndex = -1; check.setErr(el, null); } else el.removeAttribute('tabindex');
+    });
   };
-  sameBox.addEventListener('change', syncSame);
+  sameBox.addEventListener('change', () => {
+    Object.keys(RECV).forEach((k) => { if (sameBox.checked) ownRecv[k] = F[k].value; else F[k].value = ownRecv[k] || ''; });
+    syncSame();
+  });
+  Object.values(RECV).forEach((k) => ['input', 'change'].forEach((ev) => F[k].addEventListener(ev, () => { if (sameBox.checked) syncSame(); })));
+  window.addEventListener('pageshow', syncSame);   // 뒤로 가기 · 새로고침으로 브라우저가 칸을 되살렸을 때도 맞춤
 
   const fillEmpty = (values) => Object.entries(values).forEach(([k, v]) => { if (v && F[k] && !F[k].value) F[k].value = v; });
   /* 다시 결제하러 온 경우: 방금 쓴 정보를 다시 채워 둠 (이 탭 안에서만) */
@@ -437,8 +452,9 @@
     if (!o) return;
     const v = o.fill();
     sameBox.checked = v.same;
-    syncSame();
     ['recvName', 'recvPhone', 'zip', 'addr', 'addr2'].forEach((k) => { if (k in v) { F[k].value = v[k] || ''; check.setErr(F[k], null); } });
+    if (v.same) ownRecv = {};
+    syncSame();
     picked = key;
     renderPick();
     if (key === 'new') F.zip.focus();
@@ -478,8 +494,9 @@
       if (!form.hidden) { renderSummary(); setupPts(); setupCpn(); }
       const [c, extras] = await Promise.all([A.getCustomer().catch(() => null), A.listAddresses().catch(() => [])]);
       fillEmpty({ buyerName: c && c.real_name, buyerEmail: u.email, buyerPhone: c && c.phone, zip: c && c.zip, addr: c && c.addr, addr2: c && c.addr2 });   // 주문자 이름 = 회원 정보의 이름 (가입할 때 받음 · supabase/web45)
+      syncSame();   // 채운 주문자 이름 · 번호를 받는 분 칸에도
       /* 기본 배송지로 채워졌고 받는 분이 저장돼 있으면 받는 분 · 연락처도 (아직 아무것도 안 쓴 경우만) */
-      if (c && c.addr && c.ship_name && !(prev && prev.ship) && !F.recvName.value && F.zip.value === c.zip && F.addr.value.trim() === c.addr) {
+      if (c && c.addr && c.ship_name && !(prev && prev.ship) && (sameBox.checked || !F.recvName.value) && F.zip.value === c.zip && F.addr.value.trim() === c.addr) {
         const v = defaultFill(c);
         sameBox.checked = false;
         syncSame();
