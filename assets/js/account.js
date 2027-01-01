@@ -63,6 +63,56 @@
     setTimeout(() => { btn.disabled = false; }, 60000);
   });
 
+  /* ---------- 네이버 · 카카오 · 구글 (사장님 지시 2027-01-02 · 시안 A '아래에 버튼 세 개') ----------
+     로그인 화면은 [로그인] 아래 · 회원가입 화면은 맨 위 · 누를 수 있는지는 shop.js socialState (정식 오픈 전에는 흐리게 잠김)
+     로고 모양 · 색은 세 회사 규정대로 — 카카오 #FEE500 + 검은 말풍선 · 구글 흰 바탕 + 네 색 G · 네이버 #03C75A + 흰 N */
+  const SOC_ICON = {
+    naver: '<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="#fff" d="M13.6 10.7 6.2 0H0v20h6.4V9.3L13.8 20H20V0h-6.4z"/></svg>',
+    kakao: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#000" d="M12 3C6.48 3 2 6.54 2 10.9c0 2.82 1.87 5.29 4.69 6.69-.15.53-.97 3.42-1 3.64 0 0-.02.17.09.23.11.07.24.02.24.02.32-.04 3.66-2.4 4.24-2.8.56.08 1.14.12 1.74.12 5.52 0 10-3.54 10-7.9S17.52 3 12 3z"/></svg>',
+    google: '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>',
+  };
+  const setupSocial = (form) => {
+    const box = root.querySelector('[data-social]');
+    if (!box || !window.PM_SHOP || !PM_SHOP.socialState) return;
+    const join = box.dataset.social === 'join';
+    const list = Object.keys(SOC_ICON).map((p) => [p, PM_SHOP.socialState(p)]).filter(([, s]) => s !== 'off');
+    box.hidden = !list.length;
+    if (!list.length) return;
+    const soon = list.every(([, s]) => s === 'soon');
+    const draw = () => {
+      const line = `<p class="soc-or"><span>${esc(t(join ? 'socOrMail' : 'socOr'))}</span></p>`;
+      const btns = `<div class="soc${soon ? ' is-soon' : ''}">${list.map(([p, s]) => `<button class="soc__b is-${p}" type="button" data-soc="${p}"${s === 'soon' ? ' disabled' : ''}>${SOC_ICON[p]}<span>${esc(t(`${join ? 'socJoin' : 'socLogin'}_${p}`))}</span></button>`).join('')}</div>${soon ? `<p class="soc-note">${esc(t('socSoon'))}</p>` : ''}`;
+      box.innerHTML = join ? btns + line : line + btns;
+    };
+    draw();
+    PM.onLang(draw);
+    box.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-soc]');
+      if (!b || b.disabled) return;
+      showErr(form, null);
+      const all = [...box.querySelectorAll('[data-soc]')];
+      all.forEach((x) => { x.disabled = true; });
+      const n = nextUrl();
+      try {
+        await A.socialStart(b.dataset.soc, `${location.origin}${location.pathname.replace(/signup\/$/, '')}?sns=${b.dataset.soc}${n ? `&next=${encodeURIComponent(n)}` : ''}`);
+      } catch (err) {
+        showErr(form, A.errorKey(err) || 'errSocial');
+        all.forEach((x) => { x.disabled = false; });
+      }
+    });
+    window.addEventListener('pageshow', (e) => { if (e.persisted && !soon) box.querySelectorAll('[data-soc]').forEach((x) => { x.disabled = false; }); });   // 로그인하다 '뒤로' 왔을 때
+  };
+  /* 그 회사에서 돌아온 주소(?sns=…&code=… 또는 error=…)를 읽고 주소창은 바로 정리 (새로고침해도 다시 처리하지 않게) */
+  const socialBack = () => {
+    const q = new URLSearchParams(location.search);
+    if (!q.get('sns')) return null;
+    const h = new URLSearchParams(location.hash.slice(1));
+    const r = { code: q.get('code'), error: q.get('error') || h.get('error'), errorCode: q.get('error_code') || h.get('error_code') || '', text: q.get('error_description') || h.get('error_description') || '' };
+    ['sns', 'code', 'state', 'error', 'error_code', 'error_description'].forEach((k) => q.delete(k));
+    history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : ''));
+    return r;
+  };
+
   /* 약관 '보기' 펼치기 */
   root.addEventListener('click', (e) => {
     const b = e.target.closest('[data-view-toggle]');
@@ -947,10 +997,69 @@
       panelHooks.perks = window.PM_COUPON.brief(root.querySelector('[data-perks]'));
     }
 
+    /* 간편 로그인으로 처음 온 분: 이름 · 아이디 · 휴대폰 번호 · 동의를 한 번만 받음 (휴대폰 번호 하나 = 계정 하나 · 가입 적립금 중복 방지는 이메일 가입과 같음) */
+    const extraView = root.querySelector('[data-view="extra"]');
+    const extraForm = extraView.querySelector('[data-extra]');
+    const extraCheck = FORM.bind(extraForm);
+    const extraAgree = FORM.bindAgree(extraForm.querySelector('[data-agree-box]'));
+    const extraWho = () => {
+      const p = A.socialOnly();
+      extraView.querySelector('[data-extra-who]').innerHTML = p ? `<i class="is-${p}">${SOC_ICON[p]}</i>${esc(t('socWho', { name: t(`socName_${p}`) }))}` : '';
+    };
+    PM.onLang(extraWho);
+    const openExtra = () => {
+      extraWho();
+      const m = (A.user() && A.user().user_metadata) || {};
+      if (!extraForm.elements.real_name.value && A.socialOnly() === 'google') extraForm.elements.real_name.value = String(m.full_name || '').trim().slice(0, 40);   // 카카오는 별명이라 채우지 않음
+      showErr(extraForm, null);
+      show('extra');
+      window.scrollTo(0, 0);
+    };
+    extraForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      showErr(extraForm, null);
+      if (!extraCheck.validate() || !extraAgree.ok()) return;
+      const F = extraForm.elements;
+      const fail = (input, key) => { extraCheck.setErr(input, key); input.focus(); };
+      busy(extraForm, true);
+      try {
+        if (await A.idAvailable(val(extraForm, 'name')) === false) { fail(F.name, 'errIdTaken'); return; }
+        await A.saveCustomer({ name: val(extraForm, 'name'), phone: val(extraForm, 'phone'), zip: '', addr: '', addr2: '', ...extraAgree.values() });
+        try { await A.setRealName(val(extraForm, 'real_name')); } catch (x) { console.error(x); }   // 회원 정보에서 다시 넣을 수 있음
+        PM.toast(t('welcome'));
+        extraForm.reset();
+        if (!goNext()) openMy();
+      } catch (err) {
+        const key = A.errorKey(err);
+        if (key === 'errIdTaken' || key === 'errIdFormat') fail(F.name, key);
+        else if (key === 'errPhoneTaken') fail(F.phone, 'errPhoneTakenSoc');   // 이미 다른 방법으로 가입한 분
+        else if (key === 'errPhone') fail(F.phone, key);
+        else showErr(extraForm, err);
+      } finally {
+        busy(extraForm, false);
+      }
+    });
+    extraView.querySelector('[data-extra-out]').addEventListener('click', async () => {
+      try { await A.signOut(); extraForm.reset(); extraCheck.clear(); } catch (err) { showErr(extraForm, A.errorKey(err) || 'errNetwork'); }
+    });
+
+    const back = socialBack();   // 네이버 · 카카오 · 구글에서 돌아온 때
     const openMy = async () => {
       showAdminLink();
       const u = A.user();
       if (!u) return;
+      const soc = A.socialOnly();
+      if (soc) {   // 간편 로그인 회원: 가입을 마쳤는지 먼저 보고
+        show('loading');
+        let c;
+        try { c = await A.getCustomer(); } catch (err) { c = undefined; }   // 못 읽으면 마이페이지에서 오류를 보임
+        if (!A.user() || A.user().id !== u.id) return;
+        if (c === null) { openExtra(); return; }
+        if (c && back && back.code) { back.code = null; PM.toast(t('loggedIn')); }
+        if (c && goNext()) return;
+      }
+      root.querySelector('[data-my-go="password"]').hidden = Boolean(soc);   // 비밀번호가 없는 회원
+      infoForm.elements.email.closest('.field').hidden = !u.email;
       show('my');
       showPanel(location.hash.slice(1), false);   // 처음 열 때는 효과 없이
       loadOrders();
@@ -1009,8 +1118,26 @@
     A.onChange(() => { if (window.PM_SHOP && window.PM_SHOP.rsBadge) window.PM_SHOP.rsBadge.refresh(true); });   // 로그인 · 로그아웃하면 상단 숫자도 다시
     const verify = setupVerify(async () => { goNext(); });
 
-    A.ready.then((u) => {
-      if (u && nextUrl()) { location.replace(nextUrl()); return; }
+    setupSocial(loginForm);
+    A.ready.then(async (u) => {
+      if (back) {
+        const fail = (key) => { if (A.user()) openMy(); else { openLogin(); showErr(loginForm, key); } };
+        if (!back.code) {   // 그만두었거나(access_denied) 그 회사 · 서버가 거절
+          fail(A.errorKey({ code: back.errorCode, message: back.text }) || (back.error === 'access_denied' ? 'errSocialStop' : 'errSocial'));
+          return;
+        }
+        try {
+          const before = u && u.id;
+          await A.socialFinish(back.code);   // → onChange 가 마이페이지 또는 '추가 정보'를 엶
+          if (!A.socialOnly()) { PM.toast(t('loggedIn')); if (goNext()) return; }   // 처음 가입하는 중이면 '로그인했습니다'는 아직
+          if (before === A.user().id) openMy();   // 이미 그 계정으로 로그인돼 있었으면 onChange 가 불리지 않음
+        } catch (err) {
+          console.error(err);
+          fail(A.errorKey(err) || 'errSocial');
+        }
+        return;
+      }
+      if (u && nextUrl() && !A.socialOnly()) { location.replace(nextUrl()); return; }
       if (u) openMy(); else openLogin();
     });
 
@@ -1053,7 +1180,8 @@
     const renderInfoView = () => {
       const u = A.user();
       const rows = [
-        [t('fEmail'), maskEmail(u && u.email)],
+        ...(A.socialOnly() ? [[t('socWay'), t(`socName_${A.socialOnly()}`)]] : []),
+        ...(A.socialOnly() && !(u && u.email) ? [] : [[t('fEmail'), maskEmail(u && u.email)]]),   // 이메일을 받지 않은 간편 로그인 회원
         [t('fRealName'), (customer && customer.real_name) || ''],
         [t('fUserId'), (customer && customer.name) || ''],
         [t('fPhone'), maskPhone(customer && customer.phone)],
@@ -1240,6 +1368,7 @@
     const agree = FORM.bindAgree(form.querySelector('[data-agree-box]'));
     const done = () => { setTimeout(() => { location.href = nextUrl() || '/account/'; }, 700); };
     const verify = setupVerify(done);
+    setupSocial(form);
     A.ready.then((u) => { if (u) location.replace(nextUrl() || '/account/'); });   // 이미 로그인 상태
 
     form.addEventListener('submit', async (e) => {

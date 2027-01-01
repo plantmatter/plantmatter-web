@@ -128,12 +128,12 @@ const removePhotos = async (paths: string[]) => {
 
 const view = (r: Row) => ({ id: r.id, productId: r.product_id, orderId: r.order_id, rating: r.rating, body: r.body, photos: r.photos ?? [], at: r.created_at, edited: !!r.edited_at, hidden: r.hidden_reason ?? null, points: r.points ?? 0 });   // points = 이 리뷰로 받은 적립금 (web52 트리거가 정함)
 
-/* 적립금을 받은 리뷰는 수정만 되고 지울 수 없음 (사장님 지시 2027-01-02) — 관리자가 테스트 주문으로 써 본 리뷰는 정리할 수 있게 제외 · 숨기거나 조건에 맞지 않게 고쳐 회수된(0P) 리뷰는 지울 수 있음 */
-const testOrders = async (list: Row[]) => {
-  const ids = [...new Set(list.filter((r) => r.points > 0 && r.order_id).map((r) => String(r.order_id)))];
-  return new Set(ids.length ? (await rows(`shop_orders?id=in.(${ids.map((x) => enc(`"${x}"`)).join(',')})&test=eq.true&select=id`)).map((o) => o.id) : []);
+/* 적립금을 한 번이라도 받은 리뷰는 수정만 되고 지울 수 없음 (사장님 지시 2027-01-02 · 글을 줄여 회수되었거나 테스트 주문이어도) — 관리자가 숨긴 리뷰만 지울 수 있음 (숨기면 적립금은 회수됨) */
+const views = async (list: Row[]) => {
+  const open = list.filter((r) => r.user_id && !r.hidden_at);   // 비회원 리뷰에는 적립금이 없음
+  const paid = new Set(open.length ? (await rows(`shop_points?review_id=in.(${open.map((r) => r.id).join(',')})&kind=eq.review&amount=gt.0&select=review_id`)).map((x) => x.review_id) : []);
+  return list.map((r) => ({ ...view(r), locked: !r.hidden_at && (r.points > 0 || paid.has(r.id)) }));
 };
-const views = async (list: Row[]) => { const t = await testOrders(list); return list.map((r) => ({ ...view(r), locked: r.points > 0 && !t.has(r.order_id) })); };
 
 /* 누구인지: 토큰이 맞으면 회원 · 아니면 비회원 주문 */
 type Who = { uid: string | null; order: Row | null };

@@ -2382,3 +2382,28 @@ body:not(.page-adm) .select select { border-radius: 999px; padding-left: 22px; }
 .co__recv.is-same .field label { color: #b0b0ad; }
 body:not(.page-adm) .co__recv.is-same .field input { border-bottom-color: #ececea; color: #9a9a97; cursor: default; }
 .co__recv.is-same .field input::placeholder { color: transparent; }   /* 주문자 칸이 아직 비어 있으면 '숫자만 입력' 안내 없이 빈 칸 */
+
+/* ---------- 네이버 · 카카오 · 구글 로그인 · 회원가입 = 시안 A '아래에 버튼 세 개' (사장님 지시 2027-01-02) ----------
+   account.js setupSocial 이 그림 · 로그인 화면은 [로그인] 아래 '또는' + 버튼 셋 · 회원가입 화면은 맨 위 버튼 셋 + '또는 이메일로 가입'
+   색 · 로고는 세 회사 규정 그대로 (로고의 모양 · 색 · 바탕색을 바꾸지 말 것) · 정식 오픈 전(.is-soon)에는 흐리게 잠김 */
+.soc { display: grid; gap: 10px; }
+.soc__b { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 52px; padding: 0 48px; border: 1px solid transparent; border-radius: 999px; font: inherit; font-size: 15px; font-weight: 400; letter-spacing: .01em; white-space: nowrap; cursor: pointer; transition: filter .3s var(--ease); }
+.soc__b svg { position: absolute; left: 24px; width: 18px; height: 18px; }
+.soc__b.is-naver { background: #03c75a; color: #fff; }
+.soc__b.is-naver svg { left: 25px; width: 15px; height: 15px; }
+.soc__b.is-kakao { background: #fee500; color: rgba(0, 0, 0, .85); }
+.soc__b.is-kakao svg { left: 23px; width: 20px; height: 20px; }
+.soc__b.is-google { background: #fff; border-color: #747775; color: #1f1f1f; }
+.soc__b:not(:disabled):hover { filter: brightness(.96); }
+.soc__b:disabled { cursor: default; }
+.soc.is-soon .soc__b { opacity: .36; }
+.soc-note { margin-top: 14px; font-size: 13px; color: var(--muted); text-align: center; }
+.soc-or { display: flex; align-items: center; gap: 16px; margin: 30px 0; font-size: 13px; color: var(--muted); }
+.soc-or::before, .soc-or::after { content: ""; flex: 1; height: 1px; background: #e6e6e3; }
+.soc-who { display: flex; align-items: center; justify-content: center; gap: 10px; margin: -14px 0 34px; font-size: 14px; color: var(--mid); }
+.soc-who i { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid transparent; border-radius: 50%; }
+.soc-who i.is-naver { background: #03c75a; }
+.soc-who i.is-kakao { background: #fee500; }
+.soc-who i.is-google { background: #fff; border-color: #747775; }
+.soc-who svg { width: 13px; height: 13px; }
+.soc-who .is-naver svg { width: 10px; height: 10px; }
