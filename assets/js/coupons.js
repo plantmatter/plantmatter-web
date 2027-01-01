@@ -122,18 +122,50 @@
       const left = past ? '' : leftText(c);
       return `<li class="cpn-card${past ? ' is-past' : ''}"><p class="cpn-v">${valueHtml(c)}</p><p class="cpn-nm">${esc(nameOf(c))}</p><p class="cpn-sm">${condHtml(c)}</p><p class="cpn-ft"><span>${esc(past ? foot : untilText(c))}</span>${left ? `<em>${esc(left)}</em>` : ''}</p></li>`;
     };
-    const render = () => {
-      const ready = (list || []).filter((c) => c.state === 'ready');
-      const past = (list || []).filter((c) => c.state !== 'ready');
-      const tab = (k, key, n) => `<button type="button" data-cpn-view="${k}" aria-pressed="${view === k}">${esc(t(key))}${list ? ` <i>${n}</i>` : ''}</button>`;
-      q('[data-cpn-tabs]').setAttribute('aria-label', t('cpnTitle'));
-      q('[data-cpn-tabs]').innerHTML = tab('ready', 'cpnReady', ready.length) + tab('past', 'cpnPast', past.length);
-      code.label();
-      const rows = view === 'ready' ? ready : past;
-      q('[data-cpn-list]').innerHTML = list === undefined ? `<p class="cpn-none">${esc(t('loading'))}</p>` : list === null ? `<p class="cpn-none">${esc(t('cpnLoadFail'))}</p>`
+    const tabsEl = q('[data-cpn-tabs]');
+    const listEl = q('[data-cpn-list]');
+    const rowsOf = (k) => (list || []).filter((c) => (c.state === 'ready') === (k === 'ready'));
+    const renderList = () => {
+      const rows = rowsOf(view);
+      listEl.innerHTML = list === undefined ? `<p class="cpn-none">${esc(t('loading'))}</p>` : list === null ? `<p class="cpn-none">${esc(t('cpnLoadFail'))}</p>`
         : rows.length ? `<ul class="cpn-cards">${rows.map(card).join('')}</ul>` : `<p class="cpn-none">${esc(t(view === 'ready' ? 'cpnEmpty' : 'cpnPastEmpty'))}</p>`;
+    };
+    const render = () => {
+      const tab = (k, key, n) => `<button type="button" data-cpn-view="${k}" aria-pressed="${view === k}">${esc(t(key))}${list ? ` <i>${n}</i>` : ''}</button>`;
+      tabsEl.setAttribute('aria-label', t('cpnTitle'));
+      tabsEl.innerHTML = tab('ready', 'cpnReady', rowsOf('ready').length) + tab('past', 'cpnPast', rowsOf('past').length);
+      code.label();
+      renderList();
       q('[data-cpn-rh]').textContent = t('cpnRules');
       q('.cpn-rules ul').innerHTML = [1, 2, 3, 4, 5, 6, 7].map((n) => `<li>${esc(t(`cpnRule${n}`))}</li>`).join('');
+    };
+    /* 탭을 바꾸면 목록이 옆으로 넘어감 (layout.js PM_SLIDE — 사이트의 다른 탭과 같은 거리 · 시간 · 곡선 · 사장님 지시 2027-01-02)
+       밑줄은 누른 탭으로 미끄러지고, 장수가 달라 목록 높이가 바뀌면 아래 '쿠폰 사용 안내'도 툭 튀지 않고 따라옴 · '동작 줄이기' 설정이면 바로 바뀜 */
+    const MOVE = { duration: 560, easing: 'cubic-bezier(.22, 1, .36, 1)' };
+    let grow = null;
+    const go = (next) => {
+      if (next === view) return;
+      const btn = (k) => tabsEl.querySelector(`[data-cpn-view="${k}"]`);
+      const from = btn(view);
+      const to = btn(next);
+      const move = Boolean(to.animate && from.offsetWidth && to.offsetWidth) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      view = next;
+      from.setAttribute('aria-pressed', 'false');
+      to.setAttribute('aria-pressed', 'true');
+      if (move) to.animate([{ transform: `translateX(${from.offsetLeft - to.offsetLeft}px) scaleX(${from.offsetWidth / to.offsetWidth})` }, { transform: 'none' }], { ...MOVE, pseudoElement: '::after' });
+      const swap = () => {
+        const h0 = listEl.offsetHeight;
+        renderList();
+        if (!move) return;
+        if (grow) grow.cancel();
+        const h1 = listEl.offsetHeight;
+        if (h0 === h1) return;
+        listEl.classList.add('is-moving');
+        const a = listEl.animate([{ height: `${h0}px` }, { height: `${h1}px` }], MOVE);
+        grow = a;
+        a.onfinish = a.oncancel = () => { if (grow === a) { grow = null; listEl.classList.remove('is-moving'); } };
+      };
+      if (window.PM_SLIDE) window.PM_SLIDE([listEl], [listEl], next === 'past' ? 1 : -1, swap); else swap();
     };
     let who = '';
     /* 칸을 열 때마다 다시 읽음 (주문 취소로 돌아온 쿠폰 등) — 이미 보이던 목록은 그대로 둔 채 · 다른 계정이면 비우고 */
@@ -144,12 +176,12 @@
       const next = await mine();
       if (next || !list) { list = next; render(); }
     };
-    box.addEventListener('click', (e) => { const b = e.target.closest('[data-cpn-view]'); if (b && b.dataset.cpnView !== view) { view = b.dataset.cpnView; code.showErr(''); render(); box.querySelector(`[data-cpn-view="${view}"]`).focus({ preventScroll: true }); } });
+    box.addEventListener('click', (e) => { const b = e.target.closest('[data-cpn-view]'); if (b && b.dataset.cpnView !== view) { code.showErr(''); go(b.dataset.cpnView); } });
     const code = codeForm(form, errEl, async () => {
       const next = await mine();   // 목록은 그대로 둔 채 새 쿠폰만 더해지게
       if (next) list = next;
-      view = 'ready';              // '지난 쿠폰'을 보던 중이어도 방금 등록한 쿠폰이 보이게
       render();
+      go('ready');                 // '지난 쿠폰'을 보던 중이어도 방금 등록한 쿠폰이 보이게
     });
     PM.onLang(render);
     render();

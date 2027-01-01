@@ -5,7 +5,7 @@
 모든 페이지를 ja/ 폴더에 한 벌 더 만듭니다. 내용은 똑같고 공유 미리보기 글(제목 · 소개 문구 · 언어)만 일본어입니다.
 한국어 · 영어는 원래 주소(/plant/ 등) 그대로이고, 일본어로 볼 때만 주소가 /ja/plant/ 처럼 바뀝니다 (assets/js/layout.js).
 
-▸ 페이지(HTML)를 고치거나 새로 만든 뒤에는 꼭 다시 실행하세요. ja/ 폴더는 이 스크립트가 통째로 새로 씁니다(직접 고치지 마세요).
+▸ 페이지(HTML)를 고치거나 새로 만든 뒤에는 꼭 다시 실행하세요. ja/ 폴더는 이 스크립트가 모두 새로 씁니다(직접 고치지 마세요).
     python3 tools/make_ja_pages.py
   PC(plantmatter-web)와 모바일(plantmatter-mobile) 저장소에 같은 파일이 있으니 각 저장소에서 실행해 주세요.
 
@@ -14,7 +14,6 @@
 """
 import os
 import re
-import shutil
 import sys
 
 JA_TAGLINE = '他にはない希少な植物と、他にはない多彩な素材'
@@ -89,9 +88,9 @@ def make_ja(html):
 
 
 def main():
+    # 도중에 멈춰도(오류 · 출력이 끊김 · 강제 종료) 일본어 페이지가 빠지지 않게: ① 모두 메모리에서 만든 뒤 → ② 있던 파일 위에 덮어쓰고 → ③ 없어진 페이지만 맨 끝에 지움
+    # (예전엔 ja/ 를 먼저 통째로 지워서, 도중에 멈추면 페이지가 빠진 채 배포됐음 · 2027-01-02)
     out_root = os.path.join(root, 'ja')
-    if os.path.isdir(out_root):
-        shutil.rmtree(out_root)
     pages = []
     for d, dirs, files in os.walk(root):
         rel_d = os.path.relpath(d, root)
@@ -103,17 +102,25 @@ def main():
             if not f.endswith('.html') or (rel_d == '.' and (f in SKIP_FILES or re.match(r'(google|naver)[0-9a-f]+\.html$', f))):   # google… · naver….html = 검색 등록 소유 확인 파일
                 continue
             pages.append(os.path.normpath(os.path.join(rel_d, f)))
+    made = []   # (파일, 내용)
     for rel in sorted(pages):
         src = os.path.join(root, rel)
-        html = open(src, encoding='utf-8').read()
+        old = open(src, encoding='utf-8').read()
         path = page_path(rel)
-        html = set_hreflang(html, path)
-        open(src, 'w', encoding='utf-8').write(html)
-        ja = set_hreflang(make_ja(html), path)
-        dst = os.path.join(out_root, rel)
+        html = set_hreflang(old, path)
+        if html != old:
+            made.append((src, html))
+        made.append((os.path.join(out_root, rel), set_hreflang(make_ja(html), path)))
+    for dst, html in made:
         os.makedirs(os.path.dirname(dst), exist_ok=True)
-        open(dst, 'w', encoding='utf-8').write(ja)
-        print('ja/' + rel.replace(os.sep, '/'))
+        open(dst, 'w', encoding='utf-8').write(html)
+    keep = {dst for dst, _ in made}
+    for d, _, files in os.walk(out_root, topdown=False):
+        for f in files:
+            if os.path.join(d, f) not in keep:
+                os.remove(os.path.join(d, f))
+        if not os.listdir(d):
+            os.rmdir(d)
 
     # 검색엔진용 사이트 목록에 일본어 첫 페이지 추가 (PC만 · 이미 있으면 그대로)
     sm = os.path.join(root, 'sitemap.xml')
@@ -125,6 +132,8 @@ def main():
             entry = f'  <url>\n    {loc}\n' + ((m.group(1) or '') if m else '') + '  </url>\n'
             s = s.replace('</urlset>', entry + '</urlset>')
             open(sm, 'w', encoding='utf-8').write(s)
+    for rel in sorted(pages):
+        print('ja/' + rel.replace(os.sep, '/'))
     print(f'{len(pages)} pages → ja/', file=sys.stderr)
 
 
