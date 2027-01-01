@@ -204,7 +204,7 @@
         <div class="field"><label class="sr-only" for="rvw-b">${esc(t('rvText'))}</label><textarea id="rvw-b" name="body" rows="4" maxlength="${MAX_TEXT}" placeholder="${esc(t('rvPh'))}">${esc(review ? review.body : '')}</textarea></div>
         <div class="rvw__ph" data-rv-ph></div>
         ${guest || (review && review.hidden) ? '' : '<div class="rv-pts rv-pts--w" data-rv-pts></div>'}
-        <p class="rvw__note">${esc(t('rvPublic'))}${guest ? ` ${esc(t('rvPtsGuest'))}` : test || (review && review.hidden) ? '' : ` ${esc(t('rvDelNo'))}`}${test ? '<br>테스트 주문이지만 지금은 적립금이 쌓입니다. 확인한 뒤 리뷰를 지우면 적립금도 회수됩니다.' : ''}</p>
+        <p class="rvw__note">${esc(t('rvPublic'))}${guest ? ` ${esc(t('rvPtsGuest'))}` : review && review.hidden ? '' : ` ${esc(t('rvDelNo'))}`}${test ? '<br>테스트 주문이지만 지금은 적립금이 쌓입니다. 정리하실 때는 이용자 관리 › 리뷰에서 숨기시면 적립금이 회수되고, 그 뒤에는 이 창에서 지우실 수 있습니다.' : ''}</p>
         <p class="field__err ocx__err" aria-live="polite"></p>
         <div class="ocx__btns"><button class="btn-line" type="button" data-rv-close>${esc(t('cancel'))}</button><button class="btn-buy" type="submit">${esc(t(review ? 'rvSave' : 'rvSubmit'))}</button></div>
         ${review && !review.locked ? `<p class="rvw__del"><button class="rv-link" type="button" data-rv-del>${esc(t('rvDel'))}</button></p>` : ''}
@@ -263,7 +263,7 @@
       if (x) { const [gone] = photos.splice(Number(x.dataset.rvX), 1); if (gone && gone.blob) URL.revokeObjectURL(gone.url); err.textContent = ''; paintPh(); return; }
       const del = e.target.closest('[data-rv-del]');
       if (!del || busy) return;
-      if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = had ? t('rvDelSurePts', { n: had }) : t('rvDelSure'); return; }   // 두 번 눌러야 지움
+      if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = t('rvDelSure'); return; }   // 두 번 눌러야 지움
       busy = true; go.disabled = true; del.disabled = true;
       const r = await send({ action: 'remove', id: review.id, ...(guest || {}) }, guest ? null : await token());
       busy = false; go.disabled = false; del.disabled = false;
