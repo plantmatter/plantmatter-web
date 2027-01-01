@@ -469,7 +469,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - **지금 (2027-01-02) = 카카오 · 구글이 손님에게 열림** (shop.js `social.kakao` · `social.google` · `socialFrom` 2027-01-02 · 둘 다 사장님이 실제로 로그인해 확인함) · **네이버는 `'test'` = 시험 주소에서만** (사장님 시험 · 네이버 검수 승인 뒤 true)
   `social` 값이 `'test'` 면 시험 주소 `/account/?social=test` 에서만 그 버튼이 보임 (손님에게는 안 보임)
   **구글 화면의 '(…)로 이동' = plantmatter.kr** (사장님 지시 2027-01-02 '이상한 숫자랑 영어 막 뜨고'): Supabase 를 거치면 구글이 `qssr….supabase.co(으)로 이동`이라고 보여 줌 → 구글이 우리 주소(/account/)로 바로 돌려주고 확인서(id_token)로 로그인 (auth.js `GOOGLE` · `googleBack` · `googleFinish`)
-  구글 콘솔 '승인된 리디렉션 URI' 에 `https://plantmatter.kr/account/` · `https://m.plantmatter.kr/account/` 가 있어야 함 (사장님이 넣음 · supabase.co 주소도 지우지 말 것) · `GOOGLE.on` = 'test' 면 `?social=test` 에서만 새 방식, true 면 모두 · 클라이언트 ID 는 공개 값(시크릿 아님) · 구글 클라이언트를 새로 만들면 Supabase 와 auth.js 의 ID 를 함께 바꿀 것
+  구글 콘솔 '승인된 리디렉션 URI' 에 `https://plantmatter.kr/account/` · `https://m.plantmatter.kr/account/` 가 있어야 함 (사장님이 넣음 · supabase.co 주소도 지우지 말 것) · **지금은 모두 새 방식**(`GOOGLE.on: true` · 사장님 실제 로그인 확인 2027-01-02) · 'test' 로 바꾸면 `?social=test` 에서만 새 방식이고 나머지는 예전 방식(Supabase 거침) · 클라이언트 ID 는 공개 값(시크릿 아님) · 구글 클라이언트를 새로 만들면 Supabase 와 auth.js 의 ID 를 함께 바꿀 것
   **구글 키 넣음 (2027-01-02 · 사장님이 직접)** — 가짜 코드로 ID · 시크릿 · 돌아오는 주소가 맞는 것 확인 → 시험 주소로 사장님 실제 로그인 성공 → 같은 날 `google: true` · 구글 콘솔 '대상'이 '테스트' 상태면 등록한 계정만 로그인되므로(access_denied) '앱 게시'가 되어 있어야 함 · 구글 브랜딩에 로고를 올리면 심사를 받아야 할 수 있어 비워 둠
 - **(예전) 세 버튼이 흐리게 잠겨 보임 + '정식 오픈 후 이용하실 수 있습니다'** (결제 에스크로 · 회원가입 버튼과 같은 방식) — shop.js `config.social` (그 회사 키를 Supabase 에 넣은 곳만 true) · `socialState`
   **오픈할 때**: `joinOpen: true` 와 함께 저절로 열림 (`social` 이 true 인 곳만 보이고 false 인 곳은 안 보임) · 오픈 전 확인은 `/account/?social=test` (true 인 곳만 눌러짐 · 새 가입은 서버가 `signup_closed` 로 막음)
