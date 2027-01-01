@@ -242,7 +242,9 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - **'결제 서비스 준비 중' 안내는 내림 (사장님 지시 2026-12-28 '이거 지우자' · 첫 실결제 확인 뒤)** — shop.js `config.payNotice: false` · 예전(2026-12-23 '안내만 올려두고 버튼은 열어놔')엔 true 로 장바구니 합계 아래 · 주문/결제 화면 제목 아래에 '결제 서비스 준비 중입니다 · 지금은 결제가 되지 않을 수 있습니다. 결제가 되지 않으면 알려 주세요. [1:1 문의하기]' (i18n `payNotice*` · `.co__closed--soft`) · 다시 띄우려면 true
 - **결제 열림 (지금 · 2027-01-02)** (사장님 지시 2027-01-02 '아니 지금부터 우선은 다 열어두자'): 서버 `PAY_OPEN = true` · 두 저장소 shop.js `payOpen: true` — 다시 막으려면 아래처럼 둘 다 false
 - **지금은 카드만 받음 — 계좌이체 · 무통장입금은 뺌** (사장님 지시 2027-01-02 '카드만 받기' · 현금 결제는 손님이 에스크로를 고를 수 있어야 하는데 에스크로가 2027-01-08 에 올라가므로): shop.js `cashOpen: false`(결제 화면에서 두 칸을 빼고 안내 i18n `payNoteCard`) + 결제 서버 `CASH_OPEN = false`(→ 503 `cash_closed`) · 도움말 답(help.js)도 '1월 8일부터'
-  **1월 8일에 에스크로를 올릴 때 네 값을 함께 true**: shop.js `cashOpen` · `escrowOpen` + 서버 `CASH_OPEN` · `ESCROW_OPEN` · 도움말 답을 세 가지 수단으로 되돌림 · 에스크로가 늦어지면 날짜 글도 고칠 것
+  **1월 8일에 에스크로를 올릴 때 네 값을 함께 true** (사장님 지시 2027-01-02 '1월 8일에 함께 열기' — 가지 `claude/escrow` 의 '고르기는 잠긴 채'보다 이 결정이 나중 것): shop.js `cashOpen` · `escrowOpen` + 서버 `CASH_OPEN` · `ESCROW_OPEN` · 도움말 답을 세 가지 수단으로 되돌림
+  순서: ① 에스크로 기능을 올리되 손님에게는 카드만 (테스트 상품 pm-test-… 만 든 주문은 `cashOpen` · `CASH_OPEN` 이 false 여도 계좌이체를 고를 수 있게 — 지금은 이 예외가 없음) ② 사장님이 테스트 상품으로 소액 계좌이체 + 에스크로 결제 → 배송 등록 · 구매 확정 · 이니시스 통보(escrow-noti)까지 확인 ③ **잘 되면** 네 값을 true · 안 되거나 그날 안에 못 끝내면 카드만 받는 채로 두고 '1월 8일부터' 글(i18n `payNoteCard` · `escSoonNote` · help.js)을 어떻게 고칠지 여쭐 것
+  2027-01-08 예약 작업의 글은 이 결정 전에 쓴 것(고르기는 잠가 둠 · 결제가 열려 있으면 여쭙기)이고 다른 대화에서 만든 예약이라 여기서 고치지 못했음
 - **(예전) 정식 오픈 전 — 결제를 막아 둠** (사장님 지시 2026-12-31 '정식 오픈 전에는 결제는 불가능하게'): 사이트 shop.js `config.payOpen: false` + 결제 서버 shop-payment `PAY_OPEN = false` (둘 다 — 화면을 거치지 않은 주문도 503 `closed` · 막기 전에 띄워 둔 결제창도 승인하지 않아 돈이 빠지지 않음)
   **오픈할 때**: 서버 `PAY_OPEN = true` → shop-payment 다시 배포(verify_jwt=false) → 두 저장소 shop.js `payOpen: true` · 배포 버전 올림 · make_ja_pages · make_share_pages → 적은 금액으로 실결제 한 번 확인 · 가상계좌 입금통보 · 주문 조회 · 취소 · 발송 · 재입고 알림은 막혀 있는 동안에도 됨
 - **회원가입 열림 (지금 · 2027-01-02 · 같은 지시)**: DB `private.shop_signup_open()` = true (supabase/web58_signup_open.sql) · 두 저장소 shop.js `joinOpen: true` — 다시 막으려면 둘 다 false
@@ -470,6 +472,8 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - 서버: supabase/web55_social_login.sql — **2027-01-02 적용함** (사장님 승인 '서버 설정 적용' · 오픈 전 간편 가입 막기 · 이메일 없는 회원의 번호 지키기 · 가입 적립금 번호마다 한 번 · 실제 DB 에서 되돌리는 시험으로 확인) · web45 · web50 을 다시 실행하면 web55 도 다시
   Supabase 설정(사장님이 키를 직접 넣음 — 키는 채팅 · 저장소에 두지 않음): Authentication › Sign In / Providers 에 Kakao · Google · 사용자 지정 OIDC `custom:naver`(발급자 `https://nid.naver.com` · 범위 openid · 이메일 없이 허용) · URL Configuration 의 Redirect URLs 에 `https://plantmatter.kr/**` · `https://m.plantmatter.kr/**` (2027-01-02 넣음)
   **카카오 키 넣음 (2027-01-02 · 사장님 지시 '너가 넣어')** — Supabase Kakao 켬 · 이메일 없이 허용 · shop.js `social.kakao: true` · 클라이언트 시크릿이 채팅에 남았으므로 **카카오에서 재발급해 Supabase 에 새로 넣을 것** · 네이버 · 구글 키는 아직 없음
+  **카카오 실제 로그인 확인함 (2027-01-02 · 사장님 계정으로 '추가 정보' 화면까지)** — 카카오 디벨로퍼스 동의항목(닉네임 · 프로필 사진 · 카카오계정 이메일)이 하나라도 꺼져 있으면 카카오 화면에 KOE205 (이메일은 비즈 앱이어야 켤 수 있음)
+  **Supabase 기본 주소(Site URL) = https://plantmatter.kr** (2027-01-02 사장님 승인 · 예전 http://localhost:3000 — 로그인 정보가 만료된 채 돌아온 손님이 열리지 않는 주소로 갔음) · 앱과 함께 쓰는 설정
   카카오가 안 되면 Supabase auth_logs 의 오류 글을 볼 것: 'user management has to be configured' = 카카오 디벨로퍼스의 카카오 로그인 사용 설정이 OFF
   세 회사에 등록할 돌아오는 주소(Callback) = `https://qssrtzvipwvxcfszxomo.supabase.co/auth/v1/callback`
 - **개인정보처리방침 · 공지 · 동의 문구 = 2027-01-15 시행으로 게시함** (사장님 승인 2027-01-02 '개정안 게시'): 처리 항목 '간편 로그인 · 가입' 줄 · 표 아래 문단 · 보유 기간 줄 · 13. 변경 문단 / 공지 '네이버 · 카카오 · 구글 로그인 및 개인정보처리방침 개정 안내' (한 · 영 · 일)
