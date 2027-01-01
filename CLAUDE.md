@@ -460,7 +460,7 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - **'리뷰 운영 기준' 다섯 줄(쓸 수 있는 분 · 보이는 기간 · 별점 · 숨기는 기준 · 이의 제기)은 지우지 말 것** — 2026-07-21 시행 전자상거래법 시행령이 리뷰를 보여 주는 쇼핑몰에 작성 권한 · 게시 기간 / 별점 기준 / 삭제 기준 / 이의 제기 절차를 알리게 함(기사로 확인 · 조문 원문은 직접 못 봄) · 기준을 바꾸면 i18n `rvRule*` · 이용약관 제20조의2 · admin-users.js `RV_REASONS` · i18n `rvR_*` · DB 사유 목록 · 서버를 같게
 - 저장: 표 `shop_reviews` · 읽기 함수 `product_reviews` · 숨기기 `admin_review_hide` · 사진 버킷 `review-photos` (supabase/web51 · 표는 관리자만 읽음) · 쓰기 = Edge Function `shop-reviews`(verify_jwt=false · mine · save · remove · sweep) · 상품 · 회원을 지우면 리뷰도 지워지고 사진은 트리거 `shop_review_gone` 이 정리
   화면 = assets/js/reviews.js (두 저장소 같은 파일 · `PM_REVIEWS`) · product.js · account.js `rvHtml` · order-lookup.js · i18n `rv*` · style.css '제품 리뷰' 묶음
-- 이용약관 제20조의2 · 부칙 ⑥ · 개인정보처리방침 '제품 리뷰' 항목 = **2027-01-15 시행** (그날이 지나면 두 화면 위쪽의 '개정 예정' 표기를 '개정'으로)
+- 이용약관 제20조의2 · 부칙 ⑥ · 개인정보처리방침 '제품 리뷰' 항목 = **2027-01-15 시행** (그날이 지나면 두 화면 위쪽의 '개정 예정' 표기를 '개정'으로) · 공지 '제품 리뷰 도입 및 약관 · 개인정보처리방침 개정 안내' 2027-01-01 게시 (한 · 영 · 일)
 
 ## 주소 찾기 (카카오 우편번호 서비스)
 
