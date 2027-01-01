@@ -2388,7 +2388,7 @@ body:not(.page-adm) .co__recv.is-same .field input { border-bottom-color: #ecece
 .soc__b.is-google { background: #fff; border-color: #747775; color: #1f1f1f; }
 .soc__b:not(:disabled):hover { filter: brightness(.96); }
 .soc__b:disabled { cursor: default; }
-.soc.is-soon .soc__b { opacity: .36; }
+.soc__b.is-soon { opacity: .36; }
 .soc-note { margin-top: 14px; font-size: 13px; color: var(--muted); text-align: center; }
 .soc-or { display: flex; align-items: center; gap: 16px; margin: 30px 0; font-size: 13px; color: var(--muted); }
 .soc-or::before, .soc-or::after { content: ""; flex: 1; height: 1px; background: #e6e6e3; }
