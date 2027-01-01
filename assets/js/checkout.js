@@ -173,6 +173,12 @@
   };
   /* ---------- 에스크로 고르기 (사장님 지시 2026-12-31 시안 B 체크형) ----------
      계좌이체 · 무통장입금일 때만 결제 수단 아래에 · 지금은 보이기만 하고 잠겨 있음 (시안 B '오픈 안내형') · 에스크로 결제 기능은 claude/escrow 가지에 있음 → 2027-01-08 에 합침 */
+  /* 계좌이체 · 무통장입금 잠시 빼기 (사장님 지시 2027-01-02 '카드만 받기' — 에스크로가 열릴 때까지) · shop.js config.cashOpen · 결제 서버 CASH_OPEN 과 같게 */
+  if (paySec && S.config.cashOpen !== true) {
+    paySec.querySelectorAll('input[value="BANK"], input[value="VBANK"]').forEach((i) => i.closest('.co-pay__opt').remove());
+    const note = paySec.querySelector('.co-pay__note');
+    if (note) { note.dataset.i18n = 'payNoteCard'; note.textContent = t('payNoteCard'); }
+  }
   let escBox = null;
   const payMethod = () => (form.querySelector('input[name="payMethod"]:checked') || {}).value || 'CARD';
   function syncEsc() {
@@ -588,6 +594,8 @@
         showPayErr(t('paySoldout', { name: p ? S.nameOf(p, PM.getLang()) : '' }));
       } else if (d.error === 'closed') {   // 정식 오픈 전 (shop-payment PAY_OPEN)
         showPayErr(t('payClosedText'));
+      } else if (d.error === 'cash_closed') {   // 카드만 받는 동안 (shop-payment CASH_OPEN)
+        showPayErr(t('payNoteCard'));
       } else if (d.error === 'preorder_mix') {
         showPayErr(t('preMixNote'));
       } else if (d.error === 'invalid' && (d.fields || []).includes('preorderAgree')) {

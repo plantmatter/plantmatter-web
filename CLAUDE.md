@@ -241,6 +241,8 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
   카드사 심사는 카드사마다 끝나는 날이 다를 수 있어 예전엔 다른 카드사 · 계좌이체 · 가상계좌를 '아직 확인 전'으로 적어 두었음 → **결제 확인 완료** (사장님 확인 2026-12-31 '결제는 확인 완료했어') · 실패하면 결과 화면에 이니시스 코드 · 메시지가 그대로 보임 (shop-payment `handleNext`)
 - **'결제 서비스 준비 중' 안내는 내림 (사장님 지시 2026-12-28 '이거 지우자' · 첫 실결제 확인 뒤)** — shop.js `config.payNotice: false` · 예전(2026-12-23 '안내만 올려두고 버튼은 열어놔')엔 true 로 장바구니 합계 아래 · 주문/결제 화면 제목 아래에 '결제 서비스 준비 중입니다 · 지금은 결제가 되지 않을 수 있습니다. 결제가 되지 않으면 알려 주세요. [1:1 문의하기]' (i18n `payNotice*` · `.co__closed--soft`) · 다시 띄우려면 true
 - **결제 열림 (지금 · 2027-01-02)** (사장님 지시 2027-01-02 '아니 지금부터 우선은 다 열어두자'): 서버 `PAY_OPEN = true` · 두 저장소 shop.js `payOpen: true` — 다시 막으려면 아래처럼 둘 다 false
+- **지금은 카드만 받음 — 계좌이체 · 무통장입금은 뺌** (사장님 지시 2027-01-02 '카드만 받기' · 현금 결제는 손님이 에스크로를 고를 수 있어야 하는데 에스크로가 2027-01-08 에 올라가므로): shop.js `cashOpen: false`(결제 화면에서 두 칸을 빼고 안내 i18n `payNoteCard`) + 결제 서버 `CASH_OPEN = false`(→ 503 `cash_closed`) · 도움말 답(help.js)도 '1월 8일부터'
+  **1월 8일에 에스크로를 올릴 때 네 값을 함께 true**: shop.js `cashOpen` · `escrowOpen` + 서버 `CASH_OPEN` · `ESCROW_OPEN` · 도움말 답을 세 가지 수단으로 되돌림 · 에스크로가 늦어지면 날짜 글도 고칠 것
 - **(예전) 정식 오픈 전 — 결제를 막아 둠** (사장님 지시 2026-12-31 '정식 오픈 전에는 결제는 불가능하게'): 사이트 shop.js `config.payOpen: false` + 결제 서버 shop-payment `PAY_OPEN = false` (둘 다 — 화면을 거치지 않은 주문도 503 `closed` · 막기 전에 띄워 둔 결제창도 승인하지 않아 돈이 빠지지 않음)
   **오픈할 때**: 서버 `PAY_OPEN = true` → shop-payment 다시 배포(verify_jwt=false) → 두 저장소 shop.js `payOpen: true` · 배포 버전 올림 · make_ja_pages · make_share_pages → 적은 금액으로 실결제 한 번 확인 · 가상계좌 입금통보 · 주문 조회 · 취소 · 발송 · 재입고 알림은 막혀 있는 동안에도 됨
 - **회원가입 열림 (지금 · 2027-01-02 · 같은 지시)**: DB `private.shop_signup_open()` = true (supabase/web58_signup_open.sql) · 두 저장소 shop.js `joinOpen: true` — 다시 막으려면 둘 다 false
@@ -462,12 +464,12 @@ PC: 이 저장소 (plantmatter.kr) · 모바일: plantmatter-mobile (m.plantmatt
 - **처음 온 분은 '추가 정보' 한 번**(이름 · 아이디 · 휴대폰 번호 · 동의 · 주소는 주문할 때) — 휴대폰 번호 하나 = 계정 하나 · 가입 적립금 번호마다 한 번을 그대로 지키려고 · 끝내지 않고 나가면 다음에 로그인하거나 결제 화면으로 갈 때 다시 이 화면 (account.js `openExtra` · checkout.js)
   이미 가입된 번호면 '전에 가입하신 방법으로 로그인해 주세요' · 카카오 · 구글의 확인된 이메일이 기존 회원 이메일과 같으면 Supabase 가 그 계정에 이어 줌 · 네이버는 이메일을 받지 않음(확인된 이메일인지 알 수 없어 남의 계정에 이어질 위험) → 이어지지 않음
   간편 로그인으로만 쓰는 회원은 회원 정보에 '로그인 방법' 줄 · '비밀번호 변경' 메뉴는 숨김 · 이메일이 없으면 이메일 줄도 숨김 (auth.js `socialOnly`)
-- **지금 (2027-01-02 · 회원가입을 연 뒤) = 카카오만 준비됨 · `socialFrom` 전이라 손님에게는 버튼이 안 보임** · 카카오 디벨로퍼스의 카카오 로그인 사용 설정이 ON 인 것을 확인하면 `socialFrom` 을 2027-01-02 로 바꿔 엶
+- **지금 (2027-01-02) = 카카오만 손님에게 열림** (shop.js `social.kakao` · `socialFrom` 2027-01-02 · 키와 카카오 로그인 ON 은 확인함) · 네이버 · 구글은 키를 넣고 `social` 을 true 로 하면 보임 (그 전에는 버튼이 안 보임)
 - **(예전) 세 버튼이 흐리게 잠겨 보임 + '정식 오픈 후 이용하실 수 있습니다'** (결제 에스크로 · 회원가입 버튼과 같은 방식) — shop.js `config.social` (그 회사 키를 Supabase 에 넣은 곳만 true) · `socialState`
   **오픈할 때**: `joinOpen: true` 와 함께 저절로 열림 (`social` 이 true 인 곳만 보이고 false 인 곳은 안 보임) · 오픈 전 확인은 `/account/?social=test` (true 인 곳만 눌러짐 · 새 가입은 서버가 `signup_closed` 로 막음)
 - 서버: supabase/web55_social_login.sql — **2027-01-02 적용함** (사장님 승인 '서버 설정 적용' · 오픈 전 간편 가입 막기 · 이메일 없는 회원의 번호 지키기 · 가입 적립금 번호마다 한 번 · 실제 DB 에서 되돌리는 시험으로 확인) · web45 · web50 을 다시 실행하면 web55 도 다시
   Supabase 설정(사장님이 키를 직접 넣음 — 키는 채팅 · 저장소에 두지 않음): Authentication › Sign In / Providers 에 Kakao · Google · 사용자 지정 OIDC `custom:naver`(발급자 `https://nid.naver.com` · 범위 openid · 이메일 없이 허용) · URL Configuration 의 Redirect URLs 에 `https://plantmatter.kr/**` · `https://m.plantmatter.kr/**` (2027-01-02 넣음)
-  **카카오 키 넣음 (2027-01-02 · 사장님 지시 '너가 넣어')** — Supabase Kakao 켬 · 이메일 없이 허용 · shop.js `social.kakao: true` (손님에게는 잠긴 채 · 시험 주소에서만 눌러짐) · 클라이언트 시크릿이 채팅에 남았으므로 **정식 오픈 전에 카카오에서 재발급해 Supabase 에 새로 넣을 것** · 네이버 · 구글 키는 아직 없음
+  **카카오 키 넣음 (2027-01-02 · 사장님 지시 '너가 넣어')** — Supabase Kakao 켬 · 이메일 없이 허용 · shop.js `social.kakao: true` · 클라이언트 시크릿이 채팅에 남았으므로 **카카오에서 재발급해 Supabase 에 새로 넣을 것** · 네이버 · 구글 키는 아직 없음
   카카오가 안 되면 Supabase auth_logs 의 오류 글을 볼 것: 'user management has to be configured' = 카카오 디벨로퍼스의 카카오 로그인 사용 설정이 OFF
   세 회사에 등록할 돌아오는 주소(Callback) = `https://qssrtzvipwvxcfszxomo.supabase.co/auth/v1/callback`
 - **개인정보처리방침 · 공지 · 동의 문구 = 2027-01-15 시행으로 게시함** (사장님 승인 2027-01-02 '개정안 게시'): 처리 항목 '간편 로그인 · 가입' 줄 · 표 아래 문단 · 보유 기간 줄 · 13. 변경 문단 / 공지 '네이버 · 카카오 · 구글 로그인 및 개인정보처리방침 개정 안내' (한 · 영 · 일)

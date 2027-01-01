@@ -52,6 +52,8 @@ const SHIPPING = { fee: 4500, freeOver: 50000 as number | null };   // shop.js �
    가상계좌 입금통보 · 주문 조회 · 취소 · 발송 · 재입고 알림은 막지 않음. 오픈할 때 true 로 바꾸고 다시 배포 */
 const PAY_OPEN = true;   // 2027-01-02 엶 (사장님 지시 '지금부터 우선은 다 열어두자') · 다시 막으려면 false + shop.js payOpen: false
 const payClosed = (ids: string[]) => !PAY_OPEN && ids.some((id) => !/^pm-test/.test(id));
+/* 계좌이체 · 무통장입금 받기 (사장님 지시 2027-01-02 '카드만 받기') — 손님이 에스크로를 고를 수 있게 될 때까지 false · 사이트 shop.js config.cashOpen 과 같게 */
+const CASH_OPEN = false;
 const MAX_LINES = 20;
 const MAX_QTY = 99;
 const CREATE_PER_HOUR = 30;   // 같은 곳(IP)에서 1시간에 만들 수 있는 주문 수
@@ -237,6 +239,7 @@ const handleCreate = async (req: Request, b: Record<string, unknown>) => {
   if (!Number.isSafeInteger(couponIn) || couponIn < 0) return json(req, 400, { error: 'invalid', fields: ['coupon'] });
   const methodIn = String(b.method ?? 'CARD');
   const payType = ['CARD', 'BANK', 'VBANK'].includes(methodIn) ? methodIn : 'CARD';
+  if (!CASH_OPEN && payType !== 'CARD') return json(req, 503, { error: 'cash_closed' });   // 카드만 받는 동안
   const site = b.site === 'm' ? 'm' : 'pc';
   if (!HASHKEY) return json(req, 503, { error: 'setup' });
 
