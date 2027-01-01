@@ -23,6 +23,14 @@ returns integer language sql immutable set search_path = '' as $$
 $$;
 revoke all on function private.review_points(text, text[]) from public, anon, authenticated;
 
+/* 테스트 결제 주문으로 쓴 리뷰에도 적립할지 — 관리자 계정만 (사장님 지시 2027-01-01 '테스트에서도 우선은 들어오게 해놔봐')
+   끌 때(정식 오픈 전): 아래를 'select false' 로 바꾸고 → update public.shop_reviews set points = points;  (테스트 리뷰로 쌓인 것만 회수됨) */
+create or replace function private.review_test_ok(p_user uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.app_admins a where a.user_id = p_user);
+$$;
+revoke all on function private.review_test_ok(uuid) from public, anon, authenticated;
+
 /* 지금 받아야 할 금액을 줄에 적음 */
 create or replace function private.shop_review_points_set()
 returns trigger language plpgsql security definer set search_path = '' as $$
@@ -30,8 +38,8 @@ begin
   new.points := case
     when new.user_id is null or new.hidden_at is not null then 0   -- 비회원 · 숨긴 리뷰
     when new.order_id is not null
-     and exists (select 1 from public.shop_orders o where o.id = new.order_id and (o.status <> 'delivered' or coalesce(o.test, false)))
-     and not exists (select 1 from public.shop_orders o where o.user_id = new.user_id and o.status = 'delivered' and not coalesce(o.test, false)
+     and exists (select 1 from public.shop_orders o where o.id = new.order_id and (o.status <> 'delivered' or (coalesce(o.test, false) and not private.review_test_ok(new.user_id))))
+     and not exists (select 1 from public.shop_orders o where o.user_id = new.user_id and o.status = 'delivered' and (not coalesce(o.test, false) or private.review_test_ok(new.user_id))
                        and o.items @> jsonb_build_array(jsonb_build_object('id', new.product_id))) then 0   -- 배송 완료를 되돌림(반품) · 같은 제품을 받은 다른 주문도 없음
     else private.review_points(new.body, new.photos) end;
   return new;

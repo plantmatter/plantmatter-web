@@ -1,7 +1,7 @@
 /* PLANT MATTER — 제품 리뷰 쓰기 · 고치기 · 지우기 (사장님 지시 2027-01-01 · supabase/web51_reviews.sql · 사이트 assets/js/reviews.js)
    배포: verify_jwt = false (비회원도 씀 · 회원은 토큰을 직접 확인)
    쓸 수 있는 분 = 그 제품을 받으신 분 — 배송 완료(수령 완료) 주문에 그 제품이 들어 있어야 함 · 제품마다 한 번
-     회원: 로그인 토큰 → 본인 주문에서 찾음 (관리자 계정은 본인 테스트 주문으로도 써 볼 수 있음 · 적립금 없음) · 비회원: 주문번호 + 주문할 때 쓴 이메일 또는 휴대폰 번호 (주문 조회와 같은 확인)
+     회원: 로그인 토큰 → 본인 주문에서 찾음 (관리자 계정은 본인 테스트 주문으로도 써 볼 수 있음 · 적립금은 web52 review_test_ok) · 비회원: 주문번호 + 주문할 때 쓴 이메일 또는 휴대폰 번호 (주문 조회와 같은 확인)
    식물은 리뷰 없음 — PRODUCT(line) · COLLAB(collab) 제품만
    action  mine   { productId? } + 토큰 · { orderId, contact } → 내 리뷰 (+ 회원이 productId 를 주면 쓸 수 있는 주문)
            save   multipart: productId · rating · body · keep(JSON, 남길 사진) · photo(JPEG 여러 장) + 토큰 또는 orderId · contact
@@ -79,7 +79,7 @@ const guestOrder = async (orderId: unknown, contact: unknown) => {
 };
 const hasItem = (o: Row, productId: string) => (o.items ?? []).some((i: Row) => i.id === productId);
 const isAdmin = async (uid: string) => (await rows(`app_admins?user_id=eq.${enc(uid)}&select=user_id`)).length > 0;
-/* 회원: 그 제품이 든 받으신 주문 가운데 가장 최근 것 · 없으면 관리자 계정만 본인 테스트 주문 (사장님 지시 2027-01-01 · 적립금은 DB 트리거가 0 으로) */
+/* 회원: 그 제품이 든 받으신 주문 가운데 가장 최근 것 · 없으면 관리자 계정만 본인 테스트 주문 (사장님 지시 2027-01-01 · 적립금은 DB 트리거 — web52 review_test_ok 가 꺼져 있으면 0) */
 const memberOrder = async (uid: string, productId: string) =>
   (await findOrder(uid, productId, false)) ?? ((await isAdmin(uid)) ? await findOrder(uid, productId, true) : null);
 const findOrder = async (uid: string, productId: string, test: boolean) =>
