@@ -72,7 +72,7 @@
         ['가격이 보이지 않는 상품이 있어요.', () => `가격 대신 [${t('askBtn')}]가 보이는 상품은 문의를 남겨 주시면 가격을 안내해 드립니다.`],
       ],
       member: [
-        ['적립금은 어떻게 쌓이고 쓰나요?', '회원가입을 마치면 가입 축하 적립금 5,000P를 드리고, 회원 주문이 배송 완료되면 상품 금액의 1%가 적립됩니다. 결제할 때 1원 단위로 바로 쓸 수 있습니다.'],
+        ['적립금은 어떻게 쌓이고 쓰나요?', '회원가입을 마치면 가입 축하 적립금 5,000P를 드리고, 회원 주문이 배송 완료되면 상품 금액의 1%가 적립됩니다. 받으신 제품의 리뷰를 쓰시면 일반 리뷰 300P, 사진 리뷰 500P를 드립니다. 결제할 때 1원 단위로 바로 쓸 수 있습니다.'],
         ['비밀번호를 잊었어요.', () => `로그인 화면의 '${t('forgotPw')}'에서 이메일로 받은 코드로 새 비밀번호를 정할 수 있습니다.`, [() => t('forgotPw'), '/account/reset/']],
         ['회원 탈퇴는 어디서 하나요?', () => `마이페이지 › ${t('accInfo')} 맨 아래 '${t('withdraw')}'에서 할 수 있습니다.`],
       ],
@@ -107,7 +107,7 @@
         ['Some products show no price.', () => `For products showing [${t('askBtn')}] instead of a price, send us an inquiry and we will tell you the price.`],
       ],
       member: [
-        ['How do points work?', 'You receive 5,000 welcome points when you finish signing up, and 1% of the product amount is added as points when a member order is delivered. You can use them right away at checkout.'],
+        ['How do points work?', 'You receive 5,000 welcome points when you finish signing up, and 1% of the product amount is added as points when a member order is delivered. A review of a product you received earns 300 P, or 500 P with a photo. You can use them right away at checkout.'],
         ['I forgot my password.', () => `Use “${t('forgotPw')}” on the login screen — we email you a code to set a new password.`, [() => t('forgotPw'), '/account/reset/']],
         ['How do I delete my account?', () => `Go to My Page › ${t('accInfo')} and use “${t('withdraw')}” at the bottom.`],
       ],
@@ -142,7 +142,7 @@
         ['価格が表示されていない商品があります。', () => `価格の代わりに［${t('askBtn')}］が表示されている商品は、お問い合わせいただければ価格をご案内します。`],
       ],
       member: [
-        ['ポイントはどのように貯まり、使えますか？', '会員登録を完了すると登録特典として5,000ポイントを差し上げ、会員のご注文が配達完了になると商品金額の1%がポイントとして付与されます。決済時にすぐお使いいただけます。'],
+        ['ポイントはどのように貯まり、使えますか？', '会員登録を完了すると登録特典として5,000ポイントを差し上げ、会員のご注文が配達完了になると商品金額の1%がポイントとして付与されます。受け取られた商品のレビューを投稿されると、通常300P、写真付き500Pを差し上げます。決済時にすぐお使いいただけます。'],
         ['パスワードを忘れました。', () => `ログイン画面の「${t('forgotPw')}」から、メールで届くコードで新しいパスワードを設定できます。`, [() => t('forgotPw'), '/account/reset/']],
         ['退会はどこでできますか？', () => `マイページ › ${t('accInfo')} の一番下「${t('withdraw')}」から手続きできます。`],
       ],

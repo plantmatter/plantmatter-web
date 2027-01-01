@@ -678,7 +678,7 @@
         const x = e.target.closest('[data-ord-cancel]');
         if (x) { const o = (orders || []).find((r) => r.id === x.dataset.ordCancel); if (o && cancelMode(o)) openCancel(o); return; }
         const rv = e.target.closest('[data-rv-item]');
-        if (rv) { const id = rv.dataset.rvItem; window.PM_REVIEWS.write({ productId: id, review: myRv[id] || null, orderedAt: rv.closest('[data-rv-at]').dataset.rvAt, done: (r) => { if (r) myRv[id] = r; else delete myRv[id]; render(); } }); return; }
+        if (rv) { const id = rv.dataset.rvItem; window.PM_REVIEWS.write({ productId: id, review: myRv[id] || null, orderedAt: rv.closest('[data-rv-at]').dataset.rvAt, done: (r) => { if (r) myRv[id] = r; else delete myRv[id]; render(); loadPoints(); } }); return; }   // 리뷰 적립금도 새로 읽음 (web52)
         const b = e.target.closest('[data-ord-view]');
         if (!b) return;
         const next = b.dataset.ordView;
@@ -869,6 +869,7 @@
       const pt = (n) => `${Number(n).toLocaleString('ko-KR')} P`;
       const ymd = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
       const note = (msg) => `<tr class="pts__none"><td colspan="3">${esc(msg)}</td></tr>`;
+      const rvItem = (r) => { const S = window.PM_SHOP; const p = S && r.product_id && S.find(r.product_id); return p ? [S.nameOf(p, PM.getLang()), p.sub].filter(Boolean).join(' ') : r.note; };   // 리뷰 적립금(web52)은 제품 이름으로 (지워진 제품이면 적어 둔 이름)
       let data = null;   // { balance, used, pending, rows } · 'fail'
       const render = () => {
         const sums = [balEl, usedEl, penEl];
@@ -881,7 +882,7 @@
         const rows = data.rows.filter((r) => f === 'all' || (f === 'plus' ? r.amount > 0 : r.amount < 0));
         listEl.innerHTML = !data.rows.length ? note(t('ptsEmpty')) : !rows.length ? note(t('ptsNone')) : rows.map((r) => `<tr>
             <td class="pts__date">${esc(ymd(r.created_at))}</td>
-            <td class="pts__what">${esc(t({ earn: 'ptsEarn', revoke: 'ptsRevoke', use: 'ptsUse', refund: 'ptsRefund', bonus: 'ptsBonus' }[r.kind] || 'ptsAdjust'))}${r.order_id ? `<small>${esc(r.order_id)}</small>` : r.note ? `<small>${esc(r.note)}</small>` : ''}</td>
+            <td class="pts__what">${esc(t({ earn: 'ptsEarn', revoke: 'ptsRevoke', use: 'ptsUse', refund: 'ptsRefund', bonus: 'ptsBonus', review: r.amount > 0 ? 'ptsReview' : 'ptsReviewBack' }[r.kind] || 'ptsAdjust'))}${r.kind === 'review' ? ` <small class="pts__nm">${esc(rvItem(r))}</small>` : r.order_id ? `<small>${esc(r.order_id)}</small>` : r.note ? `<small>${esc(r.note)}</small>` : ''}</td>
             <td class="pts__amt${r.amount < 0 ? ' is-minus' : ''}">${r.amount > 0 ? '+' : '−'}${esc(pt(Math.abs(r.amount)))}</td>
           </tr>`).join('');
       };
@@ -903,7 +904,7 @@
         render();
         try {
           const [rows, bal, pend, spent] = await Promise.all([
-            c.from('shop_points').select('id,order_id,kind,amount,note,created_at').eq('user_id', u.id).order('created_at', { ascending: false }).limit(100),
+            c.from('shop_points').select('id,order_id,product_id,kind,amount,note,created_at').eq('user_id', u.id).order('created_at', { ascending: false }).limit(100),
             c.rpc('my_points'),
             c.from('shop_orders').select('subtotal,amount,shipping,points_used').eq('user_id', u.id).eq('test', false).in('status', ['waiting', 'paid', 'shipped']).limit(100),
             c.from('shop_points').select('amount').eq('user_id', u.id).in('kind', ['use', 'refund']),   // 사용한 적립금 (사용 − 취소로 반환)
@@ -916,6 +917,7 @@
             pending: (pend.data || []).reduce((sum, o) => sum + Math.floor(base(o) * POINT_RATE), 0),
             rows: rows.data || [],
           };
+          if (data.rows.some((r) => r.kind === 'review')) (window.PM_PRODUCTS_READY || Promise.resolve()).then(render);   // 제품 이름을 지금 언어로
         } catch (err) {
           console.error(err);
           data = 'fail';
