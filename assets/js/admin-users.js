@@ -327,7 +327,7 @@
     const { data, error } = await db().from('shop_points').select('kind,amount,note,order_id,created_at').eq('user_id', uid).order('created_at', { ascending: false }).limit(50);
     if (!list.isConnected) return;
     if (error) { list.innerHTML = `<li class="adu-hist__none">${esc(errText(error))}</li>`; return; }
-    const KIND = { earn: '배송 완료 적립', revoke: '적립 회수', adjust: '수동 조정', use: '결제에 사용', refund: '사용 취소로 반환', bonus: '가입 축하 적립금', review: '리뷰 적립금' };   // review = 리뷰 300 · 500P (web52 · 빼기는 회수) · bonus = 회원가입 축하 5,000P (supabase/web46)
+    const KIND = { earn: '배송 완료 적립', revoke: '적립 회수', adjust: '수동 조정', use: '결제에 사용', refund: '사용 취소로 반환', bonus: '가입 축하 적립금', review: '리뷰 적립금' };   // review = 리뷰 300 · 500P (web52 · 빼기는 회수) · bonus = 회원가입 축하 1,000P (supabase/web46 · web57 — 2027-01-02 전 가입은 5,000P)
     list.innerHTML = data.length ? data.map((r) => `<li><span class="adu-hist__d">${esc(when(r.created_at))}</span><span>${esc(KIND[r.kind] || r.kind)}${r.order_id ? ` · ${esc(r.order_id)}` : ''}${(r.kind === 'adjust' || r.kind === 'review') && r.note ? ` · ${esc(r.note)}` : ''}</span><b class="${r.amount < 0 ? 'is-minus' : ''}">${r.amount > 0 ? '+' : '−'}${num(Math.abs(r.amount))}</b></li>`).join('') : '<li class="adu-hist__none">적립금 내역이 없습니다.</li>';
   };
   const loadMembers = async () => {

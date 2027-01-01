@@ -22,7 +22,7 @@ create table if not exists private.signup_bonus_phones (
 );
 revoke all on private.signup_bonus_phones from public, anon, authenticated;
 
-create or replace function public.signup_bonus_amount() returns integer language sql immutable set search_path = '' as $$ select 5000 $$;
+create or replace function public.signup_bonus_amount() returns integer language sql immutable set search_path = '' as $$ select 1000 $$;   -- 2027-01-02 부터 1,000P (web57) · 처음엔 5,000P
 
 create or replace function private.phone_hash(p text) returns text
 language sql stable security definer set search_path = '' as $$

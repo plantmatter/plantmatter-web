@@ -50,7 +50,7 @@ const SHIPPING = { fee: 4500, freeOver: 50000 as number | null };   // shop.js �
 /* 정식 오픈 전 결제 막기 (사장님 지시 2026-12-31 '정식 오픈 전에는 결제는 불가능하게') — 사이트 assets/js/shop.js 의 config.payOpen 과 같게
    false 면 새 주문을 만들지 않고(create → 503 closed), 이미 띄워 둔 결제창의 승인도 하지 않음(hook=next → 돈이 빠지지 않음) · 결제 테스트 상품(pm-test-…)만 든 주문은 그대로
    가상계좌 입금통보 · 주문 조회 · 취소 · 발송 · 재입고 알림은 막지 않음. 오픈할 때 true 로 바꾸고 다시 배포 */
-const PAY_OPEN = false;
+const PAY_OPEN = true;   // 2027-01-02 엶 (사장님 지시 '지금부터 우선은 다 열어두자') · 다시 막으려면 false + shop.js payOpen: false
 const payClosed = (ids: string[]) => !PAY_OPEN && ids.some((id) => !/^pm-test/.test(id));
 const MAX_LINES = 20;
 const MAX_QTY = 99;
