@@ -563,6 +563,18 @@ ${collabItems}
    쿠키 · 브라우저 저장소에 아무것도 남기지 않음 (같은 날 방문자 수는 서버가 접속 정보를 되돌릴 수 없게 바꿔서 셈 · IP 저장 안 함)
    관리자 페이지 · 검색 로봇 · 자동 브라우저 · 관리자로 로그인했던 기기(pm-no-visit)는 세지 않음 · 실패해도 화면에는 영향 없음 */
 (function () {
+  /* PC ↔ 모바일 사이트로 넘어올 때 함께 온 앞 사이트 이름(pm_from · 각 페이지 머리의 스크립트 · 공유 페이지 /p/) — 읽고 주소창에서는 바로 뺌 (사장님 지시 2027-01-02) */
+  var from = '';
+  try {
+    var sp = new URLSearchParams(location.search);
+    if (sp.has('pm_from')) {
+      from = sp.get('pm_from');
+      if (!/^[A-Za-z0-9.-]{1,100}$/.test(from)) from = '';
+      sp.delete('pm_from');
+      var rest = sp.toString();
+      history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+    }
+  } catch (e) { /* 없음 */ }
   try {
     if (!window.fetch || navigator.webdriver || !/(^|\.)plantmatter\.kr$/.test(location.hostname)) return;
     if (/^\/(ja\/)?admin\//.test(location.pathname)) return;
@@ -570,7 +582,13 @@ ${collabItems}
     var id = new URLSearchParams(location.search).get('id');
     var path = location.pathname + (id && /^\/(ja\/)?(product|event)\/$/.test(location.pathname) && /^[A-Za-z0-9_-]{1,80}$/.test(id) ? '?id=' + id : '');
     var ref = '';
-    try { if (document.referrer && !/[?&]sns=/.test(location.search) && !/[#&]state=/.test(location.hash)) { var r = new URL(document.referrer); if (!/(^|\.)plantmatter\.kr$/.test(r.hostname)) ref = r.hostname; } } catch (e) { /* 없음 */ }
+    try {
+      /* 로그인 · 결제를 마치고 돌아온 것은 유입이 아님 */
+      if (!/[?&]sns=/.test(location.search) && !/[#&]state=/.test(location.hash) && !/^\/(ja\/)?checkout\//.test(location.pathname)) {
+        var host = from || (document.referrer ? new URL(document.referrer).hostname : '');
+        if (!/(^|\.)plantmatter\.kr$/.test(host)) ref = host;
+      }
+    } catch (e) { /* 없음 */ }
     var send = function () {
       fetch('https://qssrtzvipwvxcfszxomo.supabase.co/rest/v1/rpc/log_visit', {
         method: 'POST', keepalive: true,

@@ -10,6 +10,7 @@
       var q = "?id=ficus-trichocarpa";
       var l = /[?&]lang=(ko|en|ja)(&|$)/.exec(location.search);   /* 영어 · 일본어 화면에서 공유한 링크면 같은 언어로 */
       if (l) q += '&lang=' + l[1];
+      try { var from = document.referrer ? new URL(document.referrer).hostname : ''; if (from && !/(^|\.)plantmatter\.kr$/.test(from)) q += '&pm_from=' + encodeURIComponent(from); } catch (e) {}   /* 유입 경로 (방문 통계 · layout.js) */
       var phone = /iPhone|iPod|Android.+Mobile|Windows Phone|Mobile.+Firefox|Opera Mini/i.test(navigator.userAgent);
       var live = ['plantmatter.kr', 'www.plantmatter.kr'].indexOf(location.hostname) > -1;
       location.replace((phone && live ? "https://m.plantmatter.kr" : '') + '/product/' + q);
