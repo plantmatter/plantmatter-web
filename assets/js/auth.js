@@ -70,8 +70,9 @@
      hosts 의 https://…/account/ 두 주소가 구글 콘솔 '승인된 리디렉션 URI' 에 있어야 함 */
   const GOOGLE = { id: '445479592768-uucd8mk8lk6fttnmh6iir75683i9lho9.apps.googleusercontent.com', hosts: ['plantmatter.kr', 'm.plantmatter.kr'], back: '/account/', on: true };
   const GOOGLE_KEY = `${SOCIAL_KEY}-google`;
+  const testing = () => new URLSearchParams(location.search).get('social') === 'test';   // 시험 주소 /account/?social=test
   const googleDirect = () => GOOGLE.hosts.includes(location.hostname) && Boolean(window.crypto && crypto.subtle)
-    && (GOOGLE.on === true || (GOOGLE.on === 'test' && new URLSearchParams(location.search).get('social') === 'test'));
+    && (GOOGLE.on === true || (GOOGLE.on === 'test' && testing()));
   const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
   const randomHex = () => hex(crypto.getRandomValues(new Uint8Array(32)));
   const clearSocial = () => {
@@ -126,9 +127,11 @@
         })}`;
         return;
       }
+      const ask = p === 'google' ? { prompt: 'select_account' }   // 구글: 어느 계정인지 늘 고르게
+        : p === 'naver' && testing() ? { auth_type: 'reprompt' } : null;   // 네이버 시험 주소: 이미 연결한 계정도 정보 제공 동의 화면을 다시 (항목을 바꾼 뒤 확인 · 검수 캡처용 — 손님에게는 처음 한 번만)
       const { data, error } = await socialClient().auth.signInWithOAuth({
         provider: SOCIAL[p],
-        options: { redirectTo, skipBrowserRedirect: true, ...(p === 'google' ? { queryParams: { prompt: 'select_account' } } : {}) },   // 구글: 어느 계정인지 늘 고르게
+        options: { redirectTo, skipBrowserRedirect: true, ...(ask ? { queryParams: ask } : {}) },
       });
       if (error) throw error;
       location.href = data.url;
